@@ -724,6 +724,56 @@ themselves always describe the *current* month (the wall panel uses those).
 Deploy: copy the package and the card, `template.reload`, register
 `/local/custom-cards/energy-tariff-block-card.js` as a dashboard resource.
 
+## Stage 9: Printer Keep-Alive — Epson L3350 (2026-10-04)
+
+The previous Epson died of dried ink in the lines after sitting unused for
+months. An EcoTank's printhead only stays healthy if ink moves through it,
+so this prints a full-colour page whenever nothing has printed for 10 days.
+
+**Detection.** The IPP integration (`sensor.epson_l3350_series`, states
+`idle` / `printing` / `stopped`) is the only activity signal: the L3350
+reports no page counter, and its ink `marker-levels` are `-2` (unknown), as
+on most EcoTanks. An automation stamps `input_datetime.printer_last_print`
+whenever the sensor sits in `printing` for 5 seconds, so prints from any
+phone or laptop count. The IPP integration only polls every 60 s, so a job
+that starts and finishes between two polls is never seen. HA being down has
+the same effect. Both only ever cause an unneeded purge, the safe direction
+to fail.
+
+**Sending the job.** Home Assistant has no print action, so
+`printer-keepalive/print_purge.py` (stdlib only, runs in the stock HA
+container) posts an IPP `Print-Job` carrying `purge-page.jpg`. Two things
+learned from probing the printer directly:
+
+- It only accepts **JPEG, URF, PWG-raster or Epson ESC/P-R**, not PDF, hence
+  the pre-rendered JPEG (A4 at 300 dpi, solid C/M/Y/K bands, each spanning
+  the full width so every nozzle fires).
+- It **refuses plain HTTP on 631 (426 Upgrade Required)**, so the script
+  uses TLS with certificate verification off (self-signed, fixed LAN IP).
+
+`python3 print_purge.py <printer-ip> --validate` sends `Validate-Job`
+instead: the printer confirms it would accept the job, nothing prints.
+
+**The printer's address is a setting, not code.** It is a DHCP address and it
+has already changed once (the first version hardcoded one that stopped
+working, which would have failed silently every day). It lives in the
+`Printer host` helper (`input_text.printer_host`, Settings > Devices &
+services > Helpers, or Developer tools > Actions > `input_text.set_value`),
+with no value in this repo. If the helper is empty the daily automation raises
+a notification asking for it instead of failing. The IPP integration shows the
+current address under Devices & services > IPP > the printer. Also reserve it
+in the Deco app so it stops moving.
+
+**Wiring.** Everything deploys with the rest of the Home Assistant files (see
+`deploy-hook.sh`): `packages/printer_keepalive.yaml` is copied into the
+config's `packages/` folder, and `printer-keepalive/print_purge.py` and
+`purge-page.jpg` into `/config/printer-keepalive/`. The package holds the two
+helpers, the `shell_command` and both automations. After the first deploy
+reload the helpers and automations (or restart HA) and set `Printer host`.
+
+A failed print (printer off, no paper, wrong address) raises a persistent
+notification in HA and retries the next day at 10:00.
+
 ## Not Yet Built
 
 - **HomeKit Bridge** — deliberately not set up, see above. Exposing Home

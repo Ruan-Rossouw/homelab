@@ -1,0 +1,88 @@
+# Epson L3350 keep-alive: print a colour page if nothing has printed lately,
+# so the ink in the lines never sits long enough to dry out. See the
+# "Stage 9" section of services/home-assistant/README.md.
+#
+# The printer's address is a setting (input_text.printer_host, set in the UI),
+# not code: it is a DHCP address that has already changed once.
+
+input_text:
+  printer_host:
+    name: Printer host
+    icon: mdi:printer-wireless
+    max: 64
+    # Letters, digits, dots and dashes only: the value is passed to a shell command.
+    pattern: "^[A-Za-z0-9.-]*$"
+    # No initial value on purpose: the address lives only in HA, not in this repo.
+
+input_datetime:
+  printer_last_print:
+    name: Printer last print
+    has_date: true
+    has_time: true
+    initial: "2026-10-04 12:00:00"  # only used on first creation
+
+shell_command:
+  # Prints {stdout, stderr, returncode} for the automation below.
+  printer_keepalive_print: python3 /config/printer-keepalive/print_purge.py {{ states('input_text.printer_host') }}
+
+automation:
+  - id: printer_record_print
+    alias: Printer - record last print
+    description: Stamp the helper whenever the printer actually prints, from any device.
+    triggers:
+      - trigger: state
+        entity_id: sensor.epson_l3350_series
+        to: printing
+        for: "00:00:05"  # ignore sub-5s blips such as power-on housekeeping
+    actions:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.printer_last_print
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+
+  - id: printer_keepalive
+    alias: Printer - keep-alive print
+    description: Print the colour page if nothing has printed for 10 days.
+    triggers:
+      - trigger: time
+        at: "10:00:00"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ now().timestamp()
+             - as_timestamp(states('input_datetime.printer_last_print'), 0)
+             > 10 * 86400 }}
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ states('input_text.printer_host') in ['', 'unknown', 'unavailable'] }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Printer keep-alive needs the printer's address
+              message: >-
+                Set the "Printer host" helper (input_text.printer_host) to the
+                printer's IP address. It will try again tomorrow at 10:00.
+          - stop: Printer host is not set
+      - action: shell_command.printer_keepalive_print
+        response_variable: result
+      - choose:
+          - conditions: "{{ result.returncode == 0 }}"
+            sequence:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.printer_last_print
+                data:
+                  datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+        default:
+          - action: persistent_notification.create
+            data:
+              title: Printer keep-alive failed
+              message: >-
+                The L3350 keep-alive print did not go through (exit
+                {{ result.returncode }}): {{ result.stdout }} {{ result.stderr }}.
+                Check it is on, has paper, and that "Printer host" is still its
+                address ({{ states('input_text.printer_host') }}). It will retry
+                tomorrow at 10:00.
+    mode: single
