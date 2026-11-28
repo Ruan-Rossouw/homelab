@@ -551,13 +551,14 @@ After copying a changed package, `template.reload` (Developer Tools → YAML →
   display off and on through the Android Debug Bridge integration
   (`KEYCODE_SLEEP` 223 / `KEYCODE_WAKEUP` 224). Android keeps running, so
   there is no boot screen. Off: a film is playing, bedtime (after 20:00, Apple
-  TV idle, every home person's phone charging; from 23:00 the phones no longer
-  matter, the Apple TV just must not be playing), or nobody home for 10 minutes.
-  On: 06:00, first arrival while the sun is up (same rule as "Play music when
-  anyone arrives"), a film stopping or being paused (the paused screen then shows
-  the artwork), or music starting on the Apple TV at any hour while someone is
-  home (late at night it goes off again once the Apple TV is idle, or has been
-  paused for 15 minutes). The integration entity must be named
+  TV and kitchen HomePod idle, every home person's phone charging; from 23:00
+  the phones no longer matter, neither player may be playing), or nobody home for
+  10 minutes. On: 06:00, first arrival while the sun is up (same rule as "Play
+  music when anyone arrives"), a film stopping or being paused (the paused screen
+  then shows the artwork), or music starting on the Apple TV or the HomePod at
+  any hour while someone is home and no film is playing (late at night it goes
+  off again once both are idle, or have been paused for 15 minutes; a player
+  paused that long counts as idle). The integration entity must be named
   `media_player.wall_panel_adb`; its key lives in the HA config directory
   (`wall_panel_adbkey`, never committed). The frame needs a DHCP reservation,
   as the integration connects by IP.
