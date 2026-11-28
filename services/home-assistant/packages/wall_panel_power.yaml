@@ -20,6 +20,7 @@
 #   * when the first person arrives, while the sun is up (the same rule as
 #     "Play music when anyone arrives"); at night it stays off
 #   * when a film stops or is paused (so the info screen shows)
+#   * when music starts playing (unless it is bedtime or nobody is home)
 #   * on demand: script.wall_panel_wake
 #
 # Setup (see services/home-assistant/README.md, "Stage 7"): the ADB
@@ -167,6 +168,29 @@ automation:
       - trigger: state
         entity_id: binary_sensor.wall_panel_film_playing
         to: "off"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.wall_panel_nobody_home
+        state: "off"
+      - condition: state
+        entity_id: binary_sensor.wall_panel_bedtime
+        state: "off"
+    actions:
+      - action: script.wall_panel_wake
+
+  - id: wall_panel_screen_on_music
+    alias: Wall panel screen on when music starts
+    description: >-
+      Music starting on the Apple TV wakes the panel (any hour), unless it is
+      bedtime or nobody is home, which would only switch it off again.
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >-
+          {% set tv = states.media_player.living_room_4_living_room_4 %}
+          {{ tv is not none and tv.state == 'playing'
+             and (tv.attributes.media_content_type | default('') | lower)
+                 in ['music', 'track', 'album', 'playlist', 'podcast'] }}
     conditions:
       - condition: state
         entity_id: binary_sensor.wall_panel_nobody_home
