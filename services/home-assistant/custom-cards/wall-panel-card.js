@@ -935,6 +935,7 @@
     _todoTick(uid, undo) {
       const list = this._lists().find((l) => this._sheet === `list:${l.key}`);
       if (!list) return;
+      this._armSheet(6e4);
       const id = list.id;
       const set = (status) => this._hass.callService("todo", "update_item", { entity_id: id, item: uid, status });
       const forget = () => {
