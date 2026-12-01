@@ -8,9 +8,9 @@
 #
 # The panel goes off when ANY of these is true:
 #   * a film is playing (the screen is only a distraction in a dark room)
-#   * it is between 20:00 and 06:00, the Apple TV is idle, and the phone of
-#     everyone who is home is charging (bedtime)
-#   * it is between 23:00 and 06:00, somebody is home and the Apple TV is not
+#   * it is between 20:00 and 06:00, the Apple TV and the kitchen HomePod are
+#     idle, and the phone of everyone who is home is charging (bedtime)
+#   * it is between 23:00 and 06:00, somebody is home and neither of them is
 #     playing, whatever the phones report (late fallback: a phone that never
 #     reports charging must not keep the screen on all night)
 #   * nobody has been home for 10 minutes
@@ -20,6 +20,10 @@
 #   * when the first person arrives, while the sun is up (the same rule as
 #     "Play music when anyone arrives"); at night it stays off
 #   * when a film stops or is paused (so the info screen shows)
+#   * when music starts on the Apple TV or the kitchen HomePod, at any hour
+#     (unless nobody is home or a film is playing); late at night the bedtime
+#     rule switches it off again once both are idle, or have been paused for
+#     15 minutes
 #   * on demand: script.wall_panel_wake
 #
 # Setup (see services/home-assistant/README.md, "Stage 7"): the ADB
@@ -29,9 +33,10 @@
 
 template:
   - binary_sensor:
-      # Bedtime: late, TV idle, every phone that is home is on charge (a phone
-      # that reports nothing is not held against it). From 23:00 the phones no
-      # longer matter: the TV not playing is enough.
+      # Bedtime: late, Apple TV and HomePod idle, every phone that is home is on
+      # charge (a phone that reports nothing is not held against it). From 23:00
+      # the phones no longer matter: nothing playing is enough. A player paused
+      # for more than 15 minutes counts as idle.
       - name: Wall Panel Bedtime
         unique_id: wall_panel_bedtime
         state: >-
@@ -39,10 +44,19 @@ template:
             'person.ruan': 'sensor.ruan_s_iphone_battery_state',
             'person.mieks': 'sensor.miekes_iphone_battery_state'
           } %}
-          {% set tv = states('media_player.living_room_4_living_room_4') %}
-          {% set tv_obj = states.media_player.living_room_4_living_room_4 %}
-          {% set stale = tv_obj is not none and (now() - tv_obj.last_changed).total_seconds() > 900 %}
-          {% set tv_idle = tv in ['idle', 'standby', 'off', 'unavailable', 'unknown'] or (tv == 'paused' and stale) %}
+          {% set players = [
+            'media_player.living_room_4_living_room_4',
+            'media_player.kitchen_homepod'
+          ] %}
+          {% set media = namespace(busy=0) %}
+          {% for player in players %}
+          {% set state = states(player) %}
+          {% set obj = states[player] %}
+          {% set stale = obj is not none and (now() - obj.last_changed).total_seconds() > 900 %}
+          {% if not (state in ['idle', 'standby', 'off', 'unavailable', 'unknown'] or (state == 'paused' and stale)) %}
+          {% set media.busy = media.busy + 1 %}
+          {% endif %}
+          {% endfor %}
           {% set night = now().hour >= 20 or now().hour < 6 %}
           {% set late = now().hour >= 23 or now().hour < 6 %}
           {% set ns = namespace(home=0, charging=0) %}
@@ -55,7 +69,7 @@ template:
           {% endif %}
           {% endif %}
           {% endfor %}
-          {{ tv_idle and ns.home > 0 and ((night and ns.charging == ns.home) or late) }}
+          {{ media.busy == 0 and ns.home > 0 and ((night and ns.charging == ns.home) or late) }}
 
       # Nobody home for 10 minutes (so a quick trip out does not flip the panel).
       - name: Wall Panel Nobody Home
@@ -173,6 +187,38 @@ automation:
         state: "off"
       - condition: state
         entity_id: binary_sensor.wall_panel_bedtime
+        state: "off"
+    actions:
+      - action: script.wall_panel_wake
+
+  - id: wall_panel_screen_on_music
+    alias: Wall panel screen on when music starts
+    description: >-
+      Music starting on the Apple TV or the kitchen HomePod wakes the panel at
+      any hour, unless nobody is home or a film is playing. No bedtime check:
+      bedtime needs both players idle, so it ends as soon as music plays, and it
+      switches the panel off again afterwards.
+    mode: single
+    # One trigger per player, so the second one to start still wakes the panel.
+    triggers:
+      - trigger: template
+        value_template: >-
+          {% set player = states.media_player.living_room_4_living_room_4 %}
+          {{ player is not none and player.state == 'playing'
+             and (player.attributes.media_content_type | default('') | lower)
+                 in ['music', 'track', 'album', 'playlist', 'podcast'] }}
+      - trigger: template
+        value_template: >-
+          {% set player = states.media_player.kitchen_homepod %}
+          {{ player is not none and player.state == 'playing'
+             and (player.attributes.media_content_type | default('') | lower)
+                 in ['music', 'track', 'album', 'playlist', 'podcast'] }}
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.wall_panel_nobody_home
+        state: "off"
+      - condition: state
+        entity_id: binary_sensor.wall_panel_film_playing
         state: "off"
     actions:
       - action: script.wall_panel_wake
