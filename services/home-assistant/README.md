@@ -324,6 +324,26 @@ A plain load for display first would cache a copy without the CORS permission
 that a later CORS read cannot reuse. If an artwork cannot be fetched that way,
 it is still shown, just without a colour palette.
 
+**Other screens.** The card is designed in pixels for the 1280x800 kiosk, and
+that screen is never touched: anything 1200-1400 px wide and at least 700 tall
+renders exactly as before (checked pixel by pixel against the previous build for
+every scene). On any other screen the card lays the whole stage out in a box of
+a different size and scales it to fit (`src/lib/fit.js`): landscape screens get
+a box of at least 1280x740, so phones turned sideways, tablets and big monitors
+look like the kiosk; portrait screens (phones, tablets upright) get a box of at
+least 720x1100 and the `narrow` layout, which stacks the clock, tiles and
+artwork vertically (the CSS under `.stage.narrow`). Rotating or resizing re-fits
+at once. On other devices a small faint **✕** in the top-right corner leaves the panel
+(back to the Home Assistant overview, or `exit_path`). On portrait screens the
+controls you touch (music buttons, Home, ✕, list rows) sit in the bottom half,
+sized about 55-75 px on the real screen, and the stage keeps clear of the
+notch, status bar and home indicator (the device's safe-area insets). The poster/artwork screens also fit themselves
+to the space they have: a very long description is trimmed line by line (and the
+poster shrunk where it sits above the text) so the progress bar, Resume button
+and clock always stay on screen. A screen that already fits is not touched. The kiosk never shows it:
+the button is hidden whenever the kiosk app's `window.KioskBridge` exists, and
+`exit_button: false` turns it off everywhere.
+
 **Touch controls.** The frame has a touchscreen, so the `music` scene has big
 round buttons under the progress bar (previous, play/pause, next, and a
 volume stepper showing the level) for whichever player is playing, and the
@@ -690,6 +710,19 @@ and `sensor.tshwane_block_progress`. The Energy price helper
 table changes the Energy dashboard cost, the Energy Overview card and the wall
 panel together. The wall panel shows it on the Power screen (`tariff_block` card
 key).
+
+The Energy Overview dashboard shows it with `custom:energy-tariff-block-card`
+(`custom-cards/energy-tariff-block-card.js`), which follows the Energy
+date-picker: it takes the month of the selected range's end, sums grid import
+from the 1st of that month up to the end of the range, and works out the block
+from the `blocks` attribute of `sensor.tshwane_tariff_block` (so the table is
+still defined only in the package). Pick a month for that month's block, or a
+day/week for the block reached by then. A small history under the bar lists
+when the month moved into each block (the hour in which usage went past each
+limit). The `sensor.tshwane_*` entities
+themselves always describe the *current* month (the wall panel uses those).
+Deploy: copy the package and the card, `template.reload`, register
+`/local/custom-cards/energy-tariff-block-card.js` as a dashboard resource.
 
 ## Not Yet Built
 

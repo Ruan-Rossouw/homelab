@@ -30,6 +30,7 @@ import { extractPalette, blobs, DEFAULT_PALETTE, paletteFromText } from "./lib/f
 import { signature, shouldReload, afterLoad } from "./lib/self-update.js";
 import { skyPalette, skyCss, skyKey } from "./lib/sky.js";
 import { openTodos, shareRows } from "./lib/todo.js";
+import { computeFit } from "./lib/fit.js";
 import {
   computeScene, stepScene, DEFAULT_HOLD_MS, jellyfinFacts, sameText,
   mediaControls, controlCall, jellyfinForTv, carouselItems, carouselPick, carouselWanted, DEFAULT_LAST_FILM_MS,
@@ -228,6 +229,11 @@ const STYLES = `
   .sheet-bg.full .sheet.wide .pt .value { font-size: 54px; }
   .sheet-bg.full svg.graph { height: 300px; }
   .sheet-bg.full .dbig { font-size: 92px; }
+  .exitbtn { position: absolute; right: 12px; top: 12px; z-index: 4; width: 44px; height: 44px; border: 0; padding: 0; border-radius: 50%;
+             color: #fff; background: rgba(255,255,255,0.1); opacity: 0.4; display: flex; align-items: center; justify-content: center;
+             touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .exitbtn svg { width: 22px; height: 22px; fill: currentColor; }
+  .stage.narrow .exitbtn { right: 8px; top: 8px; }
   .homebtn { position: absolute; left: 26px; top: 22px; z-index: 4; border: 0; padding: 0; color: #fff; background: rgba(255,255,255,0.1);
              width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; opacity: 0.55;
              touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -275,6 +281,127 @@ const STYLES = `
   .trow .undo { flex: none; border: 0; background: rgba(255,255,255,0.16); color: #fff; font: 400 24px Roboto, "Noto Sans", sans-serif;
                 padding: 12px 24px; border-radius: 26px; touch-action: manipulation; }
   .tempty { margin-top: 140px; text-align: center; font-size: 40px; font-weight: 300; opacity: 0.7; }
+
+  /* Portrait screens (phones, tablets held upright). Only ever applies to a
+     stage the card marked .narrow (see lib/fit.js); the kiosk never is. The
+     stage is laid out about 720px wide and scaled to the screen. */
+  .stage.narrow .content { padding: 48px 40px 56px; }
+  .stage.narrow .top > div:first-child { min-width: 0; }
+  .stage.narrow .wx { flex: none; margin-left: 16px; }
+  .stage.narrow .wx .temp { font-size: 60px; }
+  .stage.narrow .wx .cond { font-size: 24px; }
+  .stage.narrow .clock.hero { font-size: 170px; margin-top: 10px; letter-spacing: -4px; }
+  .stage.narrow .clock.small { font-size: 56px; }
+  .stage.narrow .date { font-size: 28px; }
+  .stage.narrow .greeting { font-size: 30px; }
+  .stage.narrow .todos { position: static; width: auto; margin-top: 24px; padding: 14px 24px 10px; }
+  .stage.narrow .row { flex-wrap: wrap; gap: 14px; }
+  .stage.narrow .row .tile { flex: 1 1 calc(50% - 7px); padding: 20px 24px; box-sizing: border-box; min-width: 0; }
+  .stage.narrow .row .tile.power { flex: 1 1 100%; }
+  .stage.stack .row .tile.mini { flex: 1 1 100%; }
+  .stage.narrow .mini { padding: 14px 18px; gap: 16px; }
+  .stage.narrow .mini .mart { width: 84px; height: 84px; border-radius: 14px; }
+  .stage.narrow .mini .mtitle { font-size: 26px; }
+  /* On tall portrait screens (phones) the mini player gets its own full-width row: artwork, text, then the buttons at the right. */
+  .stage.stack .mini { gap: 22px; padding: 18px 24px; }
+  .stage.stack .mini .mart { width: 104px; height: 104px; }
+  .stage.stack .mini .mtxt { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 18px; align-items: center; }
+  .stage.stack .mini .mtxt > .label, .stage.stack .mini .mtxt > .mtitle, .stage.stack .mini .mtxt > .mart-sub { grid-column: 1; }
+  .stage.stack .mini .mtxt > .mbtns { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+  .stage.stack .mini .mtitle { font-size: 32px; }
+  .stage.stack .mini .mart-sub { font-size: 24px; }
+  .stage.narrow .tile .value { font-size: 52px; }
+  .stage.narrow .corner { right: 40px; bottom: auto; top: 48px; }
+  .stage.narrow .orb { right: 40px; }
+  .stage.narrow .minibar { margin-top: 16px; }
+  .stage.narrow .homebtn { left: 20px; top: 20px; }
+
+  .stage.narrow .media { flex-direction: column; justify-content: center; gap: 28px; text-align: center; }
+  .stage.narrow .media.square .art { width: 400px; height: 400px; }
+  .stage.narrow .media.poster .art { width: 320px; height: 480px; }
+  .stage.narrow .media.wide .art { width: 600px; height: 338px; }
+  .stage.narrow .media .meta { flex: none; width: 100%; }
+  .stage.narrow .title, .stage.narrow .media.desc .title, .stage.narrow .media.wide .title { font-size: 48px; }
+  .stage.narrow .media.none .title { font-size: 56px; }
+  .stage.narrow .artist { font-size: 30px; }
+  .stage.narrow .album { font-size: 24px; }
+  .stage.narrow .overview { font-size: 22px; -webkit-line-clamp: 4; }
+  .stage.narrow .chips { justify-content: center; }
+  .stage.narrow .progress { margin-top: 24px; }
+  .stage.narrow .controls { justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .stage.narrow .vol { width: 100%; justify-content: center; margin: 6px 0 0; padding: 0; border-left: 0; }
+  .stage.narrow .badge { margin-top: 18px; }
+  .stage.narrow .corner.clock.small { opacity: 0.7; }
+
+  .stage.narrow .outage .opct { font-size: 150px; }
+  .stage.narrow .outage .opct small { font-size: 48px; }
+  .stage.narrow .outage .oh { flex-direction: column; gap: 4px; }
+  .stage.narrow .outage .otitle { font-size: 36px; }
+  .stage.narrow .outage .osince { font-size: 24px; }
+  .stage.narrow .outage .obig { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .stage.narrow .outage .orun { font-size: 36px; }
+  .stage.narrow .outage .row { margin-right: 0; margin-top: 28px; }
+
+  .stage.narrow .sheet-bg.full .sheet, .stage.narrow .sheet-bg.full .sheet.wide { padding: 28px 28px 32px; }
+  .stage.narrow .sheet.wide .pgrid { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stage.narrow .sheet-bg.full .sheet.wide .pt .value { font-size: 44px; }
+  .stage.narrow .sheet-bg.full .pt.tariff { flex-direction: column; align-items: stretch; gap: 8px; }
+  .stage.narrow .sheet .sgrid { grid-template-columns: 1fr 1fr; }
+  .stage.narrow .sheet-bg.full .dbig { font-size: 72px; }
+  .stage.narrow .sheet-bg.full svg.graph { height: 260px; }
+  .stage.narrow .sheet .dhead { flex-wrap: wrap; gap: 14px; }
+  .stage.narrow .sheet:not(.wide) { width: 600px; max-width: 92%; }
+  .stage.narrow .tlist.two { grid-template-columns: 1fr; }
+  .stage.narrow .trow .tt { font-size: 28px; }
+
+  /* Fitted stages (any screen but the kiosk). --st/--sr/--sb/--sl are the
+     device's safe-area insets (notch, status bar, home indicator, rounded
+     corners) in the stage's own pixels; see _fit(). */
+  .stage.fitted .content { padding: calc(56px + var(--st, 0px)) calc(72px + var(--sr, 0px)) calc(56px + var(--sb, 0px)) calc(72px + var(--sl, 0px)); }
+  .stage.fitted .dots { bottom: calc(14px + var(--sb, 0px)); }
+  .stage.fitted .homebtn { left: calc(26px + var(--sl, 0px)); top: calc(22px + var(--st, 0px)); }
+  .stage.fitted .exitbtn { right: calc(12px + var(--sr, 0px)); top: calc(12px + var(--st, 0px)); }
+  .stage.fitted .corner { right: calc(72px + var(--sr, 0px)); bottom: calc(44px + var(--sb, 0px)); }
+  .stage.fitted .sheet-bg.full .sheet, .stage.fitted .sheet-bg.full .sheet.wide { padding-top: calc(44px + var(--st, 0px)); padding-bottom: calc(40px + var(--sb, 0px)); padding-left: calc(72px + var(--sl, 0px)); padding-right: calc(72px + var(--sr, 0px)); }
+
+  /* Portrait: everything you touch lives at the bottom, within thumb reach,
+     and the touch targets are big (the stage is scaled down, so a button
+     needs to be about 100 stage px to be a comfortable 55 on screen). */
+  .stage.narrow.fitted .content { padding: calc(40px + var(--st, 0px)) calc(40px + var(--sr, 0px)) calc(120px + var(--sb, 0px)) calc(40px + var(--sl, 0px)); justify-content: flex-start; }
+  .stage.narrow.fitted .top { margin-top: 56px; }
+  .stage.narrow.fitted .top + .todos, .stage.narrow.fitted .top + .row { margin-top: auto; }
+  .stage.narrow.fitted .row { margin-top: 20px; }
+  .stage.narrow.fitted .corner { top: calc(40px + var(--st, 0px)); bottom: auto; right: calc(40px + var(--sr, 0px)); }
+  .stage.narrow.fitted .dots { bottom: calc(66px + var(--sb, 0px)); }
+  /* Touch targets are sized in real screen pixels (--sc is the stage's scale), so
+     they are about as big on a phone as on a tablet. */
+  .stage.narrow.fitted .homebtn, .stage.narrow.fitted .exitbtn { top: auto; bottom: calc(28px + var(--sb, 0px)); width: calc(52px / var(--sc, 1)); height: calc(52px / var(--sc, 1)); opacity: 0.55; }
+  .stage.narrow.fitted .homebtn { left: calc(28px + var(--sl, 0px)); }
+  .stage.narrow.fitted .exitbtn { right: calc(28px + var(--sr, 0px)); }
+  .stage.narrow.fitted .homebtn.pill { width: auto; height: calc(52px / var(--sc, 1)); border-radius: calc(26px / var(--sc, 1)); padding: 0 calc(20px / var(--sc, 1)) 0 calc(16px / var(--sc, 1)); font-size: calc(18px / var(--sc, 1)); }
+  .stage.narrow.fitted .homebtn svg, .stage.narrow.fitted .exitbtn svg { width: calc(26px / var(--sc, 1)); height: calc(26px / var(--sc, 1)); }
+  .stage.narrow .ctl { width: calc(58px / var(--sc, 1)); height: calc(58px / var(--sc, 1)); }
+  .stage.narrow .ctl svg { width: calc(26px / var(--sc, 1)); height: calc(26px / var(--sc, 1)); }
+  .stage.narrow .ctl.big { width: calc(76px / var(--sc, 1)); height: calc(76px / var(--sc, 1)); }
+  .stage.narrow .ctl.big svg { width: calc(34px / var(--sc, 1)); height: calc(34px / var(--sc, 1)); }
+  .stage.narrow .ctl.small { width: calc(52px / var(--sc, 1)); height: calc(52px / var(--sc, 1)); }
+  .stage.narrow .ctl.small svg { width: calc(23px / var(--sc, 1)); height: calc(23px / var(--sc, 1)); }
+  .stage.narrow .ctl.wide { width: auto; height: calc(58px / var(--sc, 1)); padding: 0 calc(28px / var(--sc, 1)) 0 calc(22px / var(--sc, 1)); font-size: calc(21px / var(--sc, 1)); }
+  .stage.narrow .controls { gap: calc(16px / var(--sc, 1)); margin-top: 28px; }
+  .stage.narrow .vol { gap: calc(12px / var(--sc, 1)); font-size: calc(19px / var(--sc, 1)); }
+  .stage.narrow .vol span { min-width: calc(54px / var(--sc, 1)); }
+  .stage.narrow .mini .ctl, .stage.narrow .minibar .ctl { width: calc(50px / var(--sc, 1)); height: calc(50px / var(--sc, 1)); }
+  .stage.narrow .mini .ctl svg, .stage.narrow .minibar .ctl svg { width: calc(22px / var(--sc, 1)); height: calc(22px / var(--sc, 1)); }
+  .stage.narrow .mini .mbtns { gap: calc(10px / var(--sc, 1)); margin-top: 8px; }
+  .stage.narrow .sheet .sbtn { height: calc(66px / var(--sc, 1)); font-size: calc(21px / var(--sc, 1)); }
+  .stage.narrow .sheet .rng button { font-size: calc(17px / var(--sc, 1)); padding: calc(9px / var(--sc, 1)) calc(20px / var(--sc, 1)); border-radius: calc(20px / var(--sc, 1)); }
+  .stage.narrow .trow { min-height: calc(56px / var(--sc, 1)); }
+  .stage.narrow .trow .tick { width: calc(56px / var(--sc, 1)); height: calc(56px / var(--sc, 1)); }
+  .stage.narrow .trow .undo { font-size: calc(18px / var(--sc, 1)); padding: calc(11px / var(--sc, 1)) calc(20px / var(--sc, 1)); }
+  .stage.narrow .sheet-bg.full .sheet, .stage.narrow .sheet-bg.full .sheet.wide { padding-bottom: calc(calc(120px / var(--sc, 1)) + var(--sb, 0px)); }
+  .stage.narrow.fitted .sheet-bg.full .sheet, .stage.narrow.fitted .sheet-bg.full .sheet.wide { padding-top: calc(28px + var(--st, 0px)); padding-left: calc(28px + var(--sl, 0px)); padding-right: calc(28px + var(--sr, 0px)); }
+  .stage.narrow .sheet-bg.full .tlist, .stage.narrow .sheet-bg.full .pgrid { margin-top: auto; }
+  .stage.narrow .sheet-bg.full .back { position: absolute; left: 50%; bottom: calc(28px + var(--sb, 0px)); transform: translateX(-50%); font-size: calc(20px / var(--sc, 1)); padding: calc(14px / var(--sc, 1)) calc(38px / var(--sc, 1)); border-radius: calc(30px / var(--sc, 1)); }
 `;
 
 const TODO_PANEL_ROWS = 4;
@@ -346,6 +473,11 @@ class WallPanelCard extends HTMLElement {
       this._stage = this.shadowRoot.querySelector(".stage");
       this._stage.addEventListener("click", (e) => this._onTap(e));
       this._initSwipe();
+      this._onResize = () => this._fit();
+      window.addEventListener("resize", this._onResize);
+      // iOS reports the new size and insets a moment after a rotation.
+      window.addEventListener("orientationchange", () => setTimeout(this._onResize, 350));
+      this._fit();
     }
     this._sceneState = { scene: null, candidate: null, candidateSince: 0 };
     this._manual = null;
@@ -368,13 +500,115 @@ class WallPanelCard extends HTMLElement {
     this._tick();
   }
 
+  // The poster/artwork screens must never push their buttons off the screen,
+  // whatever the film's description or title length. If the text column is
+  // taller than the space it has, trim the description a line at a time (down
+  // to two), then shrink the artwork where it sits above the text, then drop
+  // the description. When everything already fits (the usual case) nothing at
+  // all is changed.
+  _fitMedia() {
+    const media = this._stage && this._stage.querySelector(".media");
+    if (!media) return;
+    const meta = media.querySelector(".meta");
+    const art = media.querySelector(".art");
+    const ov = media.querySelector(".overview");
+    if (!meta) return;
+    if (ov) { ov.style.removeProperty("-webkit-line-clamp"); ov.style.removeProperty("display"); }
+    if (art) { art.style.removeProperty("width"); art.style.removeProperty("height"); }
+    const cs = getComputedStyle(media);
+    const column = cs.flexDirection === "column";
+    const gap = parseFloat(column ? cs.rowGap : cs.columnGap) || 0;
+    const need = () => {
+      const a = art && art.offsetParent !== null ? art.offsetHeight : 0;
+      return column ? a + (a ? gap : 0) + meta.offsetHeight : Math.max(a, meta.offsetHeight);
+    };
+    const have = media.clientHeight;
+    if (!have || need() <= have) return;
+    let lines = ov ? Math.round(ov.offsetHeight / (parseFloat(getComputedStyle(ov).lineHeight) || 1)) : 0;
+    for (let i = 0; i < 20 && need() > have; i++) {
+      if (ov && lines > 2) {
+        lines -= 1;
+        ov.style.webkitLineClamp = String(lines);
+      } else if (column && art && art.offsetHeight > 220) {
+        const k = Math.max(220 / art.offsetHeight, 0.9);
+        art.style.width = `${Math.round(art.offsetWidth * k)}px`;
+        art.style.height = `${Math.round(art.offsetHeight * k)}px`;
+      } else if (ov && ov.style.display !== "none") {
+        ov.style.display = "none";
+      } else break;
+    }
+  }
+
+  // Fit the stage to the screen (see lib/fit.js). On the 1280x800 kiosk this
+  // clears everything it might have set, so that screen renders as it always did.
+  _fit() {
+    const st = this._stage;
+    if (!st) return;
+    const f = computeFit(window.innerWidth, window.innerHeight);
+    const changed = this._narrow !== f.narrow || (f.narrow && this._logicalH !== f.height);
+    this._scale = f.scale;
+    this._narrow = f.narrow;
+    this._logicalH = f.height;
+    st.classList.toggle("narrow", f.narrow);
+    st.classList.toggle("fitted", !f.identity);
+    st.classList.toggle("stack", f.narrow && f.height >= 1400); // tall enough for one tile per row
+    if (f.identity) st.style.removeProperty("--sc"); else st.style.setProperty("--sc", String(f.scale));
+    this._applyInsets(f);
+    // What is drawn depends on the layout (how many list rows fit, say), so
+    // redraw when it changes. Never on the kiosk: it never changes there.
+    if (changed && this._hass && this._renderedKey !== undefined && (f.narrow || this._wasNarrow)) {
+      this._renderedKey = null;
+      this._sheetHtmlLast = null;
+      this._tick();
+    }
+    this._wasNarrow = f.narrow;
+    this._fitMedia();
+    if (f.scale === 1) {
+      ["left", "top", "right", "bottom", "width", "height", "transform", "transform-origin"].forEach((p) => st.style.removeProperty(p));
+      return;
+    }
+    st.style.right = "auto";
+    st.style.bottom = "auto";
+    st.style.left = "0";
+    st.style.top = "0";
+    st.style.width = `${f.width}px`;
+    st.style.height = `${f.height}px`;
+    st.style.transformOrigin = "0 0";
+    st.style.transform = `scale(${f.scale})`;
+  }
+
+  // The device's safe-area insets (notch, status bar, home indicator), in the
+  // stage's own pixels. Measured through a throw-away element because env()
+  // only works in CSS. Does nothing on the kiosk, so its DOM is untouched.
+  _applyInsets(f) {
+    const st = this._stage;
+    const names = ["--st", "--sr", "--sb", "--sl"];
+    if (f.identity) {
+      names.forEach((n) => st.style.removeProperty(n));
+      return;
+    }
+    if (!this._probe) {
+      const d = document.createElement("div");
+      d.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;"
+        + "padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      this.shadowRoot.appendChild(d);
+      this._probe = d;
+    }
+    const cs = getComputedStyle(this._probe);
+    [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].forEach((v, i) => {
+      st.style.setProperty(names[i], `${((parseFloat(v) || 0) / f.scale).toFixed(1)}px`);
+    });
+  }
+
   connectedCallback() {
+    if (this._onResize) { window.addEventListener("resize", this._onResize); this._fit(); }
     this._timer = setInterval(() => this._tick(), 15000);
     this._shiftTimer = setInterval(() => this._shiftPixels(), 60000);
     this._initSelfUpdate();
   }
 
   disconnectedCallback() {
+    if (this._onResize) window.removeEventListener("resize", this._onResize);
     clearInterval(this._timer);
     clearInterval(this._shiftTimer);
     clearTimeout(this._holdTimer);
@@ -439,7 +673,10 @@ class WallPanelCard extends HTMLElement {
     const rows = this._todos(list.id, new Date()).filter((t) => !this._todoDone[t.uid]);
     Object.values(this._todoDone).filter((d) => d.id === list.id).sort((a, b) => a.index - b.index)
       .forEach((d) => rows.splice(Math.min(d.index, rows.length), 0, { ...d.item, done: true }));
-    const max = TODO_SHEET_ROWS * 2;
+    // One column in the narrow layout: as many rows as the screen's height allows.
+    const max = this._narrow
+      ? Math.max(4, Math.min(TODO_SHEET_ROWS * 2, Math.floor((this._logicalH - 420) / (56 / (this._scale || 1) + 10))))
+      : TODO_SHEET_ROWS * 2;
     const shown = rows.slice(0, max);
     const open = rows.filter((t) => !t.done).length;
     const row = (t) => `<div class="trow ${t.done ? "done" : t.when}">
@@ -569,7 +806,8 @@ class WallPanelCard extends HTMLElement {
     const down = (x, y) => { start = { x, y, t: Date.now() }; };
     const up = (x, y) => {
       if (!start) return;
-      const dx = x - start.x, dy = y - start.y, dt = Date.now() - start.t;
+      const k = this._scale || 1; // screen px -> the card's own px
+      const dx = (x - start.x) / k, dy = (y - start.y) / k, dt = Date.now() - start.t;
       start = null;
       if (Math.abs(dx) > 80 && Math.abs(dx) > 1.6 * Math.abs(dy) && dt < 900
           && Date.now() - (this._lastSwipe || 0) > 400) {
@@ -700,7 +938,7 @@ class WallPanelCard extends HTMLElement {
       : "";
     this._stage.innerHTML = `
       <div class="layer ${this._skyFor(scene) ? "" : layerFor || ""} on"${this._skyFor(scene) ? ` style="background:${skyCss(this._skyFor(scene))}"` : ""}>${layerFor === "bg-art" ? backdrop : ""}</div>
-      <div class="content${entering ? " enter" : fade ? " fade" : ""}">${body}</div>${this._dotsHtml(scene)}${this._homeBtnHtml(scene)}`;
+      <div class="content${entering ? " enter" : fade ? " fade" : ""}">${body}</div>${this._dotsHtml(scene)}${this._homeBtnHtml(scene)}${this._exitBtnHtml()}`;
     this._sheetHtmlLast = null; // the rebuild dropped the sheet element
     this._syncSheet();
     if (fade || entering) {
@@ -711,6 +949,7 @@ class WallPanelCard extends HTMLElement {
       setTimeout(() => { if (content) content.classList.remove("fade", "enter"); }, 1200);
     }
     if (useFluid) this._startFluid(art, fallback);
+    this._fitMedia();
     // Set via the DOM, not inline HTML, so quotes in a URL can't break the CSS.
     const artEl = this._stage.querySelector(".art");
     if (artEl && art) {
@@ -1295,6 +1534,22 @@ class WallPanelCard extends HTMLElement {
       : `<button class="homebtn" data-act="nav_home" aria-label="Home">${house}</button>`;
   }
 
+  // A way out of the full-screen takeover on a phone, tablet or computer.
+  // The kiosk app exposes window.KioskBridge, so the kiosk never shows this
+  // (`exit_button: true` forces it on, `false` off).
+  _exitBtnHtml() {
+    const v = this._config.exit_button;
+    if (v === false || (v !== true && window.KioskBridge)) return "";
+    return '<button class="exitbtn" data-act="exit" aria-label="Leave the wall panel"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>';
+  }
+
+  // Navigate the way Home Assistant's own links do, without a page reload.
+  _exit() {
+    const path = this._config.exit_path || "/";
+    window.history.pushState(null, "", path);
+    window.dispatchEvent(new CustomEvent("location-changed"));
+  }
+
   _dotsHtml(scene) {
     if (this._config.navigation === false || !["day", "morning", "away", "music", "browsing"].includes(scene)) return "";
     const i = this._pageOf(scene);
@@ -1457,6 +1712,7 @@ class WallPanelCard extends HTMLElement {
     this._touchNav();
     const act = el.dataset.act;
     if (act === "noop") return;
+    if (act === "exit") return this._exit();
     if (act === "geyser") return this._openSheet("geyser");
     if (act === "power") return this._openSheet("power");
     if (act === "list") return this._openSheet(`list:${el.dataset.list}`);
