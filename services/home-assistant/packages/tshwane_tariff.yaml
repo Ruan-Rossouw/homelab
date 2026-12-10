@@ -56,6 +56,9 @@ template:
         state: "{{ idx }}"
         attributes:
           rate: "{{ block.rate }}"
+          # The whole table, so cards can work out the block for any month
+          # (energy-tariff-block-card follows the Energy date-picker).
+          blocks: "{{ blocks }}"
           monthly_kwh: "{{ kwh | round(1) }}"
           block_start_kwh: "{{ start }}"
           block_end_kwh: "{{ end }}"
