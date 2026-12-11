@@ -724,6 +724,77 @@ themselves always describe the *current* month (the wall panel uses those).
 Deploy: copy the package and the card, `template.reload`, register
 `/local/custom-cards/energy-tariff-block-card.js` as a dashboard resource.
 
+## Stage 9: Printer Keep-Alive — Epson L3350 (2026-10-04)
+
+The previous Epson died of dried ink in the lines after sitting unused for
+months. An EcoTank's printhead only stays healthy if ink moves through it,
+so this prints a full-colour page whenever nothing has printed for 10 days.
+
+**Detection.** The IPP integration (`sensor.epson_l3350_series`, states
+`idle` / `printing` / `stopped`) is the only activity signal: the L3350
+reports no page counter, and its ink `marker-levels` are `-2` (unknown), as
+on most EcoTanks. An automation stamps `input_datetime.printer_last_print`
+whenever the sensor sits in `printing` for 5 seconds, so prints from any
+phone or laptop count. The IPP integration only polls every 60 s, so a job
+that starts and finishes between two polls is never seen. HA being down has
+the same effect. Both only ever cause an unneeded purge, the safe direction
+to fail.
+
+**The page.** It is a one-page *home report*, not a test pattern: power and
+battery, the tariff block and kWh left in it, weather, who is home, the geyser,
+and the server (uptime, CPU, memory, storage, temperature, containers, read
+from Prometheus on `localhost:9090`; a number that cannot be read shows as a
+dash). The keep-alive part is four slim bars, one per ink (C, M, Y, K), down
+the left edge. A nozzle prints a horizontal stripe, so a vertical bar of each
+ink the full height of the sheet makes every nozzle fire, using roughly an
+eighth of the ink of the original full-width colour bands (about 7% coverage
+instead of 58%). The rest is black text on white. The data is gathered by a
+template in the package and passed to the script base64-encoded, so nothing in
+it can be mistaken for shell syntax.
+
+`script.print_home_report` ("Print home report" in the UI) does the whole job,
+so you can also print one on demand. If the report cannot be drawn for any
+reason, the plain bars-only page is printed instead; the keep-alive never
+depends on the report working.
+
+**Sending the job.** Home Assistant has no print action, so
+`printer-keepalive/print_purge.py` (runs in the stock HA container; the page is
+drawn by `report.py` with Pillow, which HA already ships) posts an IPP
+`Print-Job`. Two things learned from probing the printer directly:
+
+- It only accepts **JPEG, URF, PWG-raster or Epson ESC/P-R**, not PDF, hence
+  a JPEG (A4 at 300 dpi).
+- It **refuses plain HTTP on 631 (426 Upgrade Required)**, so the script
+  uses TLS with certificate verification off (self-signed, fixed LAN IP).
+
+`print_purge.py --preview out.jpg --report <base64-json>` draws the page to a
+file without contacting the printer, for trying a layout change.
+
+`python3 print_purge.py <printer-ip> --validate` sends `Validate-Job`
+instead: the printer confirms it would accept the job, nothing prints.
+
+**The printer's address is a setting, not code.** It is a DHCP address and it
+has already changed once (the first version hardcoded one that stopped
+working, which would have failed silently every day). It lives in the
+`Printer host` helper (`input_text.printer_host`, Settings > Devices &
+services > Helpers, or Developer tools > Actions > `input_text.set_value`),
+with no value in this repo. If the helper is empty the daily automation raises
+a notification asking for it instead of failing. The IPP integration shows the
+current address under Devices & services > IPP > the printer. Also reserve it
+in the Deco app so it stops moving.
+
+**Wiring.** Everything deploys with the rest of the Home Assistant files (see
+`deploy-hook.sh`): `packages/printer_keepalive.yaml` is copied into the
+config's `packages/` folder, and the files in `printer-keepalive/` into
+`/config/printer-keepalive/`. The package holds the two helpers, the
+`shell_command`, the print script and both automations. After the first deploy
+reload them (`input_text`, `input_datetime`, `shell_command`, `script`,
+`automation`) or restart HA, then set `Printer host`. The entity IDs in the
+report template are this house's; change them there if sensors are renamed.
+
+A failed print (printer off, no paper, wrong address) raises a persistent
+notification in HA and retries the next day at 10:00.
+
 ## Not Yet Built
 
 - **HomeKit Bridge** — deliberately not set up, see above. Exposing Home

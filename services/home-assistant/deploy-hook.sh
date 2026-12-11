@@ -22,7 +22,7 @@ copy_if_changed() {
   fi
 }
 
-mkdir -p "$CFG/www/custom-cards" "$CFG/packages"
+mkdir -p "$CFG/www/custom-cards" "$CFG/packages" "$CFG/printer-keepalive"
 
 for f in "$SRC"/custom-cards/*.js "$SRC"/custom-cards/panel-reload.html; do
   [ -f "$f" ] && copy_if_changed "$f" "$CFG/www/custom-cards/$(basename "$f")"
@@ -30,5 +30,9 @@ done
 
 for f in "$SRC"/packages/*.yaml; do
   [ -f "$f" ] && copy_if_changed "$f" "$CFG/packages/$(basename "$f")"
+done
+# The printer keep-alive package runs its script from /config/printer-keepalive.
+for f in "$SRC"/printer-keepalive/*.py "$SRC"/printer-keepalive/*.jpg; do
+  [ -f "$f" ] && copy_if_changed "$f" "$CFG/printer-keepalive/$(basename "$f")"
 done
 exit 0
