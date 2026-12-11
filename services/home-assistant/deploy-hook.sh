@@ -32,7 +32,7 @@ for f in "$SRC"/packages/*.yaml; do
   [ -f "$f" ] && copy_if_changed "$f" "$CFG/packages/$(basename "$f")"
 done
 # The printer keep-alive package runs its script from /config/printer-keepalive.
-for f in "$SRC"/printer-keepalive/print_purge.py "$SRC"/printer-keepalive/purge-page.jpg; do
+for f in "$SRC"/printer-keepalive/*.py "$SRC"/printer-keepalive/*.jpg; do
   [ -f "$f" ] && copy_if_changed "$f" "$CFG/printer-keepalive/$(basename "$f")"
 done
 exit 0

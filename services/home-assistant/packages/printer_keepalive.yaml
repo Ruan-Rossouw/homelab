@@ -1,5 +1,7 @@
-# Epson L3350 keep-alive: print a colour page if nothing has printed lately,
-# so the ink in the lines never sits long enough to dry out. See the
+# Epson L3350 keep-alive: print a page if nothing has printed lately, so the
+# ink in the lines never sits long enough to dry out. The page is a one-page
+# home report (power, tariff, house, server) with a slim bar of each ink down
+# the left edge, which is what actually exercises the nozzles. See the
 # "Stage 9" section of services/home-assistant/README.md.
 #
 # The printer's address is a setting (input_text.printer_host, set in the UI),
@@ -22,8 +24,86 @@ input_datetime:
     initial: "2026-10-04 12:00:00"  # only used on first creation
 
 shell_command:
-  # Prints {stdout, stderr, returncode} for the automation below.
-  printer_keepalive_print: python3 /config/printer-keepalive/print_purge.py {{ states('input_text.printer_host') }}
+  # Prints {stdout, stderr, returncode} for the script below. The report data
+  # travels base64-encoded, so nothing in it can be taken for shell syntax.
+  printer_keepalive_print: >-
+    python3 /config/printer-keepalive/print_purge.py
+    {{ states('input_text.printer_host') }} --report {{ report_b64 }}
+
+script:
+  print_home_report:
+    alias: Print home report
+    description: >-
+      Print the one-page home report (and exercise every ink nozzle) now.
+      The keep-alive automation runs this when the printer has been idle.
+    icon: mdi:printer
+    mode: single
+    sequence:
+      - if:
+          - condition: template
+            value_template: "{{ states('input_text.printer_host') in ['', 'unknown', 'unavailable'] }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Printer needs its address
+              message: >-
+                Set the "Printer host" helper (input_text.printer_host) to the
+                printer's IP address.
+          - stop: Printer host is not set
+            error: true
+      - variables:
+          # Everything the report shows that Home Assistant knows. A missing
+          # sensor just becomes a dash on the page.
+          report_b64: >-
+            {% set ns = namespace(home=[]) %}
+            {% for p in states.person if p.state == 'home' %}
+              {% set ns.home = ns.home + [p.name.split(' ')[0]] %}
+            {% endfor %}
+            {{ {
+              'when': now().isoformat(),
+              'last_print': states('input_datetime.printer_last_print'),
+              'battery_pct': states('sensor.luxpower_inverter_battery_battery_soc') | float(none),
+              'battery_w': states('sensor.energy_battery_luxpower_inverter_battery_battery_discharge_power_luxpower_inverter_battery_battery_charge_power_net_power') | float(none),
+              'grid_on': {'on': true, 'off': false}.get(states('binary_sensor.luxpower_inverter_grid_grid_connected')),
+              'solar_kwh': states('sensor.luxpower_inverter_pv_pv_energy_today') | float(none),
+              'grid_kwh': states('sensor.luxpower_inverter_grid_energy_from_grid_today') | float(none),
+              'grid_cost': states('sensor.luxpower_inverter_grid_energy_from_grid_today_cost') | float(none),
+              'home_w': states('sensor.luxpower_inverter_eps_eps_power') | float(none),
+              'block': states('sensor.tshwane_tariff_block') | int(none),
+              'rate': state_attr('sensor.tshwane_tariff_block', 'rate') | float(none),
+              'next_rate': state_attr('sensor.tshwane_tariff_block', 'next_rate') | float(none),
+              'left_kwh': state_attr('sensor.tshwane_tariff_block', 'left_in_block_kwh') | float(none),
+              'progress_pct': state_attr('sensor.tshwane_tariff_block', 'progress_pct') | float(none),
+              'month_kwh': state_attr('sensor.tshwane_tariff_block', 'monthly_kwh') | float(none),
+              'temp': state_attr('weather.forecast_home', 'temperature') | float(none),
+              'weather': states('weather.forecast_home'),
+              'people_home': ns.home,
+              'geyser': states('switch.geyser_switch_1'),
+              'geyser_w': states('sensor.geyser_power') | float(none)
+            } | to_json | base64_encode }}
+      - action: shell_command.printer_keepalive_print
+        data:
+          report_b64: "{{ report_b64 }}"
+        response_variable: result
+      - if:
+          - condition: template
+            value_template: "{{ result.returncode == 0 }}"
+        then:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.printer_last_print
+            data:
+              datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+        else:
+          - action: persistent_notification.create
+            data:
+              title: Printer keep-alive failed
+              message: >-
+                The L3350 print did not go through (exit
+                {{ result.returncode }}): {{ result.stdout }} {{ result.stderr }}.
+                Check it is on, has paper, and that "Printer host" is still its
+                address ({{ states('input_text.printer_host') }}). It will retry
+                tomorrow at 10:00.
 
 automation:
   - id: printer_record_print
@@ -43,7 +123,7 @@ automation:
 
   - id: printer_keepalive
     alias: Printer - keep-alive print
-    description: Print the colour page if nothing has printed for 10 days.
+    description: Print the home report if nothing has printed for 10 days.
     triggers:
       - trigger: time
         at: "10:00:00"
@@ -54,35 +134,5 @@ automation:
              - as_timestamp(states('input_datetime.printer_last_print'), 0)
              > 10 * 86400 }}
     actions:
-      - if:
-          - condition: template
-            value_template: "{{ states('input_text.printer_host') in ['', 'unknown', 'unavailable'] }}"
-        then:
-          - action: persistent_notification.create
-            data:
-              title: Printer keep-alive needs the printer's address
-              message: >-
-                Set the "Printer host" helper (input_text.printer_host) to the
-                printer's IP address. It will try again tomorrow at 10:00.
-          - stop: Printer host is not set
-      - action: shell_command.printer_keepalive_print
-        response_variable: result
-      - choose:
-          - conditions: "{{ result.returncode == 0 }}"
-            sequence:
-              - action: input_datetime.set_datetime
-                target:
-                  entity_id: input_datetime.printer_last_print
-                data:
-                  datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
-        default:
-          - action: persistent_notification.create
-            data:
-              title: Printer keep-alive failed
-              message: >-
-                The L3350 keep-alive print did not go through (exit
-                {{ result.returncode }}): {{ result.stdout }} {{ result.stderr }}.
-                Check it is on, has paper, and that "Printer host" is still its
-                address ({{ states('input_text.printer_host') }}). It will retry
-                tomorrow at 10:00.
+      - action: script.print_home_report
     mode: single
