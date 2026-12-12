@@ -71,14 +71,14 @@
       buckets.set(key, e);
     }
     const ranked = [...buckets.values()].map((e) => {
-      const rgb = [e.r / e.n, e.g / e.n, e.b / e.n];
-      const [, s2, l2] = rgbToHsl(...rgb);
+      const rgb2 = [e.r / e.n, e.g / e.n, e.b / e.n];
+      const [, s2, l2] = rgbToHsl(...rgb2);
       const extreme = l2 < 0.1 || l2 > 0.92 ? 0.15 : 1;
-      return { rgb, score: e.n * (0.25 + s2) * extreme };
+      return { rgb: rgb2, score: e.n * (0.25 + s2) * extreme };
     }).sort((a, b) => b.score - a.score);
     const picked = [];
-    for (const { rgb } of ranked) {
-      if (picked.every((p) => dist(p, rgb) > 70)) picked.push(rgb);
+    for (const { rgb: rgb2 } of ranked) {
+      if (picked.every((p) => dist(p, rgb2) > 70)) picked.push(rgb2);
       if (picked.length === count) break;
     }
     const [h, s, l] = rgbToHsl(...picked[0] || DEFAULT_PALETTE[0]);
@@ -162,7 +162,7 @@
     const n = parseInt(h.slice(1), 16);
     return [n >> 16 & 255, n >> 8 & 255, n & 255];
   };
-  var toHex = (rgb) => `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
+  var toHex = (rgb2) => `#${rgb2.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
   var mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   function skyStops(elevation, rising) {
     const e = Math.max(KEYS[0].e, Math.min(KEYS[KEYS.length - 1].e, elevation));
@@ -177,7 +177,7 @@
     const el = Number(elevation);
     if (!Number.isFinite(el)) return null;
     const w = WEATHER[weather] || null;
-    const stops = skyStops(el, rising !== false).map((rgb) => w ? mix(rgb, hexToRgb(w.c), w.a) : rgb);
+    const stops = skyStops(el, rising !== false).map((rgb2) => w ? mix(rgb2, hexToRgb(w.c), w.a) : rgb2);
     const glowA = Math.max(0, 0.42 - Math.abs(el - 2) * 0.016) * (w ? 1 - w.a * 1.3 : 1);
     const glow = glowA > 0.02 ? {
       x: rising !== false ? 24 : 76,
@@ -250,6 +250,49 @@
       });
     }
     return rows;
+  }
+  function dueChoice(kind, now) {
+    if (kind === "none") return null;
+    const days = { today: 0, tomorrow: 1, week: 7 }[kind];
+    if (days === void 0) return void 0;
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  // src/lib/sheet-tint.js
+  var mix2 = (c, k) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  var rgb = (c) => `rgb(${c.join(",")})`;
+  var rgba = (c, a) => `rgba(${c.join(",")},${a})`;
+  var SHADOW = "0 30px 80px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.14), inset 0 1px 0 rgba(255,255,255,0.22)";
+  var SCENES = {
+    day: [[11, 31, 58], [18, 58, 94], [27, 90, 115]],
+    morning: [[58, 29, 63], [138, 62, 85], [224, 149, 90]],
+    outage: [[26, 18, 8], [43, 29, 12], [58, 38, 16]]
+  };
+  function sheetTint(scene, palette) {
+    if (scene === "music" || scene === "browsing") {
+      if (!palette || !palette.length) return null;
+      const p = (i) => palette[i % palette.length];
+      const stops2 = [mix2(p(0), 0.34), mix2(p(1), 0.46), mix2(p(2), 0.58)];
+      return {
+        bg: rgba(mix2(p(0), 0.42), 0.95),
+        glass: rgba(mix2(p(0), 0.5), 0.6),
+        // The same soft colour glows as the artwork's fluid background.
+        full: `radial-gradient(circle at 88% 6%, ${rgba(mix2(p(1), 0.9), 0.5)} 0%, transparent 55%), radial-gradient(circle at 6% 96%, ${rgba(mix2(p(2), 0.9), 0.4)} 0%, transparent 55%), linear-gradient(160deg, ${rgb(stops2[0])} 0%, ${rgb(stops2[1])} 100%)`,
+        dim: "rgba(0,0,0,0.28)",
+        shadow: SHADOW
+      };
+    }
+    const s = SCENES[scene];
+    if (!s) return null;
+    const stops = scene === "morning" ? [s[0], mix2(s[1], 0.75), mix2(s[2], 0.5)] : s;
+    return {
+      bg: rgba(mix2(stops[1], 0.55), 0.95),
+      glass: rgba(mix2(stops[1], 0.7), 0.62),
+      full: `linear-gradient(160deg, ${rgb(stops[0])} 0%, ${rgb(stops[1])} 55%, ${rgb(stops[2])} 100%)`,
+      dim: "rgba(0,0,0,0.3)",
+      shadow: SHADOW
+    };
   }
 
   // src/lib/fit.js
@@ -655,7 +698,7 @@
   .sheet .sprow { display: flex; align-items: center; gap: 18px; margin-top: 26px; padding-top: 22px; border-top: 2px solid rgba(255,255,255,0.1); }
   .sheet .sprow:first-of-type { border-top: 0; padding-top: 0; }
   .sheet .sptxt { flex: 1; min-width: 0; }
-  .sheet .spname { font-size: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .spname { font-size: 30px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .sheet .spstate { font-size: 22px; opacity: 0.65; margin-top: 4px; }
   .sheet .spvol { display: flex; align-items: center; gap: 10px; font-size: 26px; font-variant-numeric: tabular-nums; }
   .sheet .spvol span { min-width: 70px; text-align: center; }
@@ -699,9 +742,15 @@
   .dots { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 14px; pointer-events: none; }
   .dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.28); }
   .dots i.on { background: rgba(255,255,255,0.85); }
-  .sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 5;
+  .sheet-bg { position: absolute; inset: 0; background: var(--sheet-dim, rgba(0,0,0,0.55)); display: flex; align-items: center; justify-content: center; z-index: 5;
               animation: wpfade 0.25s ease; }
-  .sheet { width: 620px; padding: 40px 48px; border-radius: 36px; background: rgba(28,34,46,0.96); box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+  .sheet { width: 620px; padding: 40px 48px; border-radius: 36px; background: var(--sheet-bg, rgba(28,34,46,0.96)); box-shadow: var(--sheet-shadow, 0 30px 80px rgba(0,0,0,0.6)); }
+  /* Where the browser can blur what is behind, the sheet is frosted glass. */
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .sheet-bg:not(.full) { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    .sheet:not(.wide) { background: var(--sheet-glass, var(--sheet-bg, rgba(28,34,46,0.96)));
+                        -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5); }
+  }
   .sheet h2 { margin: 0; font-size: 40px; font-weight: 300; }
   .sheet .sstate { font-size: 26px; opacity: 0.75; margin-top: 8px; }
   .sheet .srow { display: flex; gap: 18px; margin-top: 30px; }
@@ -737,7 +786,7 @@
   .sheet .sgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
   .sheet .sgrid .pt { padding: 14px 18px; }
   .sheet .sgrid .pt .value { font-size: 38px; }
-  .sheet-bg.full { background: linear-gradient(160deg, #0b1f3a 0%, #123a5e 55%, #1b5a73 100%); align-items: stretch; justify-content: stretch; animation: wpfade 0.35s ease; }
+  .sheet-bg.full { background: var(--sheet-full, linear-gradient(160deg, #0b1f3a 0%, #123a5e 55%, #1b5a73 100%)); align-items: stretch; justify-content: stretch; animation: wpfade 0.35s ease; }
   .sheet-bg.full .sheet { width: auto; flex: 1; border-radius: 0; background: transparent; box-shadow: none; padding: 44px 72px 40px; display: flex; flex-direction: column; }
   .sheet-bg.full .sheet.wide { width: auto; padding: 44px 72px 40px; }
   .sheet-bg.full .pgrid { margin-top: 24px; gap: 18px; }
@@ -793,6 +842,12 @@
   .trow .tick i { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.6); position: relative; }
   .trow.overdue .tick i { border-color: #ff7a59; }
   .trow.today .tick i { border-color: #ffc857; }
+  .trow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .sheet .edin { display: block; width: 100%; box-sizing: border-box; margin-top: 26px; padding: 22px 26px; border: 0; border-radius: 24px;
+                 background: rgba(255,255,255,0.12); color: #fff; font: 300 40px Roboto, "Noto Sans", sans-serif; outline: 2px solid rgba(127,214,194,0.5); }
+  .sheet .edin.bad { outline-color: #ff7a59; }
+  .sheet .edlabel { margin-top: 26px; font-size: 22px; opacity: 0.65; }
+  .sheet .rng.ed { margin-top: 10px; flex-wrap: wrap; }
   .trow .tt { flex: 1; min-width: 0; font-size: 30px; font-weight: 300; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .trow .td { flex: none; font-size: 22px; opacity: 0.65; }
   .trow.overdue .td { color: #ff9a80; opacity: 1; }
@@ -854,7 +909,8 @@
   .stage.narrow .controls { justify-content: center; flex-wrap: wrap; margin-top: 20px; }
   .stage.narrow .vol { width: 100%; justify-content: center; margin: 6px 0 0; padding: 0; border-left: 0; }
   .stage.narrow .badge { margin-top: 18px; }
-  .stage.narrow .corner.clock.small { opacity: 0.7; }
+  /* The phone already shows the time in its status bar. */
+  .stage.narrow .corner.clock.small { display: none; }
 
   .stage.narrow .outage .opct { font-size: 150px; }
   .stage.narrow .outage .opct small { font-size: 48px; }
@@ -1001,6 +1057,7 @@
         this._stage = this.shadowRoot.querySelector(".stage");
         this._stage.addEventListener("click", (e) => this._onTap(e));
         this._initSwipe();
+        this._initHold();
         this._onResize = () => this._fit();
         window.addEventListener("resize", this._onResize);
         window.addEventListener("orientationchange", () => setTimeout(this._onResize, 350));
@@ -1201,7 +1258,7 @@
       const max = this._narrow ? Math.max(4, Math.min(TODO_SHEET_ROWS * 2, Math.floor((this._logicalH - 420) / (56 / (this._scale || 1) + 10)))) : TODO_SHEET_ROWS * 2;
       const shown = rows.slice(0, max);
       const open = rows.filter((t) => !t.done).length;
-      const row = (t) => `<div class="trow ${t.done ? "done" : t.when}">
+      const row = (t) => `<div class="trow ${t.done ? "done" : t.when}" data-uid="${esc(t.uid)}">
       <button class="tick" data-act="${t.done ? "td_undo" : "td_done"}" data-uid="${esc(t.uid)}" aria-label="${t.done ? "Undo" : "Done"}"><i></i></button>
       <span class="tt">${esc(t.summary)}</span>${t.done ? `<button class="undo" data-act="td_undo" data-uid="${esc(t.uid)}">Undo</button>` : t.label ? `<span class="td">${esc(t.label)}</span>` : ""}</div>`;
       const overdue = rows.filter((t) => !t.done && t.when === "overdue").length;
@@ -1209,6 +1266,112 @@
       <div class="dhead"><button class="back" data-act="g_close">\u2039 Home</button><h2>${list.title}</h2><div class="sstate">${open} open${overdue ? ` \xB7 ${overdue} overdue` : ""}</div></div>
       ${shown.length ? `<div class="tlist${shown.length > TODO_SHEET_ROWS ? " two" : ""}">${shown.map(row).join("")}</div>` : `<div class="tempty">All done</div>`}
       ${rows.length > max ? `<div class="pfoot">+${rows.length - max} more on your phone</div>` : ""}</div></div>`;
+    }
+    // Hold a reminder to rename it or move its date. Built from a snapshot taken
+    // when it opens, so the text being typed is never replaced by a refresh.
+    _todoEdit(key, uid) {
+      const list = this._lists().find((l) => l.key === key);
+      const item = list && (this._todoItems[list.id] || []).find((i) => i.uid === uid);
+      if (!item || this._todoDone[uid]) return;
+      const info = openTodos([item], /* @__PURE__ */ new Date())[0];
+      this._edit = {
+        key,
+        id: list.id,
+        uid,
+        summary: item.summary || "",
+        current: info && info.label,
+        due: void 0,
+        dated: key === "todo"
+      };
+      this._armSheet(12e4);
+      this._syncSheet();
+      const input = this._stage.querySelector(".edin");
+      if (input) input.focus();
+    }
+    _todoEditHtml() {
+      const e = this._edit;
+      const list = this._lists().find((l) => l.key === e.key);
+      const due = [["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "In a week"], ["none", "No date"]].map(([k, l]) => `<button data-act="ed_due" data-due="${k}">${l}</button>`).join("");
+      return `<div class="sheet-bg full" data-act="noop"><div class="sheet wide" data-act="noop">
+      <div class="dhead"><button class="back" data-act="ed_cancel">\u2039 Back</button><h2>Edit</h2><div class="sstate">${esc(list ? list.title : "")}</div></div>
+      <input class="edin" type="text" maxlength="200" autocomplete="off" autocapitalize="sentences" value="${esc(e.summary)}">
+      ${e.dated ? `<div class="edlabel">Date${e.current ? ` \xB7 now ${esc(e.current)}` : ""}</div><div class="rng ed">${due}</div>` : ""}
+      <div class="srow"><button class="sbtn" data-act="ed_cancel">Cancel</button><button class="sbtn on" data-act="ed_save">Save</button></div>
+    </div></div>`;
+    }
+    _todoEditAct(act, el) {
+      const e = this._edit;
+      if (!e) return;
+      this._armSheet(12e4);
+      if (act === "ed_due") {
+        const same = e.due !== void 0 && el.classList.contains("sel");
+        e.due = same ? void 0 : el.dataset.due;
+        this._stage.querySelectorAll('[data-act="ed_due"]').forEach((b) => b.classList.toggle("sel", !same && b === el));
+        return;
+      }
+      if (act === "ed_save") {
+        const input = this._stage.querySelector(".edin");
+        const name = (input && input.value || "").trim();
+        if (!name) {
+          if (input) input.classList.add("bad");
+          return;
+        }
+        const data = { entity_id: e.id, item: e.uid };
+        if (name !== e.summary) data.rename = name;
+        const due = typeof e.due === "string" ? dueChoice(e.due, /* @__PURE__ */ new Date()) : void 0;
+        if (due !== void 0) data.due_date = due;
+        if (data.rename || "due_date" in data) {
+          this._todoItems[e.id] = (this._todoItems[e.id] || []).map((i) => i.uid === e.uid ? { ...i, summary: name, ..."due_date" in data ? { due: data.due_date || void 0 } : {} } : i);
+          Promise.resolve(this._hass.callService("todo", "update_item", data)).catch(() => {
+          });
+        }
+      }
+      this._edit = null;
+      this._armSheet(6e4);
+      this._renderedKey = null;
+      this._syncSheet();
+      this._tick();
+    }
+    // Long press on a row of the full list (700 ms without moving).
+    _initHold() {
+      const st = this._stage;
+      let timer = null, x0 = 0, y0 = 0;
+      const clear = () => {
+        clearTimeout(timer);
+        timer = null;
+      };
+      const down = (e, pt) => {
+        const row = e.target.closest && e.target.closest(".trow[data-uid]");
+        if (!row || row.classList.contains("done") || e.target.closest(".tick, .undo")) return;
+        x0 = pt.clientX;
+        y0 = pt.clientY;
+        clear();
+        timer = setTimeout(() => {
+          timer = null;
+          const list = (this._sheet || "").indexOf("list:") === 0 ? this._sheet.slice(5) : null;
+          if (list) this._todoEdit(list, row.dataset.uid);
+        }, 700);
+      };
+      const move = (pt) => {
+        if (timer && Math.hypot(pt.clientX - x0, pt.clientY - y0) > 12) clear();
+      };
+      st.addEventListener("touchstart", (e) => down(e, e.changedTouches[0]), { passive: true });
+      st.addEventListener("touchmove", (e) => move(e.changedTouches[0]), { passive: true });
+      st.addEventListener("touchend", clear, { passive: true });
+      st.addEventListener("touchcancel", clear, { passive: true });
+      st.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse") down(e, e);
+      });
+      st.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse") move(e);
+      });
+      st.addEventListener("pointerup", clear);
+      st.addEventListener("contextmenu", (e) => {
+        if (e.target.closest && e.target.closest(".trow")) e.preventDefault();
+      });
+      st.addEventListener("input", () => {
+        if (this._edit) this._armSheet(12e4);
+      });
     }
     // Ticking completes the item straight away; the row stays for a few seconds
     // with an Undo, for a tap that was not meant.
@@ -1446,6 +1609,7 @@
         this._skyFor(scene) ? skyKey(this._skyArgs()) : ""
       ].join("|");
       this._syncSheet();
+      if (this._edit) return;
       if (key === this._renderedKey) return;
       this._renderedKey = key;
       this._currentArt = art;
@@ -1477,6 +1641,7 @@
       const useFluid = scene === "music" || scene === "browsing";
       const fallback = scene === "music" ? DEFAULT_PALETTE : paletteFromText(car && car.title || jf && jf.title || source?.attributes?.media_title || "");
       if (!useFluid) this._fluidT0 = null;
+      this._applySheetTint(scene, useFluid ? this._palettes[art] || fallback : null);
       const backdrop = useFluid ? `<canvas class="fluid" width="96" height="60"></canvas><div class="veil ${scene === "music" ? "light" : "dim"}"></div>` : "";
       this._stage.innerHTML = `
       <div class="layer ${this._skyFor(scene) ? "" : layerFor || ""} on"${this._skyFor(scene) ? ` style="background:${skyCss(this._skyFor(scene))}"` : ""}>${layerFor === "bg-art" ? backdrop : ""}</div>
@@ -1594,12 +1759,23 @@
     // Four soft colour blobs, taken from the artwork's own palette, drift slowly
     // on a tiny canvas (96x60) that CSS scales up, so the GPU does the smoothing
     // and the CPU only paints ~8 small frames a second.
+    // Pop-up sheets take their colours from the screen behind them.
+    _applySheetTint(scene, palette) {
+      const t = sheetTint(scene, palette);
+      const st = this._stage.style;
+      const vars = { "--sheet-bg": "bg", "--sheet-glass": "glass", "--sheet-full": "full", "--sheet-dim": "dim", "--sheet-shadow": "shadow" };
+      for (const [name, key] of Object.entries(vars)) {
+        if (t) st.setProperty(name, t[key]);
+        else st.removeProperty(name);
+      }
+    }
     _startFluid(url, fallback) {
       const canvas = this._stage.querySelector("canvas.fluid");
       if (!canvas) return;
       if (this._fluidT0 == null) this._fluidT0 = performance.now();
       const begin = (palette) => {
         if (!this._stage.contains(canvas)) return;
+        this._applySheetTint(this._lastShownScene, palette);
         this._fluid = { canvas, palette };
         this._drawFluid();
         if (this._config.fluid !== false) {
@@ -1832,6 +2008,7 @@
       return `${g.on}|${g.heating}|${g.left}|${g.timerActive}`;
     }
     _sheetHtml() {
+      if (this._edit && this._sheet === `list:${this._edit.key}`) return this._todoEditHtml();
       if (this._sheet.indexOf("list:") === 0) return this._todoSheetHtml(this._sheet.slice(5));
       if (typeof this._sheet === "string" && this._sheet.indexOf("power:") === 0) return this._powerDetailHtml(this._sheet.slice(6));
       if (this._sheet === "speakers") return this._speakersSheetHtml();
@@ -2272,6 +2449,7 @@
         this._armSheet(6e4);
         return this._syncSheet();
       }
+      if (act.indexOf("ed_") === 0) return this._todoEditAct(act, el);
       if (act === "g_close") return this._closeSheet();
       if (act.startsWith("g_")) return this._geyserAction(act);
       if (act === "nav_home") {
@@ -2314,6 +2492,7 @@
     }
     _closeSheet() {
       this._sheet = null;
+      this._edit = null;
       clearTimeout(this._sheetTimer);
       this._syncSheet();
     }

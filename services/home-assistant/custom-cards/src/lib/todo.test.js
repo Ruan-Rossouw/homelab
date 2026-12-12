@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueInfo, openTodos, shareRows } from "./todo.js";
+import { dueInfo, openTodos, shareRows, dueChoice } from "./todo.js";
 
 const now = new Date(2026, 10, 27, 14, 30); // Fri 27 Nov 2026, 14:30 local
 const item = (uid, extra = {}) => ({ uid, summary: uid, status: "needs_action", ...extra });
@@ -52,4 +52,13 @@ test("shareRows splits evenly and hands spare rows to the longer list", () => {
   assert.deepEqual(shareRows([6, 0], 4), [4, 0]);
   assert.deepEqual(shareRows([1, 1], 4), [1, 1]);
   assert.deepEqual(shareRows([0, 0], 4), [0, 0]);
+});
+
+test("dueChoice gives local dates, null to clear, undefined to keep", () => {
+  const now = new Date(2026, 11, 30, 23, 30);
+  assert.equal(dueChoice("today", now), "2026-12-30");
+  assert.equal(dueChoice("tomorrow", now), "2026-12-31");
+  assert.equal(dueChoice("week", now), "2027-01-06");
+  assert.equal(dueChoice("none", now), null);
+  assert.equal(dueChoice("keep", now), undefined);
 });
