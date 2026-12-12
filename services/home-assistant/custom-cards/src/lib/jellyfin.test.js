@@ -56,7 +56,7 @@ test("sameText ignores case and punctuation but never matches empty labels", () 
   assert.equal(sameText(undefined, "x"), false);
 });
 
-import { mediaControls, controlCall } from "./panel-scene.js";
+import { mediaControls, controlCall, volumeCall } from "./panel-scene.js";
 
 const player = (state, features, id = "media_player.kitchen_homepod") => ({ entity_id: id, state, attributes: { supported_features: features } });
 // The real HomePod: PAUSE|SEEK|VOLUME_SET|PREVIOUS|NEXT|TURN_ON|TURN_OFF|PLAY_MEDIA|VOLUME_STEP|STOP|PLAY|SHUFFLE|BROWSE_MEDIA|REPEAT_SET
@@ -191,4 +191,13 @@ test("no carousel for other apps, a playing TV, an unknown idle time, or a diffe
   assert.equal(carouselWanted({ state: "idle", attributes: { data: {}, last: mutiny } }, tvPaused("Mutiny"), NOW0), false); // no last_changed
   assert.equal(carouselWanted(undefined, tvPaused("Mutiny"), NOW0), false);
   assert.equal(carouselWanted(sensorIdleSince(10), undefined, NOW0), false);
+});
+
+test("volumeCall sets an exact clamped level, else steps", () => {
+  const e = (features, vol) => ({ entity_id: "media_player.x", attributes: { supported_features: features, volume_level: vol } });
+  assert.deepEqual(volumeCall(e(4, 0.376), 0.05), ["media_player", "volume_set", { entity_id: "media_player.x", volume_level: 0.43 }]);
+  assert.equal(volumeCall(e(4, 0.98), 0.05)[2].volume_level, 1);
+  assert.equal(volumeCall(e(4, 0.02), -0.05)[2].volume_level, 0);
+  assert.deepEqual(volumeCall(e(1024, undefined), -0.05), ["media_player", "volume_down", { entity_id: "media_player.x" }]);
+  assert.equal(volumeCall(e(0, 0.5), 0.05), null);
 });
