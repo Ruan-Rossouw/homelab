@@ -55,3 +55,13 @@ export function shareRows(counts, total) {
   }
   return rows;
 }
+
+// The due date a quick-pick button sets, as "YYYY-MM-DD" in local time, or null
+// to clear it. "keep" (or anything unknown) is undefined: leave the date alone.
+export function dueChoice(kind, now) {
+  if (kind === "none") return null;
+  const days = { today: 0, tomorrow: 1, week: 7 }[kind];
+  if (days === undefined) return undefined;
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
