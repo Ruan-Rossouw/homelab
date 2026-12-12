@@ -34,7 +34,7 @@ import { computeFit } from "./lib/fit.js";
 import {
   computeScene, stepScene, DEFAULT_HOLD_MS, jellyfinFacts, sameText,
   mediaControls, controlCall, jellyfinForTv, carouselItems, carouselPick, carouselWanted, DEFAULT_LAST_FILM_MS,
-  DEFAULT_MUSIC_LINGER_MS, outageRuntimeMin, fmtMinutes,
+  DEFAULT_MUSIC_LINGER_MS, outageRuntimeMin, fmtMinutes, mediaKind, volumeCall,
 } from "./lib/panel-scene.js";
 
 const DEFAULT_BRIGHTNESS = {
@@ -141,6 +141,19 @@ const STYLES = `
   .vol span { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
   .badge { display: inline-block; margin-top: 26px; padding: 8px 20px; border-radius: 22px;
            background: rgba(255,255,255,0.14); font-size: 24px; letter-spacing: 1px; }
+  .badge[data-act] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .sheet .sprow { display: flex; align-items: center; gap: 18px; margin-top: 26px; padding-top: 22px; border-top: 2px solid rgba(255,255,255,0.1); }
+  .sheet .sprow:first-of-type { border-top: 0; padding-top: 0; }
+  .sheet .sptxt { flex: 1; min-width: 0; }
+  .sheet .spname { font-size: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .spstate { font-size: 22px; opacity: 0.65; margin-top: 4px; }
+  .sheet .spvol { display: flex; align-items: center; gap: 10px; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .sheet .spvol span { min-width: 70px; text-align: center; }
+  .sheet .spbtn { width: 76px; height: 76px; border-radius: 50%; border: 0; color: #fff; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+  .sheet .spbtn.on { background: #e8833a; }
+  .sheet .spbtn.small { width: 62px; height: 62px; }
+  .sheet .spbtn svg { width: 34px; height: 34px; fill: currentColor; }
+  .sheet .spbtn.small svg { width: 26px; height: 26px; }
   .corner { position: absolute; right: 72px; bottom: 44px; }
   .content, .dots, .homebtn, .sheet-bg .sheet { transform: translate(var(--sx, 0px), var(--sy, 0px)); transition: transform 4s ease-in-out; }
   .content.enter { animation: wpenter 0.9s cubic-bezier(.2,.7,.2,1); }
@@ -793,6 +806,14 @@ class WallPanelCard extends HTMLElement {
     return m;
   }
 
+  // Names of every player currently playing music (the Apple TV over AirPlay and
+  // the HomePod can both be), so the music scene can show all of them.
+  _musicPlayerNames() {
+    const c = this._config;
+    const ids = [c.tv, ...(c.music || [])].filter(Boolean);
+    return ids.map((id) => this._entity(id)).filter((e) => mediaKind(e) === "music")
+      .map((e) => e.attributes?.friendly_name || e.entity_id);
+  }
   _musicSource() {
     const players = (this._config.music || []).map((id) => this._entity(id)).filter(Boolean);
     return players.find((e) => e.state === "playing") || players.find((e) => e.state === "paused") || players[0] || null;
@@ -892,6 +913,7 @@ class WallPanelCard extends HTMLElement {
     const key = [
       scene, fmtTime(now), art, source?.state, source?.attributes?.media_title, source?.attributes?.volume_level,
       scene === "music" || scene === "browsing" ? progressBucket : 0,
+      scene === "music" ? this._musicPlayerNames().join(",") : "",
       jf ? `${jf.title}|${jf.episode}|${(jf.overview || "").length}` : "",
       car ? `${car.label}|${car.title}` : "",
       this._summaryKey(), opts.manual ? "m" : "", this._skyFor(scene) ? skyKey(this._skyArgs()) : "",
@@ -1307,6 +1329,7 @@ class WallPanelCard extends HTMLElement {
   _sheetHtml() {
     if (this._sheet.indexOf("list:") === 0) return this._todoSheetHtml(this._sheet.slice(5));
     if (typeof this._sheet === "string" && this._sheet.indexOf("power:") === 0) return this._powerDetailHtml(this._sheet.slice(6));
+    if (this._sheet === "speakers") return this._speakersSheetHtml();
     return this._sheet === "power" ? this._powerSheetHtml() : this._geyserSheetHtml();
   }
 
@@ -1505,6 +1528,36 @@ class WallPanelCard extends HTMLElement {
       <div class="sgrid">${tiles}</div></div></div>`;
   }
 
+  // Every player that can carry the music: the Apple TV and the music list.
+  _speakers() {
+    const c = this._config;
+    return [c.tv, ...(c.music || [])].filter(Boolean).map((id) => this._entity(id))
+      .filter((e) => e && e.state !== "unavailable");
+  }
+
+  // Tap the music badge: one row per player with its own play/pause and volume.
+  _speakersSheetHtml() {
+    const play = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    const pause = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+    const minus = '<svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg>';
+    const plus = '<svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>';
+    const rows = this._speakers().map((e) => {
+      const id = esc(e.entity_id);
+      const ctl = mediaControls(e);
+      const vol = Number(e.attributes?.volume_level);
+      const playing = e.state === "playing";
+      const state = playing ? "Playing" : e.state === "paused" ? "Paused" : "Not playing";
+      const b = (act, icon, cls = "") => `<button class="spbtn ${cls}" data-act="${act}" data-ent="${id}">${icon}</button>`;
+      return `<div class="sprow"><div class="sptxt"><div class="spname">${esc(e.attributes?.friendly_name || e.entity_id)}</div><div class="spstate">${state}</div></div>
+        ${ctl.volume ? `<div class="spvol">${b("sp_vol_down", minus, "small")}<span>${Number.isFinite(vol) ? Math.round(vol * 100) + "%" : ""}</span>${b("sp_vol_up", plus, "small")}</div>` : ""}
+        ${ctl.playPause ? b("sp_pp", playing ? pause : play, playing ? "on" : "") : ""}</div>`;
+    }).join("");
+    return `<div class="sheet-bg" data-act="g_close"><div class="sheet" data-act="noop">
+      <h2>Speakers</h2><div class="sstate">Volume and play/pause for each player</div>
+      ${rows}
+      <div class="sclose">tap outside to close</div></div></div>`;
+  }
+
   _geyserSheetHtml() {
     const g = this._geyserState();
     const timer = this._entity(this._config.geyser_timer);
@@ -1614,7 +1667,8 @@ class WallPanelCard extends HTMLElement {
     // Skip the album line when it only repeats the artist or the title.
     const album = isMusic && !idleMusic && !sameText(a.media_album_name, a.media_artist) && !sameText(a.media_album_name, a.media_title)
       ? (a.media_album_name || "") : "";
-    const where = isMusic ? (source?.attributes?.friendly_name || "") : (a.app_name || "");
+    const names = isMusic && source?.state === "playing" ? this._musicPlayerNames() : [];
+    const where = isMusic ? (names.length > 1 ? names.join(" + ") : source?.attributes?.friendly_name || "") : (a.app_name || "");
     const dur = Number(a.media_duration);
     let pos = Number(a.media_position);
     if (Number.isFinite(pos) && source?.state === "playing" && a.media_position_updated_at) {
@@ -1636,7 +1690,7 @@ class WallPanelCard extends HTMLElement {
           ${jf && jf.overview ? `<div class="overview">${esc(jf.overview)}</div>` : ""}
           ${showBar ? `<div class="progress"><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="times"><span>${fmtDuration(pos)}</span><span>${fmtDuration(dur)}</span></div></div>` : ""}
           ${this._controlsHtml(source, isMusic)}
-          ${where ? `<div class="badge">${esc(where)}</div>` : ""}
+          ${where ? `<div class="badge"${isMusic && this._speakers().length ? ' data-act="speakers"' : ""}>${esc(where)}</div>` : ""}
         </div>
       </div>
       <div class="corner clock small">${fmtTime(now)}</div>`;
@@ -1713,6 +1767,8 @@ class WallPanelCard extends HTMLElement {
     const act = el.dataset.act;
     if (act === "noop") return;
     if (act === "exit") return this._exit();
+    if (act === "speakers") return this._openSheet("speakers");
+    if (act.indexOf("sp_") === 0) return this._speakerAction(act, this._hass.states[el.dataset.ent]);
     if (act === "geyser") return this._openSheet("geyser");
     if (act === "power") return this._openSheet("power");
     if (act === "list") return this._openSheet(`list:${el.dataset.list}`);
@@ -1743,6 +1799,15 @@ class WallPanelCard extends HTMLElement {
     if (!call) return;
     el.classList.add("pressed");
     this._hass.callService(call[0], call[1], call[2]);
+  }
+
+  _speakerAction(act, entity) {
+    const call = act === "sp_pp" ? controlCall("playpause", entity)
+      : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
+    this._armSheet(60000);
+    if (!call) return;
+    this._hass.callService(call[0], call[1], call[2]);
+    setTimeout(() => this._syncSheet(), 600);
   }
 
   _openSheet(name = "geyser") {

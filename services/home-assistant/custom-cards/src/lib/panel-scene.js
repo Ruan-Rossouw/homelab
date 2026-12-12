@@ -263,6 +263,22 @@ export function controlCall(action, entity) {
   }
 }
 
+// One volume step for a single player: an exact level when it can be set
+// (clamped to 0..1, so repeated taps never overshoot), else its own up/down
+// step. delta is a fraction, e.g. 0.05 or -0.05.
+export function volumeCall(entity, delta) {
+  const id = entity?.entity_id;
+  if (!id) return null;
+  const f = Number(entity.attributes?.supported_features) || 0;
+  const cur = Number(entity.attributes?.volume_level);
+  if ((f & FEATURE.VOLUME_SET) !== 0 && Number.isFinite(cur)) {
+    const level = Math.max(0, Math.min(1, Math.round((cur + delta) * 100) / 100));
+    return ["media_player", "volume_set", { entity_id: id, volume_level: level }];
+  }
+  if ((f & FEATURE.VOLUME_STEP) !== 0) return ["media_player", delta > 0 ? "volume_up" : "volume_down", { entity_id: id }];
+  return null;
+}
+
 // ---- Last film and the idle carousel -----------------------------------------
 
 function asObject(v) {
