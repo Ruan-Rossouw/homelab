@@ -303,3 +303,57 @@ in its config and renders full-screen scenes. Two rules specific to it:
 - A scene that is being *held* (hysteresis) must keep showing its own last
   source, not a fresh lookup — see `_lastSources`. A fresh lookup showed the
   paused film's artwork under a "Now playing" music label during the hold.
+
+### Home screen and app behaviour (added with the context engine)
+
+- **What the home screen shows is decided in `src/lib/home-context.js`** (pure,
+  tested): `rainOutlook`, `dayOutlook`, `hourStrip`, `recentArrivals` and
+  `homeFocus`, which scores candidate cards (rain on the way, today in the
+  morning, tomorrow in the evening, heat/cold, low battery, tariff block,
+  geyser, to-dos, someone arriving) and returns the top few. To add a new
+  "event" card, add a rule there with a score and a test; do not add a tile
+  to `_summary`. Everything not chosen stays reachable through the pill row.
+- **Forecasts** come from `weather/subscribe_forecast` (hourly and daily),
+  subscribed in `_watchForecasts` like the to-do lists. Home Assistant no
+  longer keeps them in the weather entity's attributes. Forecast rows carry
+  rain in mm, not a probability, so "wet" means `precipitation >= 0.3`.
+- **Off the kiosk the card is an app** (`_appMode()`: no `window.KioskBridge`,
+  or `app_mode: true`). `sleep`, `away` and `cinema` render the home screen
+  instead of black (`_shownScene()`); cinema adds a "Now watching" card. On the
+  kiosk those scenes are unchanged and pixel-identical.
+- **Sheets are one system.** Phones: bottom sheets over the dimmed, blurred
+  screen, tap the dimmed part or "Done" to close. Tablet/kiosk: full pages
+  painted with the home screen's sky (`_syncSheet`). Blur (`backdrop-filter`)
+  is applied only under `.fitted`, never on the kiosk (Mali-400).
+- The iOS system font is applied only inside
+  `@supports (-webkit-touch-callout: none)`; every other engine keeps the
+  original `Roboto, "Noto Sans", sans-serif` so the kiosk renders as before.
+- **Visual checks**: the harness described in the server notes works well with
+  live states plus overrides (fix the clock, force `media_player` states).
+  Cache the fetched states between runs of old and new builds, otherwise live
+  drift (grid cost, load watts, music pausing) shows up as false regressions.
+  Remember the viewport meta tag when emulating a phone, or the page lays out
+  at 980px and every size looks wrong.
+
+### Calendar
+
+- Pure logic in `src/lib/calendar.js` (tested): `normalizeEvents` (one sorted
+  list from the `calendar.get_events` response, trimmed, de-duplicated, all-day
+  events detected by their date-only `start`), `agenda`, `homeRows`,
+  `calendarCards` (a focus card for an event starting within 2 h or on now, and
+  tomorrow's first morning event in the evening), `cleanCalendarName` (drops the
+  account prefix, so no email address on the wall).
+- The card uses **every `calendar.*` entity** by default (`calendars: [...]` to
+  choose, `calendar_hide: [...]` to drop some, `calendar: false` for none), and
+  fetches today plus 14 days in `_loadCalendar` every 10 minutes and when a
+  calendar's own next event changes. No dashboard config is needed.
+- Home: "Coming up" panel (top right on landscape, under the header on a phone),
+  a focus card, and a Calendar pill; tap any of them for the Calendar sheet.
+  The sheet does not scroll; it shows what fits and "+N more later".
+- **Confirming a deploy reached the devices:** each page load reports its build.
+  Admin users (phones, browsers) fire the event `wall_panel_loaded`; the wall
+  tablet's user (`Frameo`) is not an admin, so it falls back to a logbook line
+  "Wall panel: loaded build <sig> (1280x800, kiosk)". Listen for both after a
+  deploy and compare with the file's signature (length:djb2 hash of its UTF-16
+  text, as in `lib/self-update.js`). The kiosk reloads itself within a few
+  minutes of a deploy while the screen is idle (home, morning or away).
