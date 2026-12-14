@@ -19,3 +19,9 @@ test("sheetTint keeps defaults without a palette or for scenes with no colours o
     assert.ok(t.glass.startsWith("rgba(") && t.full.startsWith("linear-gradient"));
   }
 });
+
+test("day sheets follow the live sky when its colours are given", () => {
+  const t = sheetTint("day", null, [[10, 20, 30], [40, 50, 60], [70, 80, 90]]);
+  assert.match(t.full, /rgb\(10,20,30\)/);
+  assert.match(t.full, /rgb\(70,80,90\)/);
+});

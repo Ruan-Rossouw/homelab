@@ -3,7 +3,7 @@ services:
     image: ghcr.io/google/cadvisor:v0.61.1
     container_name: cadvisor
     restart: unless-stopped
-    mem_limit: 384m
+    mem_limit: 768m
     pids_limit: 512
     logging:
       driver: json-file

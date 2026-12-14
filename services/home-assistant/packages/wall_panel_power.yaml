@@ -121,9 +121,10 @@ automation:
           - binary_sensor.wall_panel_film_playing
         to: "on"
       # Re-assert now and then (the screen may have been woken by hand, or a
-      # command lost while the tablet was unreachable).
+      # command lost while the tablet was unreachable). Every 30 minutes, not
+      # more often: each run is a logbook entry.
       - trigger: time_pattern
-        minutes: "/5"
+        minutes: "/30"
       - trigger: homeassistant
         event: start
     conditions:
@@ -237,7 +238,8 @@ automation:
       - trigger: homeassistant
         event: start
       - trigger: time_pattern
-        minutes: "/10"
+        hours: "/1"
+        minutes: 0
     actions:
       - delay: "00:00:20"
       - action: androidtv.adb_command

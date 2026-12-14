@@ -235,22 +235,6 @@
   function openTodos(items, now) {
     return (items || []).filter((i) => i && i.status === "needs_action" && (i.summary || "").trim()).map((i, order) => ({ uid: i.uid, summary: i.summary.trim(), order, ...dueInfo(i.due, now) })).sort((a, b) => RANK[a.when] - RANK[b.when] || (a.at === b.at ? a.order - b.order : a.at - b.at));
   }
-  function shareRows(counts, total) {
-    const rows = counts.map(() => 0);
-    let left = total;
-    let dealt = true;
-    while (left > 0 && dealt) {
-      dealt = false;
-      counts.forEach((n, i) => {
-        if (left > 0 && rows[i] < n) {
-          rows[i] += 1;
-          left -= 1;
-          dealt = true;
-        }
-      });
-    }
-    return rows;
-  }
   function dueChoice(kind, now) {
     if (kind === "none") return null;
     const days = { today: 0, tomorrow: 1, week: 7 }[kind];
@@ -269,7 +253,7 @@
     morning: [[58, 29, 63], [138, 62, 85], [224, 149, 90]],
     outage: [[26, 18, 8], [43, 29, 12], [58, 38, 16]]
   };
-  function sheetTint(scene, palette) {
+  function sheetTint(scene, palette, stops) {
     if (scene === "music" || scene === "browsing") {
       if (!palette || !palette.length) return null;
       const p = (i) => palette[i % palette.length];
@@ -283,13 +267,13 @@
         shadow: SHADOW
       };
     }
-    const s = SCENES[scene];
+    const s = (scene === "day" || scene === "morning") && stops && stops.length === 3 ? stops.map((c) => c.map(Math.round)) : SCENES[scene];
     if (!s) return null;
-    const stops = scene === "morning" ? [s[0], mix2(s[1], 0.75), mix2(s[2], 0.5)] : s;
+    const g = scene === "morning" && !stops ? [s[0], mix2(s[1], 0.75), mix2(s[2], 0.5)] : s;
     return {
-      bg: rgba(mix2(stops[1], 0.55), 0.95),
-      glass: rgba(mix2(stops[1], 0.7), 0.62),
-      full: `linear-gradient(160deg, ${rgb(stops[0])} 0%, ${rgb(stops[1])} 55%, ${rgb(stops[2])} 100%)`,
+      bg: rgba(mix2(g[1], 0.55), 0.95),
+      glass: rgba(mix2(g[1], 0.7), 0.62),
+      full: `linear-gradient(160deg, ${rgb(g[0])} 0%, ${rgb(g[1])} 55%, ${rgb(g[2])} 100%)`,
       dim: "rgba(0,0,0,0.3)",
       shadow: SHADOW
     };
@@ -312,6 +296,454 @@
     const identity = Math.abs(scale - 1) < 5e-3;
     if (identity) scale = 1;
     return { scale, width: vw / scale, height: vh / scale, narrow: portrait, identity: identity && !portrait };
+  }
+
+  // src/lib/calendar.js
+  var DAY = 864e5;
+  var two = (n) => String(n).padStart(2, "0");
+  var clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+  var startOfDay2 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  function parseWhen(v) {
+    if (typeof v !== "string") return null;
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (day) return { date: new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])), allDay: true };
+    const t = Date.parse(v);
+    return Number.isFinite(t) ? { date: new Date(t), allDay: false } : null;
+  }
+  function cleanCalendarName(friendly, entityId = "") {
+    const n = String(friendly || "").replace(/^\S+@\S+\s+/, "").replace(/\s+/g, " ").trim();
+    if (n) return n;
+    const id = String(entityId).replace(/^calendar\./, "").replace(/_/g, " ").trim();
+    return id ? id.charAt(0).toUpperCase() + id.slice(1) : "Calendar";
+  }
+  function normalizeEvents(response, names = {}) {
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const [entity, body] of Object.entries(response || {})) {
+      for (const e of body && body.events || []) {
+        const s = parseWhen(e.start);
+        let en = parseWhen(e.end);
+        if (!s) continue;
+        if (!en || en.date <= s.date) en = { date: new Date(s.date.getTime() + (s.allDay ? DAY : 36e5)), allDay: s.allDay };
+        const title = String(e.summary || "").trim() || "Busy";
+        const key = `${s.date.getTime()}|${en.date.getTime()}|${title.toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          entity,
+          calendar: names[entity] || cleanCalendarName("", entity),
+          title,
+          start: s.date,
+          end: en.date,
+          allDay: s.allDay,
+          location: String(e.location || "").trim()
+        });
+      }
+    }
+    return out.sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay) || a.title.localeCompare(b.title));
+  }
+  function onDay(ev, dayStart) {
+    const next = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + 1);
+    return ev.start < next && ev.end > dayStart;
+  }
+  function remaining(events, now) {
+    return events.filter((e) => e.end > now);
+  }
+  function timeLabel(ev, dayStart) {
+    if (ev.allDay) return "All day";
+    const begins = ev.start >= dayStart;
+    const next = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + 1);
+    const ends = ev.end <= next;
+    if (begins && ends) return `${clock(ev.start)}\u2013${clock(ev.end)}`;
+    if (begins) return `From ${clock(ev.start)}`;
+    return ends ? `Until ${clock(ev.end)}` : "All day";
+  }
+  function dayLabel(dayStart, now) {
+    const diff = Math.round((dayStart - startOfDay2(now)) / DAY);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Tomorrow";
+    return dayStart.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
+  }
+  function agenda(events, now, days = 7, keepToday = false) {
+    const out = [];
+    const today = startOfDay2(now);
+    for (let i = 0; i < days; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      let list = events.filter((e) => onDay(e, d));
+      if (i === 0) list = list.filter((e) => e.end > now);
+      if (!list.length && !(i === 0 && keepToday)) continue;
+      out.push({ day: d, label: dayLabel(d, now), events: list.map((e) => ({ ...e, when: timeLabel(e, d) })) });
+    }
+    return out;
+  }
+  function homeRows(events, now, max = 3, skip = null) {
+    const rows2 = [];
+    for (const g of agenda(events, now, 14)) {
+      for (const e of g.events) {
+        if (skip && e.start.getTime() === skip.start.getTime() && e.title === skip.title) continue;
+        const isToday = g.label === "Today";
+        rows2.push({ ...e, day: g.label, isToday, when: e.allDay ? "All day" : clock(e.start) });
+        if (rows2.length >= max) return rows2;
+      }
+    }
+    return rows2;
+  }
+  function shortDay(label, dayStart) {
+    if (label === "Tomorrow") return "Tomorrow";
+    return dayStart.toLocaleDateString("en-GB", { weekday: "short" });
+  }
+  function calendarCards(events, now, part) {
+    const out = [];
+    const nowMs = now.getTime();
+    const timed = events.filter((e) => !e.allDay && e.end > now);
+    const next = timed.find((e) => e.start > now);
+    const live = timed.find((e) => e.start <= now);
+    if (live) {
+      out.push({
+        id: `event-now:${live.title}`,
+        kind: "calendar",
+        tone: "info",
+        icon: "calendar",
+        kicker: "On now",
+        score: 70,
+        act: "calendar",
+        title: live.title,
+        sub: `Until ${clock(live.end)}${live.location ? " \xB7 " + live.location : ""}`,
+        event: live
+      });
+    }
+    let soonShown = false;
+    if (next) {
+      const inMin = Math.round((next.start.getTime() - nowMs) / 6e4);
+      if (inMin <= 120) {
+        soonShown = true;
+        const when = inMin <= 1 ? "Starting now" : inMin < 60 ? `In ${inMin} min` : `In ${Math.floor(inMin / 60)} h${inMin % 60 >= 10 ? ` ${inMin % 60} min` : ""}`;
+        out.push({
+          id: `event-soon:${next.title}`,
+          kind: "calendar",
+          tone: inMin <= 30 ? "warn" : "info",
+          icon: "calendar",
+          kicker: when,
+          score: inMin <= 15 ? 93 : inMin <= 60 ? 86 : 72,
+          act: "calendar",
+          title: next.title,
+          sub: `${clock(next.start)}${next.location ? " \xB7 " + next.location : ""}`,
+          event: next
+        });
+      }
+    }
+    if (part === "evening" || part === "night") {
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const t0 = tomorrow.getTime();
+      const early = timed.find((e) => e.start.getTime() >= t0 && e.start.getTime() < t0 + 11 * 36e5);
+      if (early && !(soonShown && next === early)) {
+        out.push({
+          id: `event-tomorrow:${early.title}`,
+          kind: "calendar",
+          tone: "info",
+          icon: "calendar",
+          kicker: "Tomorrow",
+          score: 68,
+          act: "calendar",
+          title: early.title,
+          sub: `${clock(early.start)}${early.location ? " \xB7 " + early.location : ""}`,
+          event: early
+        });
+      }
+    }
+    return out;
+  }
+  var ACCENTS = ["#7fd6c2", "#ffc857", "#8ab4ff", "#ff9a80", "#c9a7ff", "#9be58d", "#ff8fc0"];
+  function accentFor(name) {
+    let h = 0;
+    for (const ch of String(name)) h = h * 31 + ch.charCodeAt(0) >>> 0;
+    return ACCENTS[h % ACCENTS.length];
+  }
+
+  // src/lib/home-context.js
+  var WET_STATES = /* @__PURE__ */ new Set(["rainy", "pouring", "lightning-rainy", "lightning", "hail", "snowy-rainy", "snowy"]);
+  var HOUR = 36e5;
+  function isWetRow(row) {
+    const mm = Number(row?.precipitation);
+    if (Number.isFinite(mm)) return mm >= 0.3;
+    return WET_STATES.has(row?.condition);
+  }
+  function isWetState(state) {
+    return WET_STATES.has(state);
+  }
+  function rows(list) {
+    return (Array.isArray(list) ? list : []).map((r) => ({ ...r, t: Date.parse(r?.datetime) })).filter((r) => Number.isFinite(r.t)).sort((a, b) => a.t - b.t);
+  }
+  function rainOutlook({ hourly, now, currentState, horizonH = 12 }) {
+    const nowMs = now.getTime();
+    const list = rows(hourly).filter((r) => r.t + HOUR > nowMs && r.t < nowMs + horizonH * HOUR);
+    if (!list.length) {
+      return isWetState(currentState) ? { state: "now", until: null, mm: 0 } : null;
+    }
+    const covering = list.find((r) => r.t <= nowMs);
+    const wetNow = covering ? isWetRow(covering) || isWetState(currentState) : isWetState(currentState);
+    const sumRun = (from) => {
+      let mm = 0, i = from;
+      while (i < list.length && isWetRow(list[i])) {
+        mm += Number(list[i].precipitation) || 0;
+        i++;
+      }
+      return { mm, end: i };
+    };
+    if (wetNow) {
+      const start = covering ? list.indexOf(covering) : 0;
+      const run2 = sumRun(start);
+      const dry2 = list[run2.end];
+      return { state: "now", until: dry2 && dry2.t > nowMs ? new Date(dry2.t) : null, mm: run2.mm };
+    }
+    const idx = list.findIndex((r) => isWetRow(r));
+    if (idx < 0) return null;
+    const at = Math.max(list[idx].t, nowMs);
+    const run = sumRun(idx);
+    const dry = list[run.end];
+    return { state: "soon", at: new Date(at), endsAt: dry ? new Date(dry.t) : null, inMin: Math.max(0, Math.round((at - nowMs) / 6e4)), mm: run.mm };
+  }
+  var sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  function dayOutlook(daily, now, offset = 0) {
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
+    const row = rows(daily).find((r) => sameDay(new Date(r.t), target));
+    if (!row) return null;
+    const hi = Number(row.temperature), lo = Number(row.templow);
+    return {
+      high: Number.isFinite(hi) ? Math.round(hi) : null,
+      low: Number.isFinite(lo) ? Math.round(lo) : null,
+      condition: row.condition || "",
+      mm: Number.isFinite(Number(row.precipitation)) ? Number(row.precipitation) : null,
+      uv: Number.isFinite(Number(row.uv_index)) ? Number(row.uv_index) : null,
+      wind: Number.isFinite(Number(row.wind_speed)) ? Number(row.wind_speed) : null
+    };
+  }
+  function uvLabel(uv) {
+    if (!Number.isFinite(uv)) return "";
+    return uv >= 11 ? "extreme" : uv >= 8 ? "very high" : uv >= 6 ? "high" : uv >= 3 ? "moderate" : "low";
+  }
+  var two2 = (n) => String(n).padStart(2, "0");
+  var clock2 = (d) => `${two2(d.getHours())}:${two2(d.getMinutes())}`;
+  function fmtIn(min) {
+    if (min < 60) return `${Math.max(1, min)} min`;
+    const h = Math.floor(min / 60), m = min % 60;
+    return m >= 10 && h < 3 ? `${h} h ${m} min` : `${h} h`;
+  }
+  function dayPart(now, morning = { start: 6, end: 10 }) {
+    const h = now.getHours() + now.getMinutes() / 60;
+    if (h >= morning.start && h < morning.end) return "morning";
+    if (h >= 17 && h < 22) return "evening";
+    if (h >= 22 || h < 5) return "night";
+    return "day";
+  }
+  function homeFocus(ctx) {
+    const { now, part, today, tomorrow, rain, power = {}, geyser = {}, todos = {}, arrivals = [], extra = [], limit = 3 } = ctx;
+    const out = [];
+    const add = (c) => out.push(c);
+    const mmText = (mm) => `${mm < 10 ? mm.toFixed(1) : Math.round(mm)} mm`;
+    if (rain) {
+      if (rain.state === "now") {
+        add({
+          id: "rain",
+          kind: "weather",
+          tone: "warn",
+          icon: "rainy",
+          kicker: "Heads up",
+          score: 94,
+          title: "Raining now",
+          sub: rain.until ? `Easing around ${clock2(rain.until)}` : "Rain for the next few hours"
+        });
+      } else if (rain.inMin <= 12 * 60) {
+        const bits = [];
+        if (rain.mm >= 0.5) bits.push(`about ${mmText(rain.mm)}`);
+        if (rain.endsAt) bits.push(`easing ${clock2(rain.endsAt)}`);
+        add({
+          id: "rain",
+          kind: "weather",
+          tone: "warn",
+          icon: "rainy",
+          kicker: "Heads up",
+          score: 92 - Math.min(14, Math.round(rain.inMin / 35)),
+          title: rain.inMin <= 5 ? "Rain starting now" : rain.inMin <= 90 ? `Rain in ${fmtIn(rain.inMin)}` : `Rain around ${clock2(rain.at)}`,
+          sub: bits.length ? bits.join(" \xB7 ") : `From ${clock2(rain.at)}`
+        });
+      }
+    }
+    if (today && today.high != null && today.high >= 35 && (part === "morning" || part === "day")) {
+      const uv = today.uv != null && today.uv >= 8 ? `UV ${Math.round(today.uv)} (${uvLabel(today.uv)}) \xB7 ` : "";
+      add({
+        id: "heat",
+        kind: "weather",
+        tone: "warn",
+        icon: "sunny",
+        kicker: "Heads up",
+        score: 74,
+        title: "Hot day",
+        sub: `${uv}stay hydrated`
+      });
+    } else if (today && today.low != null && today.low <= 4 && (part === "morning" || part === "evening")) {
+      add({
+        id: "cold",
+        kind: "weather",
+        tone: "warn",
+        icon: "clear-night",
+        kicker: "Heads up",
+        score: 74,
+        title: "Cold night",
+        sub: "Frost possible"
+      });
+    }
+    if (tomorrow && part === "evening") {
+      const bits = [];
+      if (tomorrow.low != null) bits.push(`low ${tomorrow.low}\xB0`);
+      if (tomorrow.mm != null && tomorrow.mm >= 1) bits.push(`${tomorrow.mm < 10 ? tomorrow.mm.toFixed(1) : Math.round(tomorrow.mm)} mm rain`);
+      add({
+        id: "tomorrow",
+        kind: "weather",
+        tone: "info",
+        icon: tomorrow.condition || "sunny",
+        kicker: "Tomorrow",
+        score: 64,
+        title: tomorrow.high != null ? `${tomorrow.high}\xB0 high` : "Tomorrow",
+        sub: bits.join(" \xB7 ")
+      });
+    }
+    for (const a of arrivals) {
+      if (a.minutesAgo <= 15) {
+        add({
+          id: `arrived:${a.name}`,
+          kind: "people",
+          tone: "info",
+          icon: "home",
+          kicker: "Arrived",
+          score: 88,
+          title: `${a.name} is home`,
+          sub: a.minutesAgo < 1 ? "Just now" : `${a.minutesAgo} min ago`
+        });
+      }
+    }
+    if (Number.isFinite(power.soc) && power.soc < 30 && power.gridOn !== false && power.flowW > 30) {
+      add({
+        id: "battery-low",
+        kind: "power",
+        tone: "alert",
+        icon: "battery",
+        kicker: "Power",
+        score: 96,
+        act: "power",
+        title: `Battery ${Math.round(power.soc)}%`,
+        sub: "Running low and discharging"
+      });
+    }
+    if (Number.isFinite(power.tariffPct) && power.tariffPct >= 90 && Number.isFinite(power.tariffLeftKwh)) {
+      add({
+        id: "tariff",
+        kind: "power",
+        tone: "warn",
+        icon: "bolt",
+        kicker: "Power",
+        score: 66,
+        act: "power",
+        title: `${Math.max(0, Math.round(power.tariffLeftKwh))} kWh to the next block`,
+        sub: "After that every unit costs more"
+      });
+    }
+    if (Number.isFinite(power.pvW) && power.pvW >= 2e3 && Number.isFinite(power.soc) && power.soc >= 95 && !(power.flowW > 30)) {
+      add({
+        id: "solar",
+        kind: "power",
+        tone: "info",
+        icon: "sunny",
+        kicker: "Solar",
+        score: 52,
+        act: "power",
+        title: `${(power.pvW / 1e3).toFixed(1)} kW from the sun`,
+        sub: "Battery is full: a good time for heavy loads"
+      });
+    }
+    if (geyser.heating) {
+      add({
+        id: "geyser",
+        kind: "geyser",
+        tone: "info",
+        icon: "flame",
+        kicker: "Geyser",
+        score: 58,
+        act: "geyser",
+        title: `Heating, ${(geyser.watts / 1e3).toFixed(1)} kW`,
+        sub: geyser.left || "Until it reaches temperature"
+      });
+    } else if (geyser.left) {
+      add({
+        id: "geyser",
+        kind: "geyser",
+        tone: "info",
+        icon: "flame",
+        kicker: "Geyser",
+        score: 56,
+        act: "geyser",
+        title: "Timer running",
+        sub: geyser.left
+      });
+    }
+    const { overdue = 0, today: due = 0 } = todos;
+    if (overdue > 0) {
+      add({
+        id: "todo",
+        kind: "todo",
+        tone: "warn",
+        icon: "check",
+        kicker: "To do",
+        score: 72,
+        act: "list:todo",
+        title: `${overdue} overdue`,
+        sub: due > 0 ? `and ${due} due today` : "Needs your attention"
+      });
+    } else if (due > 0) {
+      add({
+        id: "todo",
+        kind: "todo",
+        tone: "info",
+        icon: "check",
+        kicker: "To do",
+        score: part === "night" ? 20 : 62,
+        act: "list:todo",
+        title: due === 1 ? "1 thing today" : `${due} things today`,
+        sub: "Tap to see the list"
+      });
+    }
+    for (const c of extra) add(c);
+    return out.sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+  function recentArrivals(people, nowMs, windowMin = 15) {
+    const out = [];
+    for (const p of people) {
+      if (!p || p.state !== "home") continue;
+      const since = Date.parse(p.last_changed);
+      if (!Number.isFinite(since)) continue;
+      const minutesAgo = Math.floor((nowMs - since) / 6e4);
+      if (minutesAgo >= 0 && minutesAgo <= windowMin) {
+        out.push({ name: String(p.attributes?.friendly_name ?? "").split(" ")[0] || "Someone", minutesAgo });
+      }
+    }
+    return out;
+  }
+  function hourStrip(hourly, now, count = 6, stepH = 2) {
+    const nowMs = now.getTime();
+    const list = rows(hourly).filter((r) => r.t + HOUR > nowMs);
+    const out = [];
+    for (let i = 0; i < list.length && out.length < count; i += stepH) {
+      const r = list[i];
+      const t = Number(r.temperature);
+      out.push({
+        label: r.t <= nowMs ? "Now" : clock2(new Date(r.t)),
+        temp: Number.isFinite(t) ? Math.round(t) : null,
+        condition: r.condition || "",
+        mm: Number.isFinite(Number(r.precipitation)) ? Number(r.precipitation) : 0,
+        wet: isWetRow(r)
+      });
+    }
+    return out;
   }
 
   // src/lib/panel-scene.js
@@ -599,7 +1031,9 @@
   .stage {
     position: fixed; inset: 0; z-index: 2147483000;
     overflow: hidden; color: #f4f6fa; touch-action: none;
-    font-family: Roboto, "Noto Sans", sans-serif;
+    --ff: Roboto, "Noto Sans", sans-serif;
+    font-family: var(--ff);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
     background: #000;
   }
   .layer { position: absolute; inset: 0; }
@@ -647,9 +1081,49 @@
   .dot.warn { background: #ff9f43; box-shadow: 0 0 12px #ff9f43; }
   .dot.off { background: #666; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; }
-  .wx { text-align: right; }
+  .tl { min-width: 0; }
+  .wx { text-align: right; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .wx:active { opacity: 0.75; }
+  .wx .wxmain { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+  .wx .wxi { width: 92px; height: 92px; flex: none; }
   .wx .temp { font-size: 96px; font-weight: 200; line-height: 1; }
   .wx .cond { font-size: 30px; opacity: 0.8; margin-top: 6px; }
+  .wx .range { font-size: 26px; opacity: 0.6; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  /* Home: what matters now (focus cards), then the quiet pill row. */
+  .lower { margin-top: auto; display: flex; flex-direction: column; gap: 22px; }
+  .lower .row { margin-top: 0; }
+  .fcard { flex: 1 1 0; display: flex; align-items: center; gap: 22px; padding: 24px 28px; min-width: 0;
+           border-radius: 28px; background: rgba(255, 255, 255, 0.09); -webkit-tap-highlight-color: transparent; }
+  .fcard.tap { cursor: pointer; }
+  .fcard.warn { background: rgba(255, 200, 87, 0.17); }
+  .fcard.alert { background: rgba(255, 122, 89, 0.26); }
+  .ficon { flex: none; width: 68px; height: 68px; border-radius: 50%; background: rgba(255, 255, 255, 0.12);
+           display: flex; align-items: center; justify-content: center; color: #fff; }
+  .ficon svg { width: 40px; height: 40px; }
+  .fcard.warn .ficon { background: rgba(255, 200, 87, 0.26); }
+  .fcard.alert .ficon { background: rgba(255, 122, 89, 0.34); }
+  .ftxt { min-width: 0; }
+  .fcard .kicker { font-size: 19px; letter-spacing: 2px; }
+  .ftitle { font-size: 34px; font-weight: 300; line-height: 1.12; margin-top: 4px; }
+  .fsub { font-size: 22px; opacity: 0.7; margin-top: 4px; }
+  .row.focus .tile.mini { flex: 1.25; }
+  .hours { display: none; }
+  .sheet .hours { display: flex; justify-content: space-between; margin-top: 20px; padding: 14px 10px 10px; border-radius: 24px; background: rgba(255, 255, 255, 0.09); }
+  .sheet .hr .wxi { width: 46px; height: 46px; }
+  .sheet .days { margin-top: 14px; }
+  .sheet .day { display: flex; align-items: center; gap: 20px; height: 58px; padding: 0 24px; margin-top: 8px; border-radius: 20px; background: rgba(255, 255, 255, 0.09); }
+  .sheet .day .dn { flex: 1; font-size: 28px; font-weight: 300; }
+  .sheet .day .wxi { width: 40px; height: 40px; flex: none; }
+  .sheet .day .dm { width: 100px; text-align: right; font-size: 22px; color: #8ab4ff; }
+  .sheet .day .dt { width: 120px; text-align: right; font-size: 30px; font-variant-numeric: tabular-nums; }
+  .sheet .day .dt span { opacity: 0.5; margin-right: 14px; font-size: 26px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 12px; }
+  .pill { border: 0; color: #fff; font-family: inherit; font-size: 24px; display: flex; align-items: center; gap: 10px;
+          height: 56px; padding: 0 24px; border-radius: 28px; background: rgba(255, 255, 255, 0.09);
+          touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; white-space: nowrap; }
+  .pill .ps { opacity: 0.62; }
+  .pill .dot { margin: 0; width: 12px; height: 12px; }
 
   .media { display: flex; align-items: center; gap: 72px; height: 100%; }
   .art { flex: none; border-radius: 26px; background-size: cover; background-position: center;
@@ -687,7 +1161,7 @@
   .ctl.big svg { width: 44px; height: 44px; }
   .ctl.small { width: 62px; height: 62px; }
   .ctl.small svg { width: 26px; height: 26px; }
-  .ctl.wide { width: auto; border-radius: 48px; padding: 0 34px 0 26px; gap: 14px; font: 500 28px Roboto, "Noto Sans", sans-serif; }
+  .ctl.wide { width: auto; border-radius: 48px; padding: 0 34px 0 26px; gap: 14px; font: 500 28px var(--ff); }
   .ctl.pressed { transform: scale(0.92); background: rgba(255, 255, 255, 0.4); }
   .vol { display: flex; align-items: center; gap: 12px; margin-left: 22px; padding-left: 28px;
          border-left: 2px solid rgba(255, 255, 255, 0.16); font-size: 26px; opacity: 0.95; }
@@ -754,7 +1228,7 @@
   .sheet h2 { margin: 0; font-size: 40px; font-weight: 300; }
   .sheet .sstate { font-size: 26px; opacity: 0.75; margin-top: 8px; }
   .sheet .srow { display: flex; gap: 18px; margin-top: 30px; }
-  .sheet .sbtn { flex: 1; height: 92px; border-radius: 28px; border: 0; color: #fff; font: 400 30px Roboto, "Noto Sans", sans-serif;
+  .sheet .sbtn { flex: 1; height: 92px; border-radius: 28px; border: 0; color: #fff; font: 400 30px var(--ff);
                  background: rgba(255,255,255,0.12); touch-action: manipulation; }
   .sheet .sbtn.on { background: #e8833a; }
   .sheet .sbtn.sel { background: rgba(127,214,194,0.35); }
@@ -772,10 +1246,10 @@
   .sheet.wide .pt.tap::after { content: "\u203A"; position: absolute; right: 20px; top: 12px; font-size: 34px; opacity: 0.35; }
   .sheet .dhead { display: flex; align-items: center; gap: 24px; }
   .sheet .dhead h2 { flex: 1; }
-  .sheet .back { border: 0; background: rgba(255,255,255,0.1); color: #fff; font: 400 24px Roboto, "Noto Sans", sans-serif;
+  .sheet .back { border: 0; background: rgba(255,255,255,0.1); color: #fff; font: 400 24px var(--ff);
                  padding: 10px 22px; border-radius: 22px; touch-action: manipulation; }
   .sheet .rng { display: flex; gap: 8px; }
-  .sheet .rng button { border: 0; background: rgba(255,255,255,0.08); color: #fff; font: 400 22px Roboto, "Noto Sans", sans-serif;
+  .sheet .rng button { border: 0; background: rgba(255,255,255,0.08); color: #fff; font: 400 22px var(--ff);
                        padding: 8px 20px; border-radius: 20px; touch-action: manipulation; }
   .sheet .rng button.sel { background: rgba(127,214,194,0.35); }
   .sheet .dbig { font-size: 78px; font-weight: 300; margin-top: 18px; }
@@ -810,7 +1284,7 @@
              width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; opacity: 0.55;
              touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .homebtn svg { width: 28px; height: 28px; fill: currentColor; }
-  .homebtn.pill { width: auto; height: 48px; border-radius: 24px; padding: 0 22px 0 16px; gap: 10px; font: 400 22px Roboto, "Noto Sans", sans-serif; }
+  .homebtn.pill { width: auto; height: 48px; border-radius: 24px; padding: 0 22px 0 16px; gap: 10px; font: 400 22px var(--ff); }
   .homebtn.pill svg { width: 24px; height: 24px; }
   .sheet .sclose { margin-top: 26px; text-align: center; font-size: 22px; opacity: 0.5; }
 
@@ -856,7 +1330,7 @@
   .trow.done .tick i { border-color: #5fdc8c; background: #5fdc8c; }
   .trow.done .tick i::after { content: ""; position: absolute; left: 9px; top: 3px; width: 8px; height: 17px;
                               border: solid #10261a; border-width: 0 4px 4px 0; transform: rotate(45deg); }
-  .trow .undo { flex: none; border: 0; background: rgba(255,255,255,0.16); color: #fff; font: 400 24px Roboto, "Noto Sans", sans-serif;
+  .trow .undo { flex: none; border: 0; background: rgba(255,255,255,0.16); color: #fff; font: 400 24px var(--ff);
                 padding: 12px 24px; border-radius: 26px; touch-action: manipulation; }
   .tempty { margin-top: 140px; text-align: center; font-size: 40px; font-weight: 300; opacity: 0.7; }
 
@@ -867,7 +1341,30 @@
   .stage.narrow .top > div:first-child { min-width: 0; }
   .stage.narrow .wx { flex: none; margin-left: 16px; }
   .stage.narrow .wx .temp { font-size: 60px; }
+  .stage.narrow .wx .wxi { width: 58px; height: 58px; }
+  .stage.narrow .wx .wxmain { gap: 8px; }
   .stage.narrow .wx .cond { font-size: 24px; }
+  .stage.narrow .wx .range { font-size: 21px; }
+  .stage.narrow .lower { gap: 16px; }
+  .stage.narrow .sheet .hours { margin-top: 18px; padding: 14px 10px 10px; }
+  .stage.narrow .sheet .day { height: 64px; padding: 0 18px; gap: 14px; }
+  .stage.narrow .sheet .day .dn { font-size: 26px; }
+  .stage.narrow .sheet .day .dm { width: 84px; font-size: 20px; }
+  .stage.narrow .sheet .day .dt { width: 104px; font-size: 28px; }
+  .stage.narrow .hours { display: flex; justify-content: space-between; margin-top: 36px; padding: 18px 12px 14px; border-radius: 28px; background: rgba(255, 255, 255, 0.09); }
+  .hr { flex: 1; text-align: center; min-width: 0; }
+  .hr .hl { font-size: 20px; opacity: 0.7; }
+  .hr .wxi { width: 44px; height: 44px; margin: 6px 0 2px; }
+  .hr .ht { font-size: 28px; font-weight: 300; }
+  .hr .hm { font-size: 17px; color: #8ab4ff; height: 20px; margin-top: 2px; }
+  .stage.narrow .fcard { flex: 1 1 100%; padding: 18px 22px; gap: 18px; }
+  .stage.narrow .ficon { width: 60px; height: 60px; }
+  .stage.narrow .ficon svg { width: 34px; height: 34px; }
+  .stage.narrow .ftitle { font-size: 32px; }
+  .stage.narrow .fsub { font-size: 21px; }
+  .stage.narrow .pills { gap: 10px; }
+  .stage.narrow .pill { height: calc(50px / var(--sc, 1)); padding: 0 calc(18px / var(--sc, 1)); font-size: calc(16px / var(--sc, 1)); border-radius: calc(25px / var(--sc, 1)); gap: calc(8px / var(--sc, 1)); }
+  .stage.narrow.fitted .lower .row { margin-top: 0; }
   .stage.narrow .clock.hero { font-size: 170px; margin-top: 10px; letter-spacing: -4px; }
   .stage.narrow .clock.small { font-size: 56px; }
   .stage.narrow .date { font-size: 28px; }
@@ -946,7 +1443,7 @@
   /* Portrait: everything you touch lives at the bottom, within thumb reach,
      and the touch targets are big (the stage is scaled down, so a button
      needs to be about 100 stage px to be a comfortable 55 on screen). */
-  .stage.narrow.fitted .content { padding: calc(40px + var(--st, 0px)) calc(40px + var(--sr, 0px)) calc(120px + var(--sb, 0px)) calc(40px + var(--sl, 0px)); justify-content: flex-start; }
+  .stage.narrow.fitted .content { padding: calc(40px + var(--st, 0px)) calc(40px + var(--sr, 0px)) calc(150px + var(--sb, 0px)) calc(40px + var(--sl, 0px)); justify-content: flex-start; }
   .stage.narrow.fitted .top { margin-top: 56px; }
   .stage.narrow.fitted .top + .todos, .stage.narrow.fitted .top + .row { margin-top: auto; }
   .stage.narrow.fitted .row { margin-top: 20px; }
@@ -981,8 +1478,94 @@
   .stage.narrow.fitted .sheet-bg.full .sheet, .stage.narrow.fitted .sheet-bg.full .sheet.wide { padding-top: calc(28px + var(--st, 0px)); padding-left: calc(28px + var(--sl, 0px)); padding-right: calc(28px + var(--sr, 0px)); }
   .stage.narrow .sheet-bg.full .tlist, .stage.narrow .sheet-bg.full .pgrid { margin-top: auto; }
   .stage.narrow .sheet-bg.full .back { position: absolute; left: 50%; bottom: calc(28px + var(--sb, 0px)); transform: translateX(-50%); font-size: calc(20px / var(--sc, 1)); padding: calc(14px / var(--sc, 1)) calc(38px / var(--sc, 1)); border-radius: calc(30px / var(--sc, 1)); }
+
+  /* Phone home: no big clock (iOS shows the time), a compact header right under
+     the status bar, the hours, cards and pills grouped at the bottom. */
+  .exitbtn .xl { display: none; }
+  .stage.narrow .top .clock.hero { display: none; }
+  .stage.narrow .top .greeting { font-size: 30px; opacity: 0.95; margin: 0 0 6px; }
+  .stage.narrow .top .date { margin-top: 0; font-size: 26px; opacity: 0.7; letter-spacing: 0.5px; }
+  .stage.narrow.fitted .content.scene-day, .stage.narrow.fitted .content.scene-morning { padding-top: calc(16px + var(--st, 0px)); }
+  .stage.narrow.fitted .content.scene-day .top, .stage.narrow.fitted .content.scene-morning .top { margin-top: 0; }
+  .stage.narrow .lower .hours { margin-top: 0; }
+  .stage.narrow.fitted .exitbtn { width: auto; padding: 0 calc(20px / var(--sc, 1)) 0 calc(14px / var(--sc, 1)); gap: calc(6px / var(--sc, 1));
+    border-radius: calc(26px / var(--sc, 1)); background: rgba(255, 255, 255, 0.18); opacity: 0.95; font: 500 calc(16px / var(--sc, 1)) var(--ff); }
+  .stage.narrow.fitted .exitbtn .xl { display: inline; }
+  .stage.narrow.fitted .exitbtn svg { width: calc(20px / var(--sc, 1)); height: calc(20px / var(--sc, 1)); }
+
+  /* Calendar: "coming up" on the home screen and the calendar sheet. */
+  .agenda { position: absolute; right: 72px; top: 262px; width: 430px; padding: 14px 26px 12px; border-radius: 28px;
+            background: rgba(255, 255, 255, 0.09); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .agenda .label { font-size: 20px; opacity: 0.65; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 2px; }
+  .arow { display: flex; align-items: baseline; gap: 16px; height: 44px; align-items: center; }
+  .arow .aw { flex: none; width: 76px; font-size: 24px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+  .arow .an { flex: 1; min-width: 0; font-size: 27px; font-weight: 300; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arow .ad { flex: none; font-size: 20px; opacity: 0.55; }
+  .agenda:active { transform: scale(0.98); opacity: 0.85; }
+  .sheet-bg.full .sheet { min-width: 0; }
+  .cal { margin-top: 22px; column-count: 2; column-gap: 32px; min-width: 0; width: 100%; }
+  .cday { break-inside: avoid; margin-bottom: 18px; }
+  .cdl { font-size: 22px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.65; margin: 0 0 8px 4px; }
+  .crow { display: flex; align-items: center; gap: 16px; padding: 12px 20px 12px 18px; margin-bottom: 8px; border-radius: 22px; background: rgba(255, 255, 255, 0.09); min-width: 0; }
+  .crow i { flex: none; width: 10px; height: 38px; border-radius: 5px; }
+  .crow .cw { flex: none; width: 150px; font-size: 24px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+  .crow .cm { min-width: 0; flex: 1; }
+  .crow .ct { font-size: 28px; font-weight: 300; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crow .cs { font-size: 20px; opacity: 0.55; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cnone { font-size: 24px; opacity: 0.5; padding: 6px 6px 10px; }
+  .stage.narrow .agenda { position: static; width: auto; margin-top: 22px; padding: 16px 24px 12px; }
+  .stage.narrow .pill[data-act="open_music"] { display: none; }
+  .stage.narrow .arow { height: 50px; }
+  .stage.narrow .arow .aw { width: 84px; font-size: 22px; }
+  .stage.narrow .arow .an { font-size: 26px; }
+  .stage.narrow .cal { column-count: 1; margin-top: 18px; }
+  .stage.narrow .crow { padding: 10px 16px 10px 14px; gap: 14px; }
+  .stage.narrow .crow .cw { width: 124px; font-size: 21px; }
+  .stage.narrow .crow .ct { font-size: 26px; }
+  .stage.narrow .crow i { height: 34px; }
+
+  /* iPhone and iPad (the only engines that know this property) get the system
+     font, so the app reads as native there; everything else is unchanged. */
+  @supports (-webkit-touch-callout: none) {
+    .stage { --ff: -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  }
+
+  /* Every tappable thing answers a touch the same way (iOS only shows :active
+     when something listens for touches, which the stage does). */
+  .pill, .fcard.tap, .tile.tap, .tile.mini, .pt.tap, .badge[data-act], .todos .tsec, .minibar, .orb, .sheet .sbtn, .sheet .back, .trow .tick {
+    transition: transform 0.12s ease, opacity 0.12s ease; }
+  .pill:active, .fcard.tap:active, .tile.tap:active, .tile.mini:active, .pt.tap:active, .badge[data-act]:active, .minibar:active, .orb:active,
+  .sheet .sbtn:active, .sheet .back:active, .trow .tick:active { transform: scale(0.96); opacity: 0.8; }
+  @media (prefers-reduced-motion: reduce) {
+    .stage *, .stage { animation: none !important; transition: none !important; }
+  }
+
+  /* Sheets: one glass system. Phones get bottom sheets over the dimmed screen
+     (you keep your place and a swipe-free way out: tap the dimmed part);
+     the tablet keeps full pages, painted with the same sky as the home screen
+     (see _syncSheet). Blur only where the GPU can afford it (not the kiosk). */
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .stage.narrow.fitted .sheet-bg.full .sheet, .stage.narrow.fitted .sheet-bg.full .sheet.wide { -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }
+  }
+  .stage.narrow .sheet-bg { align-items: flex-end; }
+  .stage.narrow .sheet-bg:not(.full) .sheet, .stage.narrow .sheet:not(.wide) {
+    width: 100%; max-width: 100%; box-sizing: border-box; border-radius: 36px 36px 0 0;
+    padding: 20px 36px calc(36px + var(--sb, 0px)); animation: wpsheet 0.28s cubic-bezier(.2,.8,.2,1); }
+  .stage.narrow .sheet::before { content: ""; display: block; width: 72px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.28); margin: 0 auto 22px; }
+  @keyframes wpsheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .stage.narrow .sheet-bg.full { background: var(--sheet-dim, rgba(3, 8, 18, 0.5)); animation: wpfade 0.25s ease; }
+  .stage.narrow.fitted .sheet-bg.full .sheet, .stage.narrow.fitted .sheet-bg.full .sheet.wide {
+    flex: none; width: 100%; box-sizing: border-box; max-height: 88%; overflow: hidden;
+    border-radius: 36px 36px 0 0; background: var(--sheet-glass, rgba(24, 34, 52, 0.78));
+    padding: 20px calc(28px + var(--sr, 0px)) calc(32px + var(--sb, 0px)) calc(28px + var(--sl, 0px));
+    animation: wpsheet 0.28s cubic-bezier(.2,.8,.2,1); }
+  .stage.narrow .sheet-bg.full .tlist, .stage.narrow .sheet-bg.full .pgrid { margin-top: 20px; }
+  .stage.narrow .sheet-bg.full .back { position: static; transform: none; order: 3; font-size: calc(16px / var(--sc, 1)); font-weight: 500; padding: calc(8px / var(--sc, 1)) calc(20px / var(--sc, 1)); border-radius: calc(20px / var(--sc, 1)); background: rgba(255, 255, 255, 0.14); }
+  .stage.narrow .sheet-bg.full .dhead { flex-wrap: nowrap; gap: 14px; align-items: center; }
+  .stage.narrow .sheet-bg.full .dhead h2 { font-size: 38px; flex: none; order: 1; }
+  .stage.narrow .sheet-bg.full .sstate { font-size: 21px; opacity: 0.65; flex: 1; text-align: left; order: 2; min-width: 0; }
+  .stage.narrow .sheet-bg.full .dhead .rng { order: 2; margin-left: auto; }
 `;
-  var TODO_PANEL_ROWS = 4;
   var TODO_SHEET_ROWS = 6;
   var TODO_UNDO_MS = 8e3;
   var WX_TEXT = {
@@ -1024,6 +1607,49 @@
   function joinNames(names) {
     if (names.length <= 1) return names.join("");
     return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+  }
+  var CLOUD = "M7 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.9 9.5 4.8 4.8 0 0 1 17.5 19z";
+  var SUN = (cx, cy, r, len) => {
+    const rays = Array.from({ length: 8 }, (_, i) => {
+      const a = i * Math.PI / 4, x1 = cx + Math.cos(a) * (r + 1.6), y1 = cy + Math.sin(a) * (r + 1.6), x2 = cx + Math.cos(a) * (r + 1.6 + len), y2 = cy + Math.sin(a) * (r + 1.6 + len);
+      return `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    }).join("");
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc857" stroke="none"/><path d="${rays}" stroke="#ffc857"/>`;
+  };
+  var drops = (n) => ["M8.5 20.5l-1 2", "M12.5 20.5l-1 2", "M16.5 20.5l-1 2", "M10.5 22.5l-.6 1.2", "M14.5 22.5l-.6 1.2"].slice(0, n).map((d) => `<path d="${d}" stroke="#8ab4ff"/>`).join("");
+  var WXG = {
+    sunny: () => SUN(12, 12, 4.2, 2.4),
+    "clear-night": () => '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#dfe6ff" stroke="none"/>',
+    partlycloudy: () => `${SUN(8, 8, 3, 1.8)}<path d="${CLOUD}" transform="translate(3 -1) scale(.82)" fill="rgba(255,255,255,.92)" stroke="none"/>`,
+    cloudy: () => `<path d="${CLOUD}" fill="rgba(255,255,255,.9)" stroke="none"/>`,
+    rainy: () => `<path d="${CLOUD}" transform="translate(0 -3)" fill="rgba(255,255,255,.9)" stroke="none"/>${drops(3)}`,
+    pouring: () => `<path d="${CLOUD}" transform="translate(0 -3)" fill="rgba(255,255,255,.9)" stroke="none"/>${drops(5)}`,
+    lightning: () => `<path d="${CLOUD}" transform="translate(0 -3)" fill="rgba(255,255,255,.85)" stroke="none"/><path d="M12.5 15l-2.5 4h3l-1.5 4" stroke="#ffc857"/>`,
+    snowy: () => `<path d="${CLOUD}" transform="translate(0 -3)" fill="rgba(255,255,255,.9)" stroke="none"/><path d="M8.5 21h.01M12 22.5h.01M15.5 21h.01" stroke="#fff" stroke-width="2.2"/>`,
+    fog: () => '<path d="M4 9h16M3 13h18M6 17h12" stroke="rgba(255,255,255,.8)"/>',
+    windy: () => '<path d="M3 9h11a2.5 2.5 0 1 0-2.5-2.5M3 14h15a2.5 2.5 0 1 1-2.5 2.5M3 19h7" stroke="rgba(255,255,255,.85)"/>'
+  };
+  WXG["lightning-rainy"] = WXG.lightning;
+  WXG.hail = WXG.pouring;
+  WXG["snowy-rainy"] = WXG.snowy;
+  WXG["windy-variant"] = WXG.windy;
+  WXG.exceptional = WXG.cloudy;
+  function wxIcon(state) {
+    const g = (WXG[state] || WXG.cloudy)();
+    return `<svg class="wxi" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g}</svg>`;
+  }
+  var FOCUS_ICONS = {
+    home: '<path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z" fill="currentColor" stroke="none"/>',
+    battery: '<rect x="3" y="7" width="16" height="10" rx="2" stroke="currentColor"/><path d="M21 10.5v3" stroke="currentColor"/><path d="M6 10v4" stroke="currentColor"/>',
+    play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+    calendar: '<rect x="4" y="5" width="16" height="15" rx="3" stroke="currentColor"/><path d="M4 10h16M9 3v4M15 3v4" stroke="currentColor"/>',
+    bolt: '<path d="M13 2 5 13h6l-1 9 8-11h-6z" fill="currentColor" stroke="none"/>',
+    flame: '<path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="currentColor" stroke="none"/>',
+    check: '<circle cx="12" cy="12" r="9" stroke="currentColor"/><path d="m8 12.5 2.8 2.8L16 9.5" stroke="currentColor"/>'
+  };
+  function focusIcon(name) {
+    if (FOCUS_ICONS[name]) return `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FOCUS_ICONS[name]}</svg>`;
+    return wxIcon(name);
   }
   var WallPanelCard = class extends HTMLElement {
     setConfig(config) {
@@ -1070,6 +1696,7 @@
       this._todoItems = {};
       this._todoDone = {};
       this._unwatchTodos();
+      this._unwatchForecasts();
       this._shapes = {};
       this._palettes = {};
       this._artBlobs = {};
@@ -1080,6 +1707,8 @@
       this._hass = hass;
       this._initSelfUpdate();
       this._watchTodos();
+      this._watchForecasts();
+      this._loadCalendar();
       this._tick();
     }
     // The poster/artwork screens must never push their buttons off the screen,
@@ -1201,6 +1830,7 @@
       this._updateTimer = null;
       this._updateStarted = false;
       this._unwatchTodos();
+      this._unwatchForecasts();
       this._stopFluid();
     }
     getCardSize() {
@@ -1241,31 +1871,107 @@
     _todos(id, now) {
       return openTodos(this._todoItems[id], now);
     }
-    _todoPanel(now) {
-      const lists = this._lists().map((l) => ({ ...l, items: this._todos(l.id, now) })).filter((l) => l.items.length);
-      if (!lists.length) return "";
-      const share = shareRows(lists.map((l) => l.items.length), TODO_PANEL_ROWS);
-      const section = (l, n) => `<div class="tsec" data-act="list" data-list="${l.key}"><div class="th"><div class="label">${l.title}</div><span>${l.items.length > n ? `${n} of ${l.items.length}` : l.items.length}</span></div>${l.items.slice(0, n).map((t) => `<div class="ti ${t.when}"><i></i><span class="tt">${esc(t.summary)}</span>${t.label ? `<span class="td">${esc(t.label)}</span>` : ""}</div>`).join("")}</div>`;
-      return `<div class="todos${lists.length > 1 ? " split" : ""}">${lists.map((l, i) => section(l, share[i])).join("")}</div>`;
+    // ---- Forecast ---------------------------------------------------------------
+    // Home Assistant no longer keeps the forecast in the weather entity's
+    // attributes; the frontend subscribes to it. Hourly drives the rain warning,
+    // daily drives "today" and "tomorrow". Both refresh themselves.
+    _watchForecasts() {
+      const id = this._config?.weather;
+      const conn = this._hass?.connection;
+      if (!id || !conn?.subscribeMessage) return;
+      this._fc = this._fc || { hourly: [], daily: [] };
+      this._fcSubs = this._fcSubs || {};
+      this._fcRetryAt = this._fcRetryAt || {};
+      for (const type of ["hourly", "daily"]) {
+        if (this._fcSubs[type] || Date.now() < (this._fcRetryAt[type] || 0)) continue;
+        const sub = conn.subscribeMessage((msg) => {
+          this._fc[type] = msg?.forecast || [];
+          this._renderedKey = null;
+          this._tick();
+        }, { type: "weather/subscribe_forecast", forecast_type: type, entity_id: id });
+        this._fcSubs[type] = sub;
+        sub.catch(() => {
+          delete this._fcSubs[type];
+          this._fcRetryAt[type] = Date.now() + 10 * 6e4;
+        });
+      }
+    }
+    // ---- Calendar ---------------------------------------------------------------
+    // Every `calendar.*` entity is used (or the `calendars` list in the card
+    // config; `calendar_hide` drops some, `calendar: false` turns it all off).
+    // Events for today and the next two weeks come from the calendar.get_events
+    // service, refreshed every 10 minutes and whenever a calendar's own "next
+    // event" changes.
+    _calendarIds() {
+      const c = this._config || {};
+      if (c.calendar === false || !this._hass) return [];
+      const all = Array.isArray(c.calendars) && c.calendars.length ? c.calendars : Object.keys(this._hass.states || {}).filter((id) => id.indexOf("calendar.") === 0);
+      const hide = new Set(c.calendar_hide || []);
+      return all.filter((id) => !hide.has(id) && this._hass.states[id]);
+    }
+    _calendarOn() {
+      return this._calendarIds().length > 0;
+    }
+    _loadCalendar(force) {
+      const ids = this._calendarIds();
+      if (!ids.length || this._calLoading) return;
+      const now = Date.now();
+      const sig = ids.map((id) => {
+        const e = this._hass.states[id];
+        return `${e.state}/${e.attributes?.start_time ?? ""}/${e.attributes?.message ?? ""}`;
+      }).join("|");
+      const cal = this._cal;
+      const age = cal ? now - cal.t : Infinity;
+      if (now < (this._calRetryAt || 0)) return;
+      if (!force && cal && age < 10 * 6e4 && !(sig !== cal.sig && age > 3e4)) return;
+      this._calLoading = true;
+      const d0 = /* @__PURE__ */ new Date();
+      d0.setHours(0, 0, 0, 0);
+      const names = {};
+      ids.forEach((id) => {
+        names[id] = cleanCalendarName(this._hass.states[id].attributes?.friendly_name, id);
+      });
+      Promise.resolve(this._hass.callWS({
+        type: "call_service",
+        domain: "calendar",
+        service: "get_events",
+        return_response: true,
+        service_data: { start_date_time: d0.toISOString(), end_date_time: new Date(d0.getTime() + 15 * 864e5).toISOString() },
+        target: { entity_id: ids }
+      })).then((r) => {
+        this._cal = { t: Date.now(), sig, events: normalizeEvents(r?.response || r, names) };
+        this._renderedKey = null;
+        this._tick();
+      }).catch(() => {
+        this._calRetryAt = Date.now() + 2 * 6e4;
+      }).then(() => {
+        this._calLoading = false;
+      });
+    }
+    _unwatchForecasts() {
+      const subs = Object.values(this._fcSubs || {});
+      this._fcSubs = {};
+      subs.forEach((sub) => sub.then((off) => off && off()).catch(() => {
+      }));
     }
     // One whole list. It does not scroll (swipes belong to page navigation), so
     // it shows as many as fit, most pressing first.
     _todoSheetHtml(key) {
       const list = this._lists().find((l) => l.key === key);
       if (!list) return "";
-      const rows = this._todos(list.id, /* @__PURE__ */ new Date()).filter((t) => !this._todoDone[t.uid]);
-      Object.values(this._todoDone).filter((d) => d.id === list.id).sort((a, b) => a.index - b.index).forEach((d) => rows.splice(Math.min(d.index, rows.length), 0, { ...d.item, done: true }));
+      const rows2 = this._todos(list.id, /* @__PURE__ */ new Date()).filter((t) => !this._todoDone[t.uid]);
+      Object.values(this._todoDone).filter((d) => d.id === list.id).sort((a, b) => a.index - b.index).forEach((d) => rows2.splice(Math.min(d.index, rows2.length), 0, { ...d.item, done: true }));
       const max = this._narrow ? Math.max(4, Math.min(TODO_SHEET_ROWS * 2, Math.floor((this._logicalH - 420) / (56 / (this._scale || 1) + 10)))) : TODO_SHEET_ROWS * 2;
-      const shown = rows.slice(0, max);
-      const open = rows.filter((t) => !t.done).length;
+      const shown = rows2.slice(0, max);
+      const open = rows2.filter((t) => !t.done).length;
       const row = (t) => `<div class="trow ${t.done ? "done" : t.when}" data-uid="${esc(t.uid)}">
       <button class="tick" data-act="${t.done ? "td_undo" : "td_done"}" data-uid="${esc(t.uid)}" aria-label="${t.done ? "Undo" : "Done"}"><i></i></button>
       <span class="tt">${esc(t.summary)}</span>${t.done ? `<button class="undo" data-act="td_undo" data-uid="${esc(t.uid)}">Undo</button>` : t.label ? `<span class="td">${esc(t.label)}</span>` : ""}</div>`;
-      const overdue = rows.filter((t) => !t.done && t.when === "overdue").length;
-      return `<div class="sheet-bg full" data-act="noop"><div class="sheet wide" data-act="noop">
-      <div class="dhead"><button class="back" data-act="g_close">\u2039 Home</button><h2>${list.title}</h2><div class="sstate">${open} open${overdue ? ` \xB7 ${overdue} overdue` : ""}</div></div>
+      const overdue = rows2.filter((t) => !t.done && t.when === "overdue").length;
+      return `<div class="sheet-bg full" data-act="${this._scrimAct()}"><div class="sheet wide" data-act="noop">
+      <div class="dhead"><button class="back" data-act="g_close">${this._narrow ? "Done" : "\u2039 Home"}</button><h2>${list.title}</h2><div class="sstate">${open} open${overdue ? ` \xB7 ${overdue} overdue` : ""}</div></div>
       ${shown.length ? `<div class="tlist${shown.length > TODO_SHEET_ROWS ? " two" : ""}">${shown.map(row).join("")}</div>` : `<div class="tempty">All done</div>`}
-      ${rows.length > max ? `<div class="pfoot">+${rows.length - max} more on your phone</div>` : ""}</div></div>`;
+      ${rows2.length > max ? `<div class="pfoot">+${rows2.length - max} more on your phone</div>` : ""}</div></div>`;
     }
     // Hold a reminder to rename it or move its date. Built from a snapshot taken
     // when it opens, so the text being typed is never replaced by a refresh.
@@ -1458,7 +2164,7 @@
       }
       this._lastSources = this._lastSources || {};
       if (source) this._lastSources[scene] = source;
-      const shown = this._sceneState.scene;
+      const shown = this._shownScene();
       const autoSource = shown === scene ? source : this._lastSources[shown] || null;
       const manual = this._activeManual(shown);
       if (manual) {
@@ -1466,6 +2172,15 @@
       } else {
         this._render(shown, autoSource, now, { auto: shown });
       }
+    }
+    _shownScene() {
+      const held = this._sceneState.scene;
+      return this._appMode() && ["sleep", "away", "cinema"].includes(held) ? "day" : held;
+    }
+    // Anything that is not the kiosk app is used as an ordinary app.
+    _appMode() {
+      const v = this._config.app_mode;
+      return v === true || v !== false && !window.KioskBridge;
     }
     // ---- Manual navigation ------------------------------------------------------
     // Three pages (home, music, movies), reached by swiping. A manual page ends
@@ -1534,7 +2249,7 @@
     }
     _navigate(dir) {
       if (!this._hass || this._config.navigation === false || this._sheet) return;
-      const shown = this._sceneState.scene;
+      const shown = this._shownScene();
       if (!["day", "morning", "away", "music", "browsing"].includes(shown)) return;
       const cur = this._manual ? this._pageOf(this._manual.scene) : this._pageOf(shown);
       const next = Math.max(0, Math.min(2, cur + dir));
@@ -1641,11 +2356,11 @@
       const useFluid = scene === "music" || scene === "browsing";
       const fallback = scene === "music" ? DEFAULT_PALETTE : paletteFromText(car && car.title || jf && jf.title || source?.attributes?.media_title || "");
       if (!useFluid) this._fluidT0 = null;
-      this._applySheetTint(scene, useFluid ? this._palettes[art] || fallback : null);
+      this._applySheetTint(scene, useFluid ? this._palettes[art] || fallback : null, this._skyFor(scene)?.rgb);
       const backdrop = useFluid ? `<canvas class="fluid" width="96" height="60"></canvas><div class="veil ${scene === "music" ? "light" : "dim"}"></div>` : "";
       this._stage.innerHTML = `
       <div class="layer ${this._skyFor(scene) ? "" : layerFor || ""} on"${this._skyFor(scene) ? ` style="background:${skyCss(this._skyFor(scene))}"` : ""}>${layerFor === "bg-art" ? backdrop : ""}</div>
-      <div class="content${entering ? " enter" : fade ? " fade" : ""}">${body}</div>${this._dotsHtml(scene)}${this._homeBtnHtml(scene)}${this._exitBtnHtml()}`;
+      <div class="content scene-${scene}${entering ? " enter" : fade ? " fade" : ""}">${body}</div>${this._dotsHtml(scene)}${this._homeBtnHtml(scene)}${this._exitBtnHtml()}`;
       this._sheetHtmlLast = null;
       this._syncSheet();
       if (fade || entering) {
@@ -1721,11 +2436,32 @@
       const base = own.name.split("?")[0];
       fetch(own.name).then((r) => r.text()).then((text) => {
         this._loadedSig = signature(text);
+        this._announceLoaded();
         this._writeUpdateRecord(afterLoad(this._readUpdateRecord(), this._loadedSig));
       }).catch(() => {
       });
       const ms = Math.max(5e3, Number(this._config.auto_update_minutes) * 6e4 || 3e5);
       this._updateTimer = setInterval(() => this._checkForUpdate(base), ms);
+    }
+    // Tell Home Assistant which build this page is running, once per page load
+    // (event `wall_panel_loaded`), so a deploy can be confirmed from the server:
+    // listen for the event and see the tablet and phones report the new `sig`.
+    _announceLoaded() {
+      const hass = this._hass;
+      if (!hass || !hass.callWS) return;
+      const kiosk = !!window.KioskBridge;
+      const size = `${window.innerWidth}x${window.innerHeight}`;
+      const logbook = () => Promise.resolve(hass.callWS({
+        type: "call_service",
+        domain: "logbook",
+        service: "log",
+        service_data: { name: "Wall panel", message: `loaded build ${this._loadedSig} (${size}${kiosk ? ", kiosk" : ""})` }
+      })).catch(() => {
+      });
+      try {
+        Promise.resolve(hass.callWS({ type: "fire_event", event_type: "wall_panel_loaded", event_data: { sig: this._loadedSig, kiosk, size } })).catch(logbook);
+      } catch (e) {
+      }
     }
     _readUpdateRecord() {
       try {
@@ -1760,8 +2496,8 @@
     // on a tiny canvas (96x60) that CSS scales up, so the GPU does the smoothing
     // and the CPU only paints ~8 small frames a second.
     // Pop-up sheets take their colours from the screen behind them.
-    _applySheetTint(scene, palette) {
-      const t = sheetTint(scene, palette);
+    _applySheetTint(scene, palette, skyRgb) {
+      const t = sheetTint(scene, palette, skyRgb);
       const st = this._stage.style;
       const vars = { "--sheet-bg": "bg", "--sheet-glass": "glass", "--sheet-full": "full", "--sheet-dim": "dim", "--sheet-shadow": "shadow" };
       for (const [name, key] of Object.entries(vars)) {
@@ -1775,7 +2511,7 @@
       if (this._fluidT0 == null) this._fluidT0 = performance.now();
       const begin = (palette) => {
         if (!this._stage.contains(canvas)) return;
-        this._applySheetTint(this._lastShownScene, palette);
+        this._applySheetTint(this._lastShownScene, palette, null);
         this._fluid = { canvas, palette };
         this._drawFluid();
         if (this._config.fluid !== false) {
@@ -1933,55 +2669,165 @@
     }
     _summaryKey() {
       const c = this._config;
-      return [c.weather, c.battery, c.battery_power, c.tariff_block, c.grid_from, c.grid_to, c.pv_power, c.load_power, c.grid_cost, c.battery_ah, c.battery_volts, c.grid, c.geyser, c.geyser_switch, c.geyser_timer, ...c.music || [], ...c.people || []].map((id) => {
+      return [c.weather, c.battery, c.battery_power, c.tariff_block, c.grid_from, c.grid_to, c.pv_power, c.load_power, c.grid_cost, c.battery_ah, c.battery_volts, c.grid, c.geyser, c.geyser_switch, c.geyser_timer, ...c.music || [], ...c.people || [], c.tv, this._cal ? this._cal.t : ""].map((id) => {
         const e = this._entity(id);
         return e ? `${e.state}/${e.attributes?.temperature ?? ""}/${e.attributes?.media_title ?? ""}/${e.attributes?.finishes_at ?? ""}` : "";
       }).join(",");
     }
+    // The home screen. Clock, date and weather are always there; below them only
+    // what matters right now (see lib/home-context.js), then a quiet row of pills
+    // for everything else. Nothing is lost: each pill opens its screen.
     _summary(now, morning) {
       const c = this._config;
       const home = (c.people || []).map((id) => this._entity(id)).filter((p) => p && p.state === "home").map(firstName).filter(Boolean);
       const hour = now.getHours();
-      const salute = morning ? "Good morning" : hour >= 17 ? "Good evening" : "";
+      const salute = hour >= 17 ? "Good evening" : hour >= 12 ? "Good afternoon" : hour >= 5 || morning ? "Good morning" : "";
       const greeting = salute && home.length ? `${salute}, ${esc(joinNames(home))}` : salute;
       const wx = this._entity(c.weather);
+      const fc = this._fc || { hourly: [], daily: [] };
+      const today = dayOutlook(fc.daily, now, 0);
+      const tomorrow = dayOutlook(fc.daily, now, 1);
       const temp = wx?.attributes?.temperature;
       const unit = wx?.attributes?.temperature_unit ?? "\xB0C";
       const cond = WX_TEXT[wx?.state] ?? (wx?.state ?? "");
-      const weather = wx ? `<div class="wx"><div class="temp">${temp != null ? Math.round(temp) : "\u2013"}${esc(unit)}</div><div class="cond">${esc(cond)}</div></div>` : "";
-      const tiles = [];
-      const bat = this._entity(c.battery);
+      const range = today && today.high != null && today.low != null ? `<div class="range">H ${today.high}\xB0 \xB7 L ${today.low}\xB0</div>` : "";
+      const weather = wx ? `<div class="wx tap" data-act="weather"><div class="wxmain">${wxIcon(wx.state)}<div class="temp">${temp != null ? Math.round(temp) : "\u2013"}<span>${esc(unit)}</span></div></div><div class="cond">${esc(cond)}</div>${range}</div>` : "";
+      const num = (id) => {
+        const v = Number(this._entity(id)?.state);
+        return Number.isFinite(v) && this._entity(id)?.state !== "" ? v : null;
+      };
       const grid = this._entity(c.grid);
-      if (bat && !Number.isNaN(Number(bat.state))) {
-        const pct = Math.max(0, Math.min(100, Number(bat.state)));
-        const accent = pct < 25 ? "#ff7a59" : pct < 50 ? "#ffc857" : "#7fd6c2";
-        const w = Number(this._entity(c.battery_power)?.state);
-        const flow = Number.isFinite(w) ? w > 30 ? "Discharging" : w < -30 ? "Charging" : "Idle" : "";
-        const flowW = Number.isFinite(w) && Math.abs(w) > 30 ? ` ${Math.abs(Math.round(w))} W` : "";
-        const gridOn = grid ? grid.state === "on" : null;
-        tiles.push(`<div class="tile power tap" data-act="power" style="--accent:${accent}"><div class="label">Power</div>
-        <div class="pwr-line"><div class="value">${Math.round(pct)}<small>%</small></div>${flow ? `<div class="pwr-state">${flow}${flowW}</div>` : ""}</div>
-        <div class="bar"><i style="width:${pct}%"></i></div>
-        ${gridOn === null ? "" : `<div class="pwr-meta"><span><span class="dot ${gridOn ? "" : "warn"}"></span>${gridOn ? "Grid on" : "Running on battery"}</span></div>`}</div>`);
+      const tb = this._entity(c.tariff_block)?.attributes || {};
+      const soc = num(c.battery);
+      const flowW = num(c.battery_power);
+      const g = this._geyserState();
+      const counts = {};
+      for (const l of this._lists()) {
+        const items = this._todos(l.id, now);
+        counts[l.key] = { open: items.length, overdue: items.filter((t) => t.when === "overdue").length, today: items.filter((t) => t.when === "today").length };
+      }
+      const tv = this._entity(c.tv);
+      const watching = mediaKind(tv) === "video" ? tv : null;
+      const musicLive = ["playing", "paused"].includes(this._musicSource()?.state);
+      const mini = musicLive && this._miniPlayer() || {};
+      const morningWin = c.morning ? { start: (parseClock(c.morning.start) ?? 360) / 60, end: (parseClock(c.morning.end) ?? 600) / 60 } : void 0;
+      const part = dayPart(now, morningWin);
+      const events = this._calendarOn() ? remaining(this._cal?.events || [], now) : [];
+      const cards = homeFocus({
+        now,
+        part,
+        today,
+        tomorrow,
+        extra: calendarCards(events, now, part),
+        rain: rainOutlook({ hourly: fc.hourly, now, currentState: wx?.state }),
+        power: { soc, flowW, gridOn: grid ? grid.state === "on" : null, pvW: num(c.pv_power), tariffPct: Number(tb.progress_pct), tariffLeftKwh: Number(tb.left_in_block_kwh) },
+        geyser: { heating: g.heating, watts: g.watts, left: g.left },
+        todos: { overdue: counts.todo?.overdue || 0, today: counts.todo?.today || 0 },
+        arrivals: recentArrivals((c.people || []).map((id) => this._entity(id)), now.getTime()),
+        limit: (mini.tile ? 2 : 3) - (watching ? 1 : 0)
+      });
+      const watchHtml = watching ? `<div class="fcard info"><div class="ficon">${focusIcon("play")}</div><div class="ftxt"><div class="kicker">Now watching</div><div class="ftitle">${esc(watching.attributes?.media_title || "TV")}</div><div class="fsub">${esc(watching.attributes?.media_series_title || watching.attributes?.app_name || "On the TV")}</div></div></div>` : "";
+      const calSkip = (cards.find((k) => k.kind === "calendar") || {}).event || null;
+      const agendaHtml = this._agendaHtml(events, now, calSkip);
+      const cardHtml = watchHtml + cards.map((k) => {
+        const act = k.act ? k.act.indexOf("list:") === 0 ? ` data-act="list" data-list="${k.act.slice(5)}"` : ` data-act="${k.act}"` : "";
+        return `<div class="fcard ${k.tone}${k.act ? " tap" : ""}"${act}><div class="ficon">${focusIcon(k.icon)}</div>
+        <div class="ftxt"><div class="kicker">${esc(k.kicker)}</div><div class="ftitle">${esc(k.title)}</div>${k.sub ? `<div class="fsub">${esc(k.sub)}</div>` : ""}</div></div>`;
+      }).join("");
+      const pill = (act, label, state, dot = "", extra = "") => `<button class="pill" data-act="${act}"${extra}>${dot ? `<span class="dot ${dot}"></span>` : ""}<span class="pl">${esc(label)}</span>${state ? `<span class="ps">${esc(state)}</span>` : ""}</button>`;
+      const pills = [];
+      if (soc != null) {
+        const flow = flowW == null ? "" : flowW < -30 ? "charging" : flowW > 30 ? "discharging" : "";
+        pills.push(pill("power", "Battery", `${Math.round(soc)}%${flow ? " \xB7 " + flow : ""}`, grid && grid.state !== "on" ? "warn" : soc < 25 ? "warn" : ""));
       } else if (grid) {
-        const on = grid.state === "on";
-        tiles.push(`<div class="tile"><div class="label">Grid</div><div class="value"><span class="dot ${on ? "" : "warn"}"></span>${on ? "On" : "Off"}</div><div class="sub">${on ? "Mains available" : "Running on battery"}</div></div>`);
+        pills.push(pill("power", "Grid", grid.state === "on" ? "on" : "off", grid.state === "on" ? "" : "warn"));
       }
-      const gey = this._entity(c.geyser);
-      if (gey && !Number.isNaN(Number(gey.state))) {
-        const g = this._geyserState();
-        tiles.push(`<div class="tile tap" data-act="geyser"><div class="label">Geyser</div><div class="value"><span class="dot ${g.heating ? "warn" : g.on ? "" : "off"}"></span>${g.heating ? (g.watts / 1e3).toFixed(1) : g.on ? "On" : "Off"}<small>${g.heating ? "kW" : ""}</small></div><div class="sub">${esc(g.sub)}</div></div>`);
+      if (this._entity(c.geyser) && !Number.isNaN(Number(this._entity(c.geyser).state))) {
+        pills.push(pill("geyser", "Geyser", g.heating ? "heating" : g.on ? "on" : "off", g.heating ? "warn" : g.on ? "" : "off"));
       }
-      const mini = this._miniPlayer() || {};
-      if (mini.tile) tiles.push(mini.tile);
-      const todos = this._todoPanel(now);
+      for (const l of this._lists()) {
+        const n = counts[l.key]?.open || 0;
+        if (n) pills.push(pill("list", l.title, String(n), "", ` data-list="${l.key}"`));
+      }
+      if (this._calendarOn() && this._cal) {
+        const todayLeft = agenda(events, now, 1)[0];
+        const n = todayLeft ? todayLeft.events.length : 0;
+        const nextUp = n ? "" : agenda(events, now, 14)[0];
+        pills.push(pill("calendar", "Calendar", n ? `${n} today` : nextUp ? shortDay(nextUp.label, nextUp.day) : "clear"));
+      }
+      if (!mini.tile && (c.music || []).length && c.mini_player !== false) pills.push(pill("open_music", "Music", "", ""));
       return `
       <div class="top">
-        <div>${greeting ? `<div class="greeting">${greeting}</div>` : ""}<div class="clock hero">${fmtTime(now)}</div><div class="date">${esc(fmtDate(now))}</div></div>
+        <div class="tl">${greeting ? `<div class="greeting">${greeting}</div>` : ""}<div class="clock hero">${fmtTime(now)}</div><div class="date">${esc(fmtDate(now))}</div></div>
         ${weather}
       </div>
-      ${todos}${mini.floating || ""}
-      ${tiles.length ? `<div class="row">${tiles.join("")}</div>` : ""}${mini.after || ""}`;
+      ${agendaHtml}
+      <div class="lower">
+        ${this._hoursHtml(fc.hourly, now)}
+        ${cardHtml || mini.tile ? `<div class="row focus n${cards.length + (watching ? 1 : 0) + (mini.tile ? 1 : 0)}">${cardHtml}${mini.tile || ""}</div>` : ""}
+        ${mini.floating || ""}${mini.after || ""}
+        ${pills.length ? `<div class="pills">${pills.join("")}</div>` : ""}
+      </div>`;
+    }
+    // Tap the weather: the next 24 hours and the coming days.
+    _weatherSheetHtml() {
+      const c = this._config, now = /* @__PURE__ */ new Date();
+      const wx = this._entity(c.weather);
+      const fc = this._fc || { hourly: [], daily: [] };
+      const hours = hourStrip(fc.hourly, now, this._narrow ? 6 : 8, this._narrow ? 4 : 3);
+      const unit = wx?.attributes?.temperature_unit ?? "\xB0C";
+      const t = Number(wx?.attributes?.temperature);
+      const rows2 = (Array.isArray(fc.daily) ? fc.daily : []).filter((d) => Date.parse(d.datetime) >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()).slice(0, 6);
+      const dayName = (d, i) => {
+        const dt = new Date(d.datetime), diff = Math.round((new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+        return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : dt.toLocaleDateString(void 0, { weekday: "long" });
+      };
+      const mm = (v) => Number(v) >= 0.5 ? `${Number(v) < 10 ? Number(v).toFixed(1) : Math.round(Number(v))} mm` : "";
+      const days = rows2.map((d, i) => `<div class="day"><div class="dn">${esc(dayName(d, i))}</div>${wxIcon(d.condition)}<div class="dm">${mm(d.precipitation)}</div><div class="dt"><span>${Number.isFinite(Number(d.templow)) ? Math.round(d.templow) + "\xB0" : ""}</span>${Number.isFinite(Number(d.temperature)) ? Math.round(d.temperature) + "\xB0" : "\u2013"}</div></div>`).join("");
+      const hrs = hours.length ? `<div class="hours">${hours.map((h) => `<div class="hr${h.wet ? " wet" : ""}"><div class="hl">${h.label}</div>${wxIcon(h.condition)}<div class="ht">${h.temp != null ? h.temp + "\xB0" : "\u2013"}</div><div class="hm">${h.wet ? (h.mm < 10 ? h.mm.toFixed(1) : Math.round(h.mm)) + " mm" : ""}</div></div>`).join("")}</div>` : "";
+      return `<div class="sheet-bg full" data-act="${this._scrimAct()}"><div class="sheet wide" data-act="noop">
+      <div class="dhead"><button class="back" data-act="g_close">${this._narrow ? "Done" : "\u2039 Home"}</button><h2>Weather</h2><div class="sstate">${Number.isFinite(t) ? Math.round(t) + esc(unit) + " \xB7 " : ""}${esc(WX_TEXT[wx?.state] ?? "")}</div></div>
+      ${hrs}<div class="days">${days || '<div class="gload">No forecast yet</div>'}</div></div></div>`;
+    }
+    // "Coming up" on the home screen: today's remaining events, then the next
+    // ones, a few rows at most. Top right on a landscape screen (where the old
+    // list used to sit), under the header on a phone. Tap for the whole calendar.
+    _agendaHtml(events, now, skip) {
+      if (!events.length) return "";
+      const max = this._narrow ? 3 : (this._logicalH || 800) >= 780 ? 3 : 2;
+      const rows2 = homeRows(events, now, max, skip);
+      if (!rows2.length) return "";
+      const title = rows2.every((r) => r.isToday) ? "Today" : "Coming up";
+      return `<div class="agenda tap" data-act="calendar"><div class="label">${title}</div>${rows2.map((r) => `<div class="arow"><span class="aw">${esc(r.when)}</span><span class="an">${esc(r.title)}</span>${r.isToday ? "" : `<span class="ad">${esc(shortDay(r.day, r.start))}</span>`}</div>`).join("")}</div>`;
+    }
+    // The whole calendar: the next two weeks by day. Does not scroll (swipes
+    // belong to navigation), so it shows what fits and says how many more.
+    _calendarSheetHtml() {
+      this._loadCalendar(!this._cal || Date.now() - this._cal.t > 12e4);
+      const now = /* @__PURE__ */ new Date();
+      const events = remaining(this._cal?.events || [], now);
+      const days = agenda(events, now, 14, true);
+      const max = this._narrow ? (this._logicalH || 1500) >= 1400 ? 8 : 5 : 12;
+      let left = max, hidden = 0;
+      const groups = days.map((g) => {
+        const shown = g.events.slice(0, Math.max(0, left));
+        left -= shown.length;
+        hidden += g.events.length - shown.length;
+        return { ...g, events: shown, total: g.events.length };
+      }).filter((g) => g.events.length || g.label === "Today" && g.total === 0);
+      const total = days.reduce((n, g) => n + g.events.length, 0);
+      const html = groups.map((g) => `<div class="cday"><div class="cdl">${esc(g.label)}</div>${g.events.length ? g.events.map((e) => `<div class="crow"><i style="background:${accentFor(e.calendar)}"></i><div class="cw">${esc(e.when)}</div><div class="cm"><div class="ct">${esc(e.title)}</div><div class="cs">${esc(e.calendar)}${e.location ? " \xB7 " + esc(e.location) : ""}</div></div></div>`).join("") : '<div class="cnone">Nothing on</div>'}</div>`).join("");
+      return `<div class="sheet-bg full" data-act="${this._scrimAct()}"><div class="sheet wide" data-act="noop">
+      <div class="dhead"><button class="back" data-act="g_close">${this._narrow ? "Done" : "\u2039 Home"}</button><h2>Calendar</h2><div class="sstate">${this._cal ? total ? `${total} coming up` : "All clear" : "Loading\u2026"}</div></div>
+      ${this._cal && total === 0 && !groups.length ? '<div class="tempty">Nothing planned for two weeks</div>' : `<div class="cal">${html}</div>`}
+      ${hidden ? `<div class="pfoot">+${hidden} more later</div>` : ""}</div></div>`;
+    }
+    // The next hours, for tall screens only (hidden by CSS on the landscape
+    // layouts, which have no room). Wet hours get a rain amount.
+    _hoursHtml(hourly, now) {
+      const hours = hourStrip(hourly, now, 6, 2);
+      if (hours.length < 3) return "";
+      return `<div class="hours">${hours.map((h) => `<div class="hr${h.wet ? " wet" : ""}"><div class="hl">${h.label}</div>${wxIcon(h.condition)}<div class="ht">${h.temp != null ? h.temp + "\xB0" : "\u2013"}</div><div class="hm">${h.wet ? (h.mm < 10 ? h.mm.toFixed(1) : Math.round(h.mm)) + " mm" : ""}</div></div>`).join("")}</div>`;
     }
     // Geyser: power draw says whether it is heating; the switch says whether it is
     // allowed to; the timer (the one already configured in HA) says for how long.
@@ -2003,6 +2849,11 @@
       const sub = left || (heating ? "Heating" : on ? "On, not heating" : "Tap to control");
       return { watts, on, heating, timerActive: timer?.state === "active", left, sub, hasTimer: !!timer, hasSwitch: !!sw };
     }
+    // Tapping the dimmed part behind a sheet closes it on a phone (a bottom
+    // sheet); the tablet's pages have no dimmed part.
+    _scrimAct() {
+      return this._narrow ? "g_close" : "noop";
+    }
     _sheetKey() {
       const g = this._geyserState();
       return `${g.on}|${g.heating}|${g.left}|${g.timerActive}`;
@@ -2012,6 +2863,8 @@
       if (this._sheet.indexOf("list:") === 0) return this._todoSheetHtml(this._sheet.slice(5));
       if (typeof this._sheet === "string" && this._sheet.indexOf("power:") === 0) return this._powerDetailHtml(this._sheet.slice(6));
       if (this._sheet === "speakers") return this._speakersSheetHtml();
+      if (this._sheet === "weather") return this._weatherSheetHtml();
+      if (this._sheet === "calendar") return this._calendarSheetHtml();
       return this._sheet === "power" ? this._powerSheetHtml() : this._geyserSheetHtml();
     }
     _kw(w) {
@@ -2068,8 +2921,8 @@
         num(c.battery_temp) != null ? `${Math.round(num(c.battery_temp))}\xB0C` : "",
         num(c.grid_volts) != null ? `Grid ${Math.round(num(c.grid_volts))} V` : ""
       ].filter(Boolean).join("  \xB7  ");
-      return `<div class="sheet-bg full" data-act="noop"><div class="sheet wide" data-act="noop">
-      <div class="dhead"><button class="back" data-act="g_close">\u2039 Home</button><h2>Power</h2><div class="sstate">${gridOn ? "Grid on" : "Power cut, running on battery"}</div></div>
+      return `<div class="sheet-bg full" data-act="${this._scrimAct()}"><div class="sheet wide" data-act="noop">
+      <div class="dhead"><button class="back" data-act="g_close">${this._narrow ? "Done" : "\u2039 Home"}</button><h2>Power</h2><div class="sstate">${gridOn ? "Grid on" : "Power cut, running on battery"}</div></div>
       <div class="pgrid">
         <div class="pt tap" data-act="pd_battery" style="--accent:${accent}"><div class="label">Battery</div><div class="value">${soc != null ? Math.round(soc) : "\u2013"}<small>%</small></div><div class="bar"><i style="width:${soc ?? 0}%"></i></div><div class="sub" style="margin-top:10px">${esc(batLine)}</div></div>
         ${tile("Home using", home != null ? this._kw(home) : "\u2013", "right now", "pd_home")}
@@ -2215,7 +3068,7 @@
         sub = "using right now";
         tiles = tile("Peak", st ? w(st.max) : "\u2013", st ? "at " + st.maxAt : "") + tile("Average", st ? w(st.avg) : "\u2013", `over ${hours} h`) + tile("Lowest", st ? w(st.min) : "\u2013", st ? "at " + st.minAt : "") + tile("Geyser", this._geyserState().heating ? this._kw(this._geyserState().watts) : "Off", "right now");
       }
-      return `<div class="sheet-bg full" data-act="noop"><div class="sheet wide" data-act="noop">
+      return `<div class="sheet-bg full" data-act="${this._scrimAct()}"><div class="sheet wide" data-act="noop">
       <div class="dhead"><button class="back" data-act="pd_back">\u2039 Power</button><h2>${title}</h2>
         <div class="rng"><button class="${hours === 6 ? "sel" : ""}" data-act="pr_6">6 h</button><button class="${hours === 24 ? "sel" : ""}" data-act="pr_24">24 h</button></div></div>
       <div class="dbig">${big}<small>${esc(sub)}</small></div>
@@ -2233,7 +3086,7 @@
       const pause = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
       const minus = '<svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg>';
       const plus = '<svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>';
-      const rows = this._speakers().map((e) => {
+      const rows2 = this._speakers().map((e) => {
         const id = esc(e.entity_id);
         const ctl = mediaControls(e);
         const vol = Number(e.attributes?.volume_level);
@@ -2246,7 +3099,7 @@
       }).join("");
       return `<div class="sheet-bg" data-act="g_close"><div class="sheet" data-act="noop">
       <h2>Speakers</h2><div class="sstate">Volume and play/pause for each player</div>
-      ${rows}
+      ${rows2}
       <div class="sclose">tap outside to close</div></div></div>`;
     }
     _geyserSheetHtml() {
@@ -2278,7 +3131,7 @@
     _exitBtnHtml() {
       const v = this._config.exit_button;
       if (v === false || v !== true && window.KioskBridge) return "";
-      return '<button class="exitbtn" data-act="exit" aria-label="Leave the wall panel"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>';
+      return '<button class="exitbtn" data-act="exit" aria-label="Leave the wall panel"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg><span class="xl">Exit</span></button>';
     }
     // Navigate the way Home Assistant's own links do, without a page reload.
     _exit() {
@@ -2436,6 +3289,8 @@
       if (act === "speakers") return this._openSheet("speakers");
       if (act.indexOf("sp_") === 0) return this._speakerAction(act, this._hass.states[el.dataset.ent]);
       if (act === "geyser") return this._openSheet("geyser");
+      if (act === "weather") return this._openSheet("weather");
+      if (act === "calendar") return this._openSheet("calendar");
       if (act === "power") return this._openSheet("power");
       if (act === "list") return this._openSheet(`list:${el.dataset.list}`);
       if (act === "td_done" || act === "td_undo") return this._todoTick(el.dataset.uid, act === "td_undo");
@@ -2453,7 +3308,7 @@
       if (act === "g_close") return this._closeSheet();
       if (act.startsWith("g_")) return this._geyserAction(act);
       if (act === "nav_home") {
-        const base = this._sceneState.scene;
+        const base = this._shownScene();
         this._manual = base === "day" || base === "morning" || base === "away" ? null : { scene: "day", base, until: Date.now() + Number(this._config.nav_return_minutes) * 6e4 };
         this._renderedKey = null;
         return this._tick();
@@ -2461,7 +3316,7 @@
       if (act === "open_music") {
         this._manual = {
           scene: "music",
-          base: this._sceneState.scene,
+          base: this._shownScene(),
           until: Date.now() + Number(this._config.nav_return_minutes) * 6e4
         };
         this._renderedKey = null;
