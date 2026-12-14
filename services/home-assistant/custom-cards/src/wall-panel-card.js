@@ -46,7 +46,7 @@ import { rainOutlook, dayOutlook, homeFocus, recentArrivals, dayPart, hourStrip 
 import {
   computeScene, stepScene, DEFAULT_HOLD_MS, jellyfinFacts, sameText,
   mediaControls, controlCall, jellyfinForTv, carouselItems, carouselPick, carouselWanted, DEFAULT_LAST_FILM_MS,
-  DEFAULT_MUSIC_LINGER_MS, outageRuntimeMin, fmtMinutes, mediaKind, volumeCall, parseClock,
+  outageRuntimeMin, fmtMinutes, mediaKind, volumeCall, parseClock,
 } from "./lib/panel-scene.js";
 
 const DEFAULT_BRIGHTNESS = {
@@ -62,7 +62,11 @@ const STYLES = `
     font-family: var(--ff);
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
     background: #000;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
+  .stage button, .stage [data-act] { -webkit-tap-highlight-color: transparent; }
+  .stage button:active, .stage .tap:active, .stage .tsec:active, .stage .mini:active, .stage .minibar:active, .stage .orb:active,
+  .stage .badge[data-act]:active { opacity: 0.7; }
   .layer { position: absolute; inset: 0; }
   .bg-day { background: linear-gradient(160deg, #0b1f3a 0%, #123a5e 55%, #1b5a73 100%); }
   .bg-morning { background: linear-gradient(160deg, #3a1d3f 0%, #8a3e55 50%, #e0955a 100%); }
@@ -196,8 +200,9 @@ const STYLES = `
   .badge { display: inline-block; margin-top: 26px; padding: 8px 20px; border-radius: 22px;
            background: rgba(255,255,255,0.14); font-size: 24px; letter-spacing: 1px; }
   .badge[data-act] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .badge[data-act]::after { content: "›"; margin-left: 12px; opacity: 0.6; }
   .sheet .sprow { display: flex; align-items: center; gap: 18px; margin-top: 26px; padding-top: 22px; border-top: 2px solid rgba(255,255,255,0.1); }
-  .sheet .sprow:first-of-type { border-top: 0; padding-top: 0; }
+  .sheet .sstate + .sprow { border-top: 0; padding-top: 0; }
   .sheet .sptxt { flex: 1; min-width: 0; }
   .sheet .spname { font-size: 30px; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .sheet .spstate { font-size: 22px; opacity: 0.65; margin-top: 4px; }
@@ -205,6 +210,7 @@ const STYLES = `
   .sheet .spvol span { min-width: 70px; text-align: center; }
   .sheet .spbtn { width: 76px; height: 76px; border-radius: 50%; border: 0; color: #fff; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
   .sheet .spbtn.on { background: #e8833a; }
+  .ctl.pressed, .sheet .spbtn.pressed { transform: scale(0.92); }
   .sheet .spbtn.small { width: 62px; height: 62px; }
   .sheet .spbtn svg { width: 34px; height: 34px; fill: currentColor; }
   .sheet .spbtn.small svg { width: 26px; height: 26px; }
@@ -277,7 +283,7 @@ const STYLES = `
                  padding: 10px 22px; border-radius: 22px; touch-action: manipulation; }
   .sheet .rng { display: flex; gap: 8px; }
   .sheet .rng button { border: 0; background: rgba(255,255,255,0.08); color: #fff; font: 400 22px var(--ff);
-                       padding: 8px 20px; border-radius: 20px; touch-action: manipulation; }
+                       padding: 11px 22px; border-radius: 24px; touch-action: manipulation; }
   .sheet .rng button.sel { background: rgba(127,214,194,0.35); }
   .sheet .dbig { font-size: 78px; font-weight: 300; margin-top: 18px; }
   .sheet .dbig small { font-size: 26px; opacity: 0.65; margin-left: 12px; }
@@ -497,7 +503,16 @@ const STYLES = `
   .stage.narrow .mini .ctl svg, .stage.narrow .minibar .ctl svg { width: calc(22px / var(--sc, 1)); height: calc(22px / var(--sc, 1)); }
   .stage.narrow .mini .mbtns { gap: calc(10px / var(--sc, 1)); margin-top: 8px; }
   .stage.narrow .sheet .sbtn { height: calc(66px / var(--sc, 1)); font-size: calc(21px / var(--sc, 1)); }
-  .stage.narrow .sheet .rng button { font-size: calc(17px / var(--sc, 1)); padding: calc(9px / var(--sc, 1)) calc(20px / var(--sc, 1)); border-radius: calc(20px / var(--sc, 1)); }
+  .stage.narrow .sheet .rng button { font-size: calc(17px / var(--sc, 1)); padding: calc(13px / var(--sc, 1)) calc(22px / var(--sc, 1)); border-radius: calc(24px / var(--sc, 1)); }
+  .stage.narrow .badge[data-act] { padding: calc(15px / var(--sc, 1)) 28px; }
+  .stage.narrow .sheet-bg.full .dhead { margin-bottom: 22px; }
+  .stage.narrow .sheet .sprow { flex-wrap: wrap; row-gap: calc(8px / var(--sc, 1)); }
+  .stage.narrow .sheet .sptxt { flex: 1 1 100%; }
+  .stage.narrow .sheet .spvol { gap: calc(8px / var(--sc, 1)); }
+  .stage.narrow .sheet .spbtn { width: calc(52px / var(--sc, 1)); height: calc(52px / var(--sc, 1)); margin-left: auto; }
+  .stage.narrow .sheet .spbtn svg { width: calc(24px / var(--sc, 1)); height: calc(24px / var(--sc, 1)); }
+  .stage.narrow .sheet .spbtn.small { width: calc(48px / var(--sc, 1)); height: calc(48px / var(--sc, 1)); margin-left: 0; }
+  .stage.narrow .sheet .spbtn.small svg { width: calc(22px / var(--sc, 1)); height: calc(22px / var(--sc, 1)); }
   .stage.narrow .trow { min-height: calc(56px / var(--sc, 1)); }
   .stage.narrow .trow .tick { width: calc(56px / var(--sc, 1)); height: calc(56px / var(--sc, 1)); }
   .stage.narrow .trow .undo { font-size: calc(18px / var(--sc, 1)); padding: calc(11px / var(--sc, 1)) calc(20px / var(--sc, 1)); }
@@ -621,6 +636,15 @@ function fmtDuration(sec) {
   const r = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
 }
+// Battery charge colour: red below 25 %, amber below 50 %, otherwise teal.
+const socAccent = (pct) => (pct < 25 ? "#ff7a59" : pct < 50 ? "#ffc857" : "#7fd6c2");
+// A cost sensor as text ("R14.20"): ZAR shows as R, any other unit is spelled out before the number.
+function fmtMoney(entity) {
+  const v = entity?.state;
+  if (v == null || v === "" || !Number.isFinite(Number(v))) return "";
+  const unit = entity.attributes?.unit_of_measurement;
+  return `${unit === "ZAR" ? "R" : (unit ? unit + " " : "")}${Number(v).toFixed(2)}`;
+}
 function firstName(person) {
   const n = person?.attributes?.friendly_name ?? "";
   return n.split(" ")[0];
@@ -709,7 +733,8 @@ class WallPanelCard extends HTMLElement {
       this._onResize = () => this._fit();
       window.addEventListener("resize", this._onResize);
       // iOS reports the new size and insets a moment after a rotation.
-      window.addEventListener("orientationchange", () => setTimeout(this._onResize, 350));
+      this._onOrient = () => setTimeout(this._onResize, 350);
+      window.addEventListener("orientationchange", this._onOrient);
       this._fit();
     }
     this._sceneState = { scene: null, candidate: null, candidateSince: 0 };
@@ -837,15 +862,23 @@ class WallPanelCard extends HTMLElement {
   }
 
   connectedCallback() {
-    if (this._onResize) { window.addEventListener("resize", this._onResize); this._fit(); }
+    if (this._onResize) {
+      window.addEventListener("resize", this._onResize);
+      window.addEventListener("orientationchange", this._onOrient);
+      this._fit();
+    }
     this._timer = setInterval(() => this._tick(), 15000);
     this._shiftTimer = setInterval(() => this._shiftPixels(), 60000);
     this._initSelfUpdate();
   }
 
   disconnectedCallback() {
-    if (this._onResize) window.removeEventListener("resize", this._onResize);
+    if (this._onResize) {
+      window.removeEventListener("resize", this._onResize);
+      window.removeEventListener("orientationchange", this._onOrient);
+    }
     clearInterval(this._timer);
+    clearTimeout(this._sheetTimer);
     clearInterval(this._shiftTimer);
     clearTimeout(this._holdTimer);
     clearInterval(this._updateTimer);
@@ -1160,9 +1193,9 @@ class WallPanelCard extends HTMLElement {
     const autoSource = shown === scene ? source : (this._lastSources[shown] || null);
     const manual = this._activeManual(shown);
     if (manual) {
-      this._render(manual.scene, manual.scene === "music" ? this._musicSource() : this._entity(c.tv), now, { forceCar: manual.scene === "browsing", manual: true, auto: shown });
+      this._render(manual.scene, manual.scene === "music" ? this._musicSource() : this._entity(c.tv), now, { forceCar: manual.scene === "browsing", manual: true });
     } else {
-      this._render(shown, autoSource, now, { auto: shown });
+      this._render(shown, autoSource, now);
     }
   }
 
@@ -1620,11 +1653,8 @@ class WallPanelCard extends HTMLElement {
     const since = grid && Date.parse(grid.last_changed);
     const out = Number.isFinite(since) ? fmtMinutes(Math.max(0, Math.round((now.getTime() - since) / 60000))) : "";
     const pct = Number.isFinite(soc) ? Math.max(0, Math.min(100, soc)) : 0;
-    const accent = pct < 25 ? "#ff7a59" : pct < 50 ? "#ffc857" : "#7fd6c2";
-    const cost = this._entity(c.grid_cost);
-    const unit = cost?.attributes?.unit_of_measurement;
-    const money = Number.isFinite(Number(cost?.state))
-      ? `${unit === "ZAR" ? "R" : (unit ? unit + " " : "")}${Number(cost.state).toFixed(2)}` : "";
+    const accent = socAccent(pct);
+    const money = fmtMoney(this._entity(c.grid_cost));
     const tiles = [];
     if (Number.isFinite(load) && load > 0) {
       tiles.push(`<div class="tile"><div class="label">Using</div><div class="value">${load >= 1000 ? (load / 1000).toFixed(1) : Math.round(load)}<small>${load >= 1000 ? "kW" : "W"}</small></div><div class="sub">from the battery</div></div>`);
@@ -1895,11 +1925,9 @@ class WallPanelCard extends HTMLElement {
     }
     const gridOn = this._entity(c.grid)?.state !== "off";
     const g = this._geyserState();
-    const cost = this._entity(c.grid_cost);
-    const unit = cost?.attributes?.unit_of_measurement;
-    const money = Number.isFinite(Number(cost?.state)) ? `${unit === "ZAR" ? "R" : (unit ? unit + " " : "")}${Number(cost.state).toFixed(2)}` : "";
+    const money = fmtMoney(this._entity(c.grid_cost));
     const inK = num(c.grid_today_kwh), outK = num(c.grid_export_today_kwh), pvK = num(c.pv_today_kwh);
-    const accent = soc == null ? "#7fd6c2" : soc < 25 ? "#ff7a59" : soc < 50 ? "#ffc857" : "#7fd6c2";
+    const accent = soc == null ? "#7fd6c2" : socAccent(soc);
     const tile = (label, value, sub, act = "") => `<div class="pt${act ? " tap" : ""}"${act ? ` data-act="${act}"` : ""}><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${esc(sub)}</div></div>`;
     // Tariff block: which inclining-block step this month's import has reached.
     const tb = this._entity(c.tariff_block);
@@ -1908,10 +1936,11 @@ class WallPanelCard extends HTMLElement {
       const a = tb.attributes || {};
       const left = Number(a.left_in_block_kwh), pct = Number(a.progress_pct);
       const rate = Number(a.rate), next = Number(a.next_rate);
-      const hasNext = Number.isFinite(left) && Number.isFinite(next);
+      const hasNext = Number.isFinite(left) && Number.isFinite(next) && Number.isFinite(rate);
+      const used = Number.isFinite(Number(a.monthly_kwh)) ? ` · ${Number(a.monthly_kwh).toFixed(0)} kWh ${hasNext ? "used this month" : "this month"}` : "";
       const bar = Number.isFinite(pct) ? `<div class="bar" style="--accent:${pct >= 90 ? "#ff7a59" : pct >= 70 ? "#ffc857" : "#7fd6c2"}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>` : "";
-      tariffHtml = `<div class="pt tariff"><div class="tl"><div class="label">Tariff block</div><div class="value">${esc(tb.state)}<small>R${rate.toFixed(2)}/kWh</small></div></div>
-        <div class="tr"><div class="sub">${hasNext ? `<b>${left.toFixed(0)} kWh</b> until block ${Number(tb.state) + 1} (R${next.toFixed(2)}/kWh) · ${Number(a.monthly_kwh).toFixed(0)} kWh used this month` : `Top block: every extra kWh costs R${rate.toFixed(2)} · ${Number(a.monthly_kwh).toFixed(0)} kWh this month`}</div>${bar}</div></div>`;
+      tariffHtml = `<div class="pt tariff"><div class="tl"><div class="label">Tariff block</div><div class="value">${esc(tb.state)}${Number.isFinite(rate) ? `<small>R${rate.toFixed(2)}/kWh</small>` : ""}</div></div>
+        <div class="tr"><div class="sub">${hasNext ? `<b>${left.toFixed(0)} kWh</b> until block ${Number(tb.state) + 1} (R${next.toFixed(2)}/kWh)${used}` : `Top block${Number.isFinite(rate) ? `: every extra kWh costs R${rate.toFixed(2)}` : ""}${used}`}</div>${bar}</div></div>`;
     }
     const foot = [volts != null ? `Battery ${volts.toFixed(1)} V` : "", num(c.battery_temp) != null ? `${Math.round(num(c.battery_temp))}°C` : "",
       num(c.grid_volts) != null ? `Grid ${Math.round(num(c.grid_volts))} V` : ""].filter(Boolean).join("  ·  ");
@@ -2035,8 +2064,7 @@ class WallPanelCard extends HTMLElement {
       title = "Grid"; opt = { color: "#8ab4ff" };
       big = this._kw(net);
       sub = net > 30 ? "importing now" : net < -30 ? "exporting now" : "idle";
-      const cost = this._entity(c.grid_cost), unit = cost?.attributes?.unit_of_measurement;
-      const money = Number.isFinite(Number(cost?.state)) ? `${unit === "ZAR" ? "R" : ""}${Number(cost.state).toFixed(2)}` : "–";
+      const money = fmtMoney(this._entity(c.grid_cost)) || "–";
       tiles = tile("Imported today", kwh(c.grid_today_kwh), "from the grid")
         + tile("Exported today", kwh(c.grid_export_today_kwh), "to the grid")
         + tile("Cost today", esc(money), "so far")
@@ -2158,7 +2186,6 @@ class WallPanelCard extends HTMLElement {
       : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
     const next = '<svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM17 5h2v14h-2z"/></svg>';
     const btns = `${ctl.playPause ? `<button class="ctl" data-act="playpause" data-ent="${id}">${icon}</button>` : ""}${live && ctl.next ? `<button class="ctl" data-act="next" data-ent="${id}">${next}</button>` : ""}`;
-    this._miniArt = art;
     if (art) this._fetchArt(art);
     const known = art ? this._artBlobs[art] : undefined;
     const bg = art ? `style="background-image:url(${esc(JSON.stringify(known || art))})"` : "";
@@ -2300,7 +2327,7 @@ class WallPanelCard extends HTMLElement {
     if (act === "noop") return;
     if (act === "exit") return this._exit();
     if (act === "speakers") return this._openSheet("speakers");
-    if (act.indexOf("sp_") === 0) return this._speakerAction(act, this._hass.states[el.dataset.ent]);
+    if (act.indexOf("sp_") === 0) { this._press(el); return this._speakerAction(act, this._hass.states[el.dataset.ent]); }
     if (act === "geyser") return this._openSheet("geyser");
     if (act === "weather") return this._openSheet("weather");
     if (act === "calendar") return this._openSheet("calendar");
@@ -2332,8 +2359,19 @@ class WallPanelCard extends HTMLElement {
     const entity = this._hass.states[el.dataset.ent];
     const call = controlCall(act, entity);
     if (!call) return;
+    this._press(el);
+    this._call(call);
+  }
+
+  // Brief press feedback. The button may be rebuilt before the timer fires; removing the class from a detached node is harmless.
+  _press(el) {
     el.classList.add("pressed");
-    this._hass.callService(call[0], call[1], call[2]);
+    setTimeout(() => el.classList.remove("pressed"), 180);
+  }
+
+  // A refused or failed service call is not worth an unhandled rejection: the next state update shows what really happened.
+  _call(call) {
+    try { Promise.resolve(this._hass.callService(call[0], call[1], call[2])).catch(() => {}); } catch (e) { /* ignore */ }
   }
 
   _speakerAction(act, entity) {
@@ -2341,7 +2379,7 @@ class WallPanelCard extends HTMLElement {
       : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
     this._armSheet(60000);
     if (!call) return;
-    this._hass.callService(call[0], call[1], call[2]);
+    this._call(call);
     setTimeout(() => this._syncSheet(), 600);
   }
 
@@ -2388,7 +2426,7 @@ class WallPanelCard extends HTMLElement {
   // the geyser on when it starts and off when it finishes.
   _geyserAction(act) {
     const c = this._config;
-    const svc = (d, s, data) => this._hass.callService(d, s, data);
+    const svc = (d, s, data) => this._call([d, s, data]);
     const script = (state) => svc("script", "toggle_geyser", { target_state: state });
     clearTimeout(this._sheetTimer);
     this._sheetTimer = setTimeout(() => this._closeSheet(), 30000);
