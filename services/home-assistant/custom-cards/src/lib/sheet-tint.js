@@ -18,7 +18,10 @@ const SCENES = {
   outage: [[26, 18, 8], [43, 29, 12], [58, 38, 16]],
 };
 
-export function sheetTint(scene, palette) {
+// `stops` (optional, day and morning only) are the live sky's three [r,g,b]
+// colours, top to bottom, so a sheet matches the sky as it is now rather than
+// the fixed gradient.
+export function sheetTint(scene, palette, stops) {
   if (scene === "music" || scene === "browsing") {
     if (!palette || !palette.length) return null;
     const p = (i) => palette[i % palette.length];
@@ -34,14 +37,14 @@ export function sheetTint(scene, palette) {
       shadow: SHADOW,
     };
   }
-  const s = SCENES[scene];
+  const s = (scene === "day" || scene === "morning") && stops && stops.length === 3 ? stops.map((c) => c.map(Math.round)) : SCENES[scene];
   if (!s) return null;
   // The bright end of the morning gradient is dimmed so text stays readable.
-  const stops = scene === "morning" ? [s[0], mix(s[1], 0.75), mix(s[2], 0.5)] : s;
+  const g = scene === "morning" && !stops ? [s[0], mix(s[1], 0.75), mix(s[2], 0.5)] : s;
   return {
-    bg: rgba(mix(stops[1], 0.55), 0.95),
-    glass: rgba(mix(stops[1], 0.7), 0.62),
-    full: `linear-gradient(160deg, ${rgb(stops[0])} 0%, ${rgb(stops[1])} 55%, ${rgb(stops[2])} 100%)`,
+    bg: rgba(mix(g[1], 0.55), 0.95),
+    glass: rgba(mix(g[1], 0.7), 0.62),
+    full: `linear-gradient(160deg, ${rgb(g[0])} 0%, ${rgb(g[1])} 55%, ${rgb(g[2])} 100%)`,
     dim: "rgba(0,0,0,0.3)",
     shadow: SHADOW,
   };
