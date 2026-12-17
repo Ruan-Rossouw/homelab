@@ -1,5 +1,7 @@
 # Prowlarr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 The second piece of the Stage 2 automation pipeline (see
 `services/decypharr/README.md` for Stage 2a, proven working). Prowlarr is
 an indexer aggregator — it doesn't grab anything itself, it just manages a
@@ -16,8 +18,7 @@ Decypharr (which only Radarr/Sonarr talk to directly, not Prowlarr).
 
 Prowlarr doesn't publish its own official Docker image the way Jellyfin
 does — `lscr.io/linuxserver/prowlarr` is the de facto standard, widely
-used and actively maintained. Pinned to `2.5.2`, the current stable
-release as of this deploy.
+used and actively maintained. The pinned version is in `compose.yml`.
 
 ## Port: 9696
 
@@ -36,8 +37,8 @@ full port map.
 ```bash
 mkdir -p /DATA/AppData/prowlarr/config
 cd /DATA/Infrastructure/homelab/services/prowlarr
-docker pull lscr.io/linuxserver/prowlarr:2.5.2
-docker inspect lscr.io/linuxserver/prowlarr:2.5.2 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 ```
 
 Check the UID per the standing rule in `docs/storage.md` — and per the

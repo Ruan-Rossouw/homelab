@@ -1,5 +1,7 @@
 # Grafana
 
+**Runs on:** the Dell (primary node). It shows both machines.
+
 Dashboards on top of Prometheus's stored metrics — the fourth and final
 Phase 3 service. Prometheus collects and stores time series; Grafana is
 where they actually become readable graphs. See
@@ -11,7 +13,7 @@ side of this.
 Grafana's container listens on `3000` internally, but the host port is
 overridden to `3002` by default (`GRAFANA_PORT` in `.env.example`) —
 AdGuard Home's admin UI already claimed `3000` on this host, and Uptime
-Kuma already claimed `3001`. See
+Kuma had claimed `3001` (it has since moved to the Mac). See
 [`docs/networking.md`](../../docs/networking.md#port-map) for the full
 port map.
 
@@ -98,12 +100,12 @@ not a `git pull`-and-forget upgrade path.
 
 ```bash
 mkdir -p /DATA/AppData/grafana
-docker pull grafana/grafana:13.1.1
-docker inspect grafana/grafana:13.1.1 --format '{{.Config.User}}'
-sudo chown -R 472:472 /DATA/AppData/grafana
 cd /DATA/Infrastructure/homelab
 scripts/secrets-decrypt.sh grafana
 cd services/grafana
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
+sudo chown -R 472:472 /DATA/AppData/grafana
 docker compose up -d
 ```
 
@@ -113,7 +115,7 @@ into `services/grafana/`, not after (same directory gotcha documented in
 compose` from the wrong directory, this is about running the script from
 the wrong one).
 
-The `docker pull` has to come before `docker inspect` — `inspect` only
+The `docker compose pull` has to come before `docker inspect` — `inspect` only
 works on images already present locally, and `docker compose up` hasn't
 run yet to pull one implicitly. The `docker inspect` step itself confirms
 the UID before committing to the `chown` — worth the extra command rather
@@ -128,7 +130,7 @@ login, so there's no need to set `GF_SECURITY_ADMIN_PASSWORD` as an
 upfront secret in `.env`, unlike Tailscale's `TS_AUTHKEY`. Once logged in,
 **Connections → Data sources** should already show "Prometheus" as
 provisioned and connected — if it shows an error instead, check that
-Prometheus itself is reachable at `192.168.68.110:9090` from the server.
+Prometheus itself is reachable at `192.168.68.110:9090` from the Dell.
 
 ## Dashboards Included
 
@@ -143,25 +145,41 @@ nothing to import by hand:
 Confirm both appear under **Dashboards → Homelab** and render real data
 (not "No data") once Prometheus, node-exporter, and cAdvisor are all up.
 
+Both cover both machines. Pick one at the top of the dashboard: **Nodename**
+on Node Exporter Full, **Host** on the cAdvisor one.
+
 ## Alerting: Provisioned as Code, Routed Through ntfy
 
 `config/provisioning/alerting/` — same "config as code" reasoning as the
 datasource and dashboards above, not clicked together in
 **Alerting → Notification configuration**. Added 2026-07-30, verified
-working end-to-end (all 6 rules load cleanly, notification policy
+working end-to-end (all 6 original rules load cleanly, notification policy
 confirmed routing to the `ntfy` contact point, contact point's own
 **Test** button confirmed a real notification arrives).
 
-**Six rules, one "System Health" folder:**
+**Twelve rules, one "System Health" folder.** Each is judged per machine, so
+a busy Mac can't hide behind an idle Dell. Both machines have a `/` drive, CPU
+and so on; the backup drive, media drive, backlight and SMART rules only have
+data from the Dell.
 
 | Rule | Fires when | Why |
 |---|---|---|
 | Sustained High CPU | >85% for 15min | Baseline resource alert |
 | Sustained High Load Average | >1.5x logical core count (counted per machine) for 15min | Would have caught the 2026-07-30 backup I/O storm *faster* than CPU% alone — that incident's load average was wildly disproportionate to raw CPU usage, the actual tell that something was I/O-bound |
-| Backup Drive Capacity High | `/DATA/Backup` >90% full | Direct capacity alert |
-| Internal Drive Capacity High | `/` >90% full, on either machine | Increasingly relevant now that Renovate (`renovate.json`) drives regular image version bumps, each leaving the superseded image on disk until pruned |
-| Sustained Swapping Activity | swap-in + swap-out >200 pages/s for 15min | Alerts on swap *activity*, not swap *fullness*. The old rule (swap >80% for 15min) flapped constantly (2026-11-16) because the box sits at ~75% swap with zero swap I/O (overcommitted container limits park idle pages in swap) -- full swap was normal, thrashing is the real early warning before a slowdown like 2026-07-30 |
+| Backup Drive Capacity High | `/DATA/Backup` >90% full for 10min, or the mount has disappeared | Direct capacity alert. It also fires on missing data, because the mount was lost unnoticed on 2026-09-16 (see `docs/backup.md`) |
+| Media Drive Capacity High | `/DATA/Media` >90% full for 10min, or the mount has disappeared | Same reasoning as the backup drive |
+| Internal Drive Capacity High | `/` >90% full for 10min, on either machine | Increasingly relevant now that Renovate (`renovate.json`) drives regular image version bumps, each leaving the superseded image on disk until pruned |
+| Sustained Swapping Activity | swap-in + swap-out >200 pages/s for 15min | Alerts on swap *activity*, not swap *fullness*. The old rule (swap >80% for 15min) flapped constantly (2026-11-16) because the Dell sat at ~75% swap with zero swap I/O (overcommitted container limits park idle pages in swap) -- full swap was normal, thrashing is the real early warning before a slowdown like 2026-07-30 |
 | Container Restart Loop | >2 restarts in 15min | cAdvisor has no direct restart-count metric (unlike Kubernetes' `kube_pod_container_status_restarts_total`) — detected indirectly via `changes(container_start_time_seconds[15m])`, since that gauge only changes value when a container actually restarts |
+| Server Running on Battery Power | mains power off for 1min, on either machine | Both machines are laptops and their own battery is the only UPS |
+| Backlight On Too Long | the Dell's screen on for 3h | It was once left on for over a week (2026-08-23) |
+| Disk SMART Health Failed | a drive reports overall SMART status FAILED for 1min | No drive here has RAID behind it |
+| Disk SMART Reallocated/Pending Sectors Detected | either count above 0 for 1min | Early warning, before an outright SMART failure. SATA drives only, not NVMe |
+| Homelab Auto-Deploy Failed | the last auto-deploy run failed, for 1min | A merge to `main` goes live without anyone watching. Covers the Mac now, and the Dell once auto-deploy is installed there |
+
+No rule checks whether a machine is reachable. Uptime Kuma on the Mac covers
+the Dell; nothing is set up to cover the Mac (see
+[`services/uptime-kuma/README.md`](../uptime-kuma/README.md#known-limitation-monitoring-the-monitor)).
 
 **Contact point uses ntfy's native JSON publish API directly**
 (`url: https://ntfy.sh`, structured `payload.template` producing ntfy's

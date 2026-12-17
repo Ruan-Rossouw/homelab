@@ -1,5 +1,7 @@
 # Jellyfin
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 The first Phase 4 application service, and the one the household expects the
 most day-to-day value from. This is **Stage 1 of 2**: Jellyfin deployed on
 its own, with no automation pipeline in front of it yet. The goal is narrow
@@ -56,7 +58,7 @@ full port map.
 
 ## Hardware Transcoding: Intel QuickSync via `/dev/dri`, Enabled from the Start
 
-The server's CPU (i5-8265U, 15W mobile part) is weak for software video
+The Dell's CPU (i5-8265U, 15W mobile part) is weak for software video
 transcoding — one 1080p transcode is borderline, two concurrent ones will
 likely stutter. Its integrated UHD 620 graphics support Intel QuickSync,
 which Jellyfin can use directly via VAAPI. Passing `/dev/dri` through now is
@@ -109,8 +111,8 @@ mkdir -p /DATA/AppData/jellyfin/{config,cache,test-media}
 cd /DATA/Infrastructure/homelab/services/jellyfin
 # /movies, /tv, and /mnt already exist from the Radarr/Sonarr/Decypharr
 # deploys -- nothing new to create here, just mounting existing paths.
-docker pull jellyfin/jellyfin:10.11.7
-docker inspect jellyfin/jellyfin:10.11.7 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 ```
 
 Check the UID before assuming anything, per the standing rule in

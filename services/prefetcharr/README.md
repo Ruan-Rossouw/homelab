@@ -1,5 +1,7 @@
 # Prefetcharr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 A small quality-of-life piece bolted onto the Jellyfin/Sonarr side of the
 Stage 2 pipeline (`services/decypharr/README.md`, `services/sonarr/README.md`).
 It polls Jellyfin for active playback sessions, and when a show is far
@@ -15,10 +17,9 @@ purely the trigger.
 
 ## Image: Official, Pinned — Not `latest`
 
-`phueber/prefetcharr:1.6.2`, the project's own image on Docker Hub. The
-upstream `README` example uses `:latest`; pinned here to `1.6.2` (current
-stable tag as of this deploy) per this repo's own convention against
-floating tags.
+`phueber/prefetcharr`, the project's own image on Docker Hub. The
+upstream `README` example uses `:latest`; pinned to a release in
+`compose.yml` per this repo's own convention against floating tags.
 
 ## No Port — Headless by Design
 
@@ -72,9 +73,9 @@ for the usual `docker inspect --format '{{.Config.User}}'` step from
 `docs/storage.md` — just `chown` the log directory to `1000:1000` before
 first start, same as it would've told us anyway.
 
-**Use `sudo` for that `chown`.** The server login (`ruan`) is UID 999, not
-1000 — a non-root user can't reassign a file's owner to a UID it isn't,
-only root can. Running the chown unprivileged fails silently (no error
+**Use `sudo` for that `chown`.** A non-root user can't reassign a file's
+owner to another UID, only root can. On ZimaOS the server login (`ruan`) was
+UID 999, not 1000, so the unprivileged chown failed silently (no error
 surfaced in the container logs, just a permission-denied crash loop from
 Prefetcharr's Rust logger trying to create the log file), so verify with
 `ls -la` that the directory actually shows `1000` as owner before starting
@@ -83,7 +84,7 @@ the container, not just that the `chown` command returned.
 **`/tmp` is a tmpfs.** The image's `cmd.sh` writes the generated config to
 `/tmp/config.toml` on every start, and `/tmp` is sticky (`1777`). If that
 file in the container's writable layer ever ends up owned by another UID
-(here: `999`, `ruan`, from a manual `docker cp`/`exec` on 2026-08-22), the
+(then: `999`, `ruan` on ZimaOS, from a manual `docker cp`/`exec` on 2026-08-22), the
 `1000:1000` process can't overwrite it. The container then runs until its
 next restart and fails with `can't create /tmp/config.toml: Permission
 denied`, which is what took it down on 2026-11-08. A tmpfs gives every
@@ -104,21 +105,22 @@ env var, not a file.
 
 ```bash
 mkdir -p /DATA/AppData/prefetcharr/log
-chown -R 1000:1000 /DATA/AppData/prefetcharr
-cd /DATA/Infrastructure/homelab/services/prefetcharr
-docker pull phueber/prefetcharr:1.6.2
+sudo chown -R 1000:1000 /DATA/AppData/prefetcharr
+cd /DATA/Infrastructure/homelab
+scripts/secrets-decrypt.sh prefetcharr
+cd services/prefetcharr
+docker compose up -d
 ```
 
-`secrets.enc.env` currently holds placeholder values (mechanism pilot, see
-`docs/secrets.md`) — replace them with the real keys before first deploy.
-Do this from the Mac, not the server (that's where real values get typed
-in and committed; the server only ever decrypts):
+`secrets.enc.env` holds the real keys (see `docs/secrets.md`). To change them,
+do it from Ruan's own Mac (not the second node), not the server: that's where
+real values get typed in and committed; the server only ever decrypts.
 
 ```bash
 scripts/secrets-edit.sh prefetcharr   # or: make secrets-edit SERVICE=prefetcharr
 ```
 
-Fill in:
+The values:
 
 - `JELLYFIN_API_KEY` — Jellyfin admin → **Administration → Dashboard →
   Advanced → API Keys** → add a new key.
@@ -128,14 +130,16 @@ Fill in:
   already-established ports (`8096`, `8989`) — same "host IP, never
   `localhost`" reasoning as every other cross-container connection in this
   repo (separate `docker compose` projects, no shared internal network).
-  Only change these if the server's LAN IP changes.
+  Both run on the Dell. Only change these if one of them moves or the Dell's
+  LAN IP changes.
 
-Saving re-encrypts automatically. Commit and push, then on the **server**
-(no `make` there — see `docs/secrets.md`), pull and decrypt:
+Saving re-encrypts automatically. Commit and push, then on the **Dell**,
+pull and decrypt from the repo root:
 
 ```bash
 git pull
 scripts/secrets-decrypt.sh prefetcharr
+cd services/prefetcharr
 docker compose up -d
 ```
 
@@ -176,5 +180,5 @@ inspecting: `docker compose up -d --force-recreate` on the server
 produced a genuinely fresh container (`Started`, not just left running)
 whose logs show a clean startup and `Start watching Jellyfin sessions`
 with no connection error — the failure mode a bad key/URL would produce.
-See `docs/secrets.md`'s Status section — this is the first (and so far
-only) service fully migrated; the rest are still on plain `.env`.
+This was the first service fully migrated; Grafana followed the same day. See
+`docs/secrets.md`'s Status section for the rest.

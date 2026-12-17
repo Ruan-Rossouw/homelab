@@ -1,5 +1,7 @@
 # Seerr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 The request UI — the piece originally planned as "Jellyseerr" and
 deliberately deferred until the core pipeline was proven (see project
 history). It's the only genuinely optional piece of this whole stack:
@@ -21,8 +23,8 @@ rdt-client.
 
 ## Image: Official, Pinned
 
-`ghcr.io/seerr-team/seerr:v3.0.0` — the project's own official image,
-published on GHCR.
+`ghcr.io/seerr-team/seerr` — the project's own official image,
+published on GHCR. The pinned version is in `compose.yml`.
 
 ## Port: 5055 (Default)
 
@@ -42,8 +44,8 @@ full port map.
 ```bash
 mkdir -p /DATA/AppData/seerr/config
 cd /DATA/Infrastructure/homelab/services/seerr
-docker pull ghcr.io/seerr-team/seerr:v3.0.0
-docker inspect ghcr.io/seerr-team/seerr:v3.0.0 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 ```
 
 Check the UID per the standing rule in `docs/storage.md` before first

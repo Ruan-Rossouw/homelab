@@ -131,14 +131,17 @@ width-based formula only when no real height is available yet.
   (compact notation doesn't apply a K/M suffix below that, so forcing a
   decimal there just adds a pointless ".0").
 
-## Deploy model — deliberately manual, not bind-mounted
+## Deploy model — copied, not bind-mounted
 
 Source lives in this repo (`custom-cards/src/`), tracked and PR-reviewed
 like everything else here, and compiles to the top-level `custom-cards/
 <file>.js` (see "Minimizing duplication" for the build step — run it and
 commit the regenerated file before deploying). Deploying a change is
-**one manual copy** of that generated file, not a bind mount into the
-container:
+**one copy** of that generated file on the machine Home Assistant runs on
+(the Dell, as of 2026-12-17), not a bind mount into the container.
+`deploy-hook.sh` makes that copy, and auto-deploy runs the hook after a merge
+to `main`. Auto-deploy isn't installed on the Dell yet, so for now run the
+hook or copy by hand:
 
 ```bash
 cp services/home-assistant/custom-cards/<file>.js \
@@ -185,7 +188,8 @@ Branch (`feature/<name>`), then **check that branch out on the server**
 (`git fetch && git checkout feature/<name>`) and iterate there — don't
 merge to `main` until it's actually confirmed working against the live
 instance. `main` is meant to always be deployable; an untested card
-doesn't belong there yet. Flip the server back to `main` once merged.
+doesn't belong there yet. Flip the server back to `main` once merged:
+auto-deploy does nothing while the checkout is on another branch.
 
 ## Minimizing duplication across multiple cards (done)
 
@@ -251,7 +255,7 @@ build` before deploy, so the checked-in output *is* what gets copied to
 the HA instance. Run the build and include the regenerated files in the
 same commit as any `src/` change; a stale committed bundle is a silent
 bug (old behavior deployed, new source reviewed) with nothing to catch
-it. The one-manual-copy deploy step itself (see above) is unchanged —
+it. The one-copy deploy step itself (see above) is unchanged —
 it still copies these same top-level filenames.
 
 ### Original plan (kept for context on why esbuild/this layout)

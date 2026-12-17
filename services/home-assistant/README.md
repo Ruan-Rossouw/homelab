@@ -1,5 +1,7 @@
 # Home Assistant
 
+**Runs on:** the Dell (primary node). A move to the Mac (second node) is planned, after the Mac has backups.
+
 The second Phase 4 application service. Same staging discipline as
 Jellyfin: this is **Stage 1** — get the platform itself deployed,
 onboarded, and reachable — before wiring in any real device (the CBI
@@ -79,14 +81,15 @@ port map.
   recorder database (SQLite by default), integrations, automations. This
   is the one directory that actually matters for backup, already covered
   by Backrest's `/data/appdata` plan (`services/backrest/README.md`).
+  That plan covers the Dell only.
 
 ## Deploy
 
 ```bash
 mkdir -p /DATA/AppData/home-assistant/config
 cd /DATA/Infrastructure/homelab/services/home-assistant
-docker pull ghcr.io/home-assistant/home-assistant:2026.7.4
-docker inspect ghcr.io/home-assistant/home-assistant:2026.7.4 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 ```
 
 Check the UID per the standing rule in `docs/storage.md` before assuming
@@ -110,6 +113,27 @@ Stage 1's goal is just confirming the platform itself comes up cleanly.
 Remote access works the same way it does for every other service here:
 reachable over Tailscale at the server's tailnet address, no extra
 configuration needed (`docs/networking.md`).
+
+## Planned: Move to the Mac
+
+Not done as of 2026-12-17. The Mac needs its own backups first. These depend
+on which machine Home Assistant runs on, and must change in the same step:
+
+- **Caddy:** `home-assistant.home` must point to `192.168.68.114`, and
+  `trusted_proxies` in `configuration.yaml` must list the Dell's address (see
+  [`services/caddy/README.md`](../caddy/README.md#known-issue-home-assistant-400s-on-its-own-trusted-proxy-check)).
+- **Jellyfin details:** `packages/jellyfin_now_playing.yaml` reads Jellyfin at
+  `localhost:8096`. Jellyfin stays on the Dell, so that must become
+  `192.168.68.110:8096`.
+- **Printer report:** `printer-keepalive/report.py` reads Prometheus at
+  `localhost:9090`, which must become `192.168.68.110:9090` unless Prometheus
+  moves too. The Dell's firewall already lets the Mac through.
+- **Auto-deploy:** move `home-assistant` from the Dell's list to the Mac's in
+  `scripts/second-node-deploy/deploy.sh`.
+- **Uptime Kuma:** change the monitor's target.
+
+The wall panel needs no change: it loads `https://home-assistant.home`, which
+still goes to Caddy on the Dell.
 
 ## Stage 1: Platform Proven Working (2026-07-28)
 
@@ -165,7 +189,7 @@ redoing anything above if it turns out to be wanted.
 ## Stage 3: LuxPower Inverter — Done (2026-08-04)
 
 The inverter (LuxPower/EG4-family hardware, marketed as **SNA 5K**, WiFi
-datalogger serial `BA11340095`) is integrated via
+datalogger) is integrated via
 [`ant0nkr/luxpower-ha-integration`](https://github.com/ant0nkr/luxpower-ha-integration)
 (pinned commit `d3d101498bc2796d6d57142b0e8d7351fdd3cab6`) — a native Home
 Assistant `custom_component` (`lxp_modbus`) that talks directly to the
@@ -252,9 +276,11 @@ building most of it, for three concrete reasons:
 **Maintenance model** — deliberately *not* bind-mounted into the
 container. `custom-cards/energy-cost-card.js` is tracked here like any
 other file in this repo (diffable, PR-reviewed, rollback-able via git),
-but deploying a change is one manual copy, same call already made for
+but deploying a change is one copy, same call already made for
 the LuxPower integration above (HACS/build tooling not worth it for
-something that changes rarely):
+something that changes rarely). Auto-deploy makes that copy on a merge once
+it's installed on the Dell; until then it's by hand (see
+[Deploying cards and packages](#deploying-cards-and-packages)):
 
 ```bash
 cp services/home-assistant/custom-cards/energy-cost-card.js \
@@ -475,6 +501,10 @@ browser.
 
 ## Stage 6: Wall Panel — Jellyfin Descriptions and Posters
 
+**Status (2026-12-17):** Jellyfin isn't running, so there are no descriptions,
+Jellyfin posters or carousel at the moment. The card falls back to what the
+Apple TV provides.
+
 The Apple TV tells Home Assistant only a title, an episode label, a progress
 position and a picture, and the Moonfin client sends a blank white image.
 Jellyfin has the real description, rating, genres and poster, so
@@ -486,7 +516,7 @@ chips (year, rating, runtime, genres) and the description on the `browsing`
 scene.
 
 How it works: a `rest_command` calls `http://localhost:8096/Sessions` (host
-networking, so `localhost` is the server) every 5 seconds from a
+networking, so `localhost` is the Dell) every 5 seconds from a
 trigger-based template sensor. Only the session whose `DeviceName` is
 `Apple TV` counts, so a browser or phone playing something is ignored. The
 card only borrows the description when the Apple TV's title equals
@@ -580,8 +610,9 @@ After copying a changed package, `template.reload` (Developer Tools → YAML →
   off again once both are idle, or have been paused for 15 minutes; a player
   paused that long counts as idle). The integration entity must be named
   `media_player.wall_panel_adb`; its key lives in the HA config directory
-  (`wall_panel_adbkey`, never committed). The frame needs a DHCP reservation,
-  as the integration connects by IP.
+  (`wall_panel_adbkey`, never committed). The frame needs a fixed address,
+  as the integration connects by IP; it is set on the frame itself (see
+  [`devices/frameo-wall-panel`](../../devices/frameo-wall-panel/README.md#network-static-ip-not-a-dhcp-reservation)).
 - **Navigation.** Swipe left/right between home, music and movies; three dots
   show the page. A manual page returns to the automatic one after
   `nav_return_minutes` (5) or when the automatic scene changes.
@@ -595,11 +626,25 @@ After copying a changed package, `template.reload` (Developer Tools → YAML →
 
 ### Deploying cards and packages
 
-Merging to `main` is enough: the auto-deploy poller (`docs/zimaos.md`) runs
-`services/home-assistant/deploy-hook.sh`, which copies the built cards and
-the packages into the config directory within about five minutes. Reload
-the changed package afterwards (or restart HA). The wall panel picks up a
-new card by itself.
+Both machines share one auto-deploy script (see
+[`docs/second-node.md`](../../docs/second-node.md#auto-deploy)). **It isn't
+installed on the Dell yet (2026-12-17)**, so for now a merge to `main` doesn't
+reach Home Assistant by itself. On the Dell, run:
+
+```bash
+cd /DATA/Infrastructure/homelab
+git pull
+sh services/home-assistant/deploy-hook.sh
+```
+
+The hook copies the built cards, the packages and the printer files into the
+config directory, touching only what changed. Once auto-deploy is installed,
+merging is enough and the hook runs within about five minutes.
+
+Either way, reload the changed package afterwards (or restart HA). The wall
+panel picks up a new card by itself. To keep one package off, rename it to
+`<name>.yaml.off` in the live `packages` folder, and the hook won't copy it
+back.
 
 ### Sky background
 
@@ -744,7 +789,8 @@ to fail.
 battery, the tariff block and kWh left in it, weather, who is home, the geyser,
 and the server (uptime, CPU, memory, storage, temperature, containers, read
 from Prometheus on `localhost:9090`; a number that cannot be read shows as a
-dash). The keep-alive part is four slim bars, one per ink (C, M, Y, K), down
+dash; the storage figure has been one since the move to Ubuntu, because the
+script looks for a separate `/DATA` drive that no longer exists). The keep-alive part is four slim bars, one per ink (C, M, Y, K), down
 the left edge. A nozzle prints a horizontal stripe, so a vertical bar of each
 ink the full height of the sheet makes every nozzle fire, using roughly an
 eighth of the ink of the original full-width colour bands (about 7% coverage

@@ -1,5 +1,7 @@
 # Trailarr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 A trial deploy to fix a real, previously-diagnosed problem: trailers played
 through Moonbase's YouTube IFrame embed are stuck at whatever low resolution
 YouTube's own algorithm decides to serve an embedded player — confirmed as a
@@ -99,8 +101,8 @@ port map.
 ```bash
 mkdir -p /DATA/AppData/trailarr/config
 cd /DATA/Infrastructure/homelab/services/trailarr
-docker pull nandyalu/trailarr:0.12.1
-docker inspect nandyalu/trailarr:0.12.1 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 ```
 
 Check the UID per the standing rule in `docs/storage.md` before assuming
@@ -138,6 +140,7 @@ docker compose up -d
 
 ## Status
 
-Not yet deployed. Waiting on the no-cookies trial run to answer the
-"meaningfully better than Moonbase's embed" question above before treating
-this as a kept service rather than an experiment.
+Still a trial. It isn't running as of 2026-12-17 (see the top of this file),
+and no result is recorded here for the "meaningfully better than Moonbase's
+embed" question above. Answer that before treating it as a kept service rather
+than an experiment.
