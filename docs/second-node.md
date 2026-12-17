@@ -111,3 +111,39 @@ cd /DATA/Infrastructure/homelab
 git config core.sshCommand "ssh -i ~/.ssh/homelab_deploy -o IdentitiesOnly=yes"
 git remote set-url --push origin git@github.com:Ruan-Rossouw/homelab.git
 ```
+
+## Auto-Deploy
+
+A timer checks `main` every five minutes and redeploys what changed, like the
+Dell's poller (see "Auto-Deploy on Merge to Main" in
+[`zimaos.md`](zimaos.md)). The script and units live in
+`scripts/second-node-deploy/`. It differs from the Dell's version in four
+ways:
+
+- **Only the services listed in the script deploy here.** The Dell's script
+  deploys any service that changed, which would start the media stack on this
+  node. Add a service to `SERVICES` when it moves here.
+- **AdGuard changes wait 24 hours after merging,** so the Dell runs a new
+  version first and a bad release can't break DNS on both nodes at once.
+- **A change under a service's `config/` recreates its container,** since
+  `docker compose up -d` alone wouldn't load it.
+- **It does nothing while the checkout is on another branch.**
+
+A failed service is retried on every run. Failures set `homelab_deploy_failed`
+to `1`, which triggers the existing Grafana alert.
+
+Install:
+
+```bash
+cd /DATA/Infrastructure/homelab/scripts/second-node-deploy
+sudo cp homelab-deploy.service homelab-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-deploy.timer
+```
+
+The first run only records the current versions and deploys nothing. Check it
+with `journalctl -u homelab-deploy.service -n 20`, and pause it with
+`sudo systemctl stop homelab-deploy.timer`.
+
+Changes to the script take effect on merge. Changes to the two unit files
+need the install steps again.
