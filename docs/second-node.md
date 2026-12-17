@@ -114,25 +114,55 @@ git remote set-url --push origin git@github.com:Ruan-Rossouw/homelab.git
 
 ## Auto-Deploy
 
-A timer checks `main` every five minutes and redeploys what changed, like the
-Dell's poller (see "Auto-Deploy on Merge to Main" in
-[`zimaos.md`](zimaos.md)). The script and units live in
-`scripts/second-node-deploy/`. It differs from the Dell's version in four
-ways:
+A timer checks `main` every five minutes and redeploys what changed. Both
+machines run the same script, `scripts/second-node-deploy/deploy.sh`. The
+reasons for this approach are in [`zimaos.md`](zimaos.md), "Auto-Deploy on
+Merge to Main".
 
-- **Only the services listed in the script deploy here.** The Dell's script
-  deploys any service that changed, which would start the media stack on this
-  node. Add a service to `SERVICES` when it moves here.
-- **AdGuard changes wait 24 hours after merging,** so the Dell runs a new
-  version first and a bad release can't break DNS on both nodes at once.
+`HOMELAB_NODE` in each machine's systemd unit picks its service list, and the
+script stops with an error if it isn't set:
+
+| `HOMELAB_NODE` | Unit file | Services |
+|---|---|---|
+| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, uptime-kuma, adguard |
+| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, prometheus, grafana, portainer, backrest, tailscale, home-assistant, caddy, adguard |
+
+The one exception: a machine named `home-lab-mac` counts as `mac` without the
+setting, because its unit was installed before the setting existed. Once that
+unit is reinstalled, remove the fallback from the script.
+
+How it behaves:
+
+- **Only listed services deploy.** Edit the lists in the script when a service
+  moves.
+- **AdGuard changes wait 24 hours on the second node.** The Dell updates
+  straight away, so a bad release can't break DNS on both at once.
+- **A service stopped by hand stays stopped.** The log says why it was
+  skipped, and the change deploys on the next run after you start it.
 - **A change under a service's `config/` recreates its container,** since
   `docker compose up -d` alone wouldn't load it.
+- **Caddy and Prometheus have their config checked first.** If the check
+  fails, the running container is left alone.
+- **Home Assistant also watches `custom-cards/`, `packages/`,
+  `printer-keepalive/` and its `deploy-hook.sh`.** If only those changed, the
+  hook copies the files and the container isn't touched. A changed package
+  still needs a reload in Home Assistant.
+- **A Home Assistant package can be turned off on the server.** Rename it to
+  `<name>.yaml.off` in the live `packages` folder, and the hook won't copy it
+  back. Remove the `.off` file to turn it on again.
 - **It does nothing while the checkout is on another branch.**
 
 A failed service is retried on every run. Failures set `homelab_deploy_failed`
 to `1`, which triggers the existing Grafana alert.
 
-Install:
+See what it would do, without changing anything:
+
+```bash
+cd /DATA/Infrastructure/homelab
+DRY_RUN=1 HOMELAB_NODE=dell bash scripts/second-node-deploy/deploy.sh
+```
+
+Install on the second node:
 
 ```bash
 cd /DATA/Infrastructure/homelab/scripts/second-node-deploy
@@ -141,9 +171,19 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now homelab-deploy.timer
 ```
 
+Install on the Dell:
+
+```bash
+cd /DATA/Infrastructure/homelab/scripts/second-node-deploy
+sudo cp homelab-deploy.dell.service /etc/systemd/system/homelab-deploy.service
+sudo cp homelab-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-deploy.timer
+```
+
 The first run only records the current versions and deploys nothing. Check it
 with `journalctl -u homelab-deploy.service -n 20`, and pause it with
 `sudo systemctl stop homelab-deploy.timer`.
 
-Changes to the script take effect on merge. Changes to the two unit files
-need the install steps again.
+Changes to the script take effect on merge. Changes to the unit files need the
+install steps again.
