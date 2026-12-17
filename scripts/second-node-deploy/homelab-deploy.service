@@ -1,0 +1,12 @@
+[Unit]
+Description=Auto-deploy this node's homelab services after a merge to main
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ruan
+Environment=GIT_TERMINAL_PROMPT=0
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/second-node-deploy/deploy.sh
+TimeoutStartSec=20min
