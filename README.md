@@ -41,6 +41,7 @@ homelab/
 | [`networking.md`](docs/networking.md) | How does traffic get from A to B? |
 | [`storage.md`](docs/storage.md) | Where does data live, and why there? |
 | [`zimaos.md`](docs/zimaos.md) | What's non-standard about this OS, and how did we work around it? |
+| [`second-node.md`](docs/second-node.md) | What's set up by hand on the second node, and how do we rebuild it? |
 
 ## Status
 

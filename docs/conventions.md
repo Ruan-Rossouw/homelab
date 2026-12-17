@@ -52,6 +52,7 @@ question, named for the question it answers (`networking.md`, not `notes.md`):
 | `disaster-recovery.md` | If the server dies today, what do I do? |
 | `conventions.md` | What are the rules everything else follows? |
 | `zimaos.md` | What's non-standard about this OS, and how did we work around it? |
+| `second-node.md` | What's set up by hand on the second node, and how do we rebuild it? |
 | `roadmap.md` | What are we building, in what order, and why? |
 | `secrets.md` | How are secrets stored, and how do they get onto a running container? |
 
