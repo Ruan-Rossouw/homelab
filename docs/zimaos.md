@@ -1,5 +1,16 @@
 # ZimaOS Notes
 
+> **Historical record.** The Dell moved from ZimaOS to Ubuntu Server on about
+> 2026-12-15, and nothing here runs ZimaOS any more. For the current setup,
+> see [`primary-node.md`](primary-node.md) for the Dell and
+> [`second-node.md`](second-node.md) for the Mac.
+>
+> Below, "this box" means the Dell as it was on ZimaOS. Don't run the
+> "Recreate on a rebuild" commands on Ubuntu without checking them first:
+> which of them were carried over is still being confirmed. The exception is
+> [Auto-Deploy on Merge to Main](#auto-deploy-on-merge-to-main), which is
+> current.
+
 ## HOME Directory
 
 ZimaOS sets HOME=/DATA.
@@ -10,7 +21,8 @@ However, /DATA is not writable by non-root users.
 
 `/` is `squashfs`, mounted `ro`. There is no `apt`, `dpkg`, or `opkg` —
 ZimaOS doesn't ship a Debian-style package manager at all, so there's no
-`apt-get install` fallback to reach for.
+`apt-get install` fallback to reach for. (Ubuntu has a writable root and `apt`,
+so none of this section applies to it.)
 
 `/usr` is also read-only: it's a `systemd sysext` overlay, composed at boot
 from extension images under `/run/systemd/sysext/extensions/`. This is how
@@ -49,6 +61,9 @@ schedule uses a systemd `.service` + `.timer` pair**, not `cron` — it's the
 one scheduling mechanism on this box that's both native and actually
 persistent.
 
+On Ubuntu, `/var` is on the internal disk and survives a reboot. Systemd
+timers are still this repo's choice for scheduled jobs.
+
 ## Storage Service vs. Manual Mounts
 
 ZimaOS runs its own storage-management service that can auto-mount external
@@ -67,7 +82,7 @@ A couple of things live directly in `/etc/systemd/system/` on the server
 itself rather than in this repo — genuine host configuration, not a Docker
 Compose concern, so `git pull` never touches them. Documented here so a
 rebuild (or a confused "why isn't this in the repo" moment) has a paper
-trail; `disaster-recovery.md` points back here rather than duplicating it.
+trail. [`primary-node.md`](primary-node.md) says which are confirmed on Ubuntu.
 
 ### Docker Waits for External Mounts Before Starting
 
@@ -266,6 +281,10 @@ docker compose restart grafana
 
 ### Restrict Internal-Only Services to Loopback + Docker Traffic
 
+> **Don't run these commands on Ubuntu.** They predate the second node and
+> would block its access to the Dell's metrics. See
+> [`primary-node.md`](primary-node.md#firewall).
+
 `/etc/systemd/system/restrict-internal-ports.sh` +
 `/etc/systemd/system/restrict-internal-ports.service`, added 2026-08-21 as
 the first fix out of Phase 5's security-hardening audit (see
@@ -362,11 +381,7 @@ Both chains use the same idempotent pattern (`iptables -C` checks before
 with rules inserted in reverse order so the final chain order reads
 allow/allow/allow/drop.
 
-**Known gap, not yet closed:** IPv4-only (`iptables`, not `ip6tables`).
-Every one of these ports is also published dual-stack (confirmed via
-`ps aux | grep docker-proxy`, showing paired `-host-ip 0.0.0.0` /
-`-host-ip ::` processes for each), so if IPv6 is actually routable
-between devices on this LAN, that's an open bypass — not evaluated yet.
+The script covers IPv4 only (`iptables`, not `ip6tables`).
 
 Recreate on a rebuild:
 
@@ -579,9 +594,9 @@ classic SATA attributes (`Reallocated_Sector_Ct`,
 `Current_Pending_Sector`) this setup's second alert rule watches — they
 use separate NVMe-specific fields
 (`smartctl_device_media_errors`/`smartctl_device_critical_warning`,
-also emitted by the same exporter) that aren't alerted on yet. Not
-confirmed whether any of this box's three drives are actually NVMe
-rather than SATA — the overall-health alert
+also emitted by the same exporter) that aren't alerted on yet. The
+internal disk is SATA, so that rule covers it; the two USB drives haven't
+been checked. The overall-health alert
 (`smartctl_device_smart_status`) covers both interface types uniformly
 regardless, so this is a gap in the *early-warning* layer specifically,
 not in catching an outright failure.
@@ -687,6 +702,9 @@ preserve.
 }
 ```
 
+On Ubuntu, check for an existing `/etc/docker/daemon.json` first: the command
+below replaces the whole file.
+
 Recreate on a rebuild:
 
 ```bash
@@ -730,7 +748,8 @@ A systemd timer checks `origin/main` every five minutes and redeploys the
 services that changed. Both machines share one script, documented in
 [`second-node.md`](second-node.md#auto-deploy): what it does, the service
 lists, and how to install it on either machine. It replaced a Dell-only
-script on 2026-12-17.
+script on 2026-12-17. As of that date it is installed on the Mac but not yet on
+the Dell.
 
 **Why a poller instead of a self-hosted GitHub Actions runner:** this repo is
 public, and a persistent runner with access to the Docker socket is real
@@ -753,7 +772,10 @@ in the `docker` group, and must be able to write to:
 
 ## Developer Bootstrap
 
-To provide a standard Linux developer experience, this project redirects developer tooling using:
+This worked around ZimaOS's unwritable `HOME`. Whether any of it is still in
+place on Ubuntu hasn't been confirmed.
+
+To provide a standard Linux developer experience, this project redirected developer tooling using:
 
 - GIT_CONFIG_GLOBAL
 - DOCKER_CONFIG
@@ -761,6 +783,6 @@ To provide a standard Linux developer experience, this project redirects develop
 - XDG_CACHE_HOME
 - XDG_STATE_HOME
 
-The bootstrap script is located at:
+The bootstrap script was located at:
 
 /DATA/Infrastructure/developer/bootstrap.sh

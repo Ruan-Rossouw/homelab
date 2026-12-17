@@ -4,10 +4,9 @@
 # (committed). Decrypting produces services/<name>/.env (gitignored), the same
 # file docker compose has always read — nothing about compose.yml changes.
 #
-# These targets are Mac-side convenience only — `make` isn't present on the
-# ZimaOS server (no package manager, nothing outside the base image). The
-# actual portable entry point is scripts/secrets-*.sh, which these just call;
-# use those scripts directly wherever `make` isn't available.
+# These targets are a convenience for machines that have `make`. The portable
+# entry point is scripts/secrets-*.sh, which these just call; use those scripts
+# directly wherever `make` isn't installed.
 #
 # Requires SOPS_AGE_KEY_FILE to point at an age private key that can decrypt
 # services/*/secrets.enc.env (default below assumes the standard sops lookup
