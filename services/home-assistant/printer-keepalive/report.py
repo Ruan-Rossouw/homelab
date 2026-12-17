@@ -25,7 +25,10 @@ GREY, LIGHT = (110, 110, 110), (190, 190, 190)
 
 BAR_X, BAR_W, BAR_GAP, BAR_TOP, BAR_BOTTOM = 160, 34, 12, 150, H - 150
 LEFT, RIGHT = 420, W - 150  # the content column, clear of the bars
-PROMETHEUS = "http://localhost:9090"
+PROMETHEUS = "http://192.168.68.110:9090"
+# The report covers the Dell only; Prometheus holds figures for both machines.
+NODE = 'instance="192.168.68.110:9100"'
+CONTAINERS = 'instance="192.168.68.110:8080"'
 
 _FONT_DIRS = (
     "/usr/local/lib/python3*/site-packages/aioslimproto/font",
@@ -84,14 +87,14 @@ def _prom(expr):
 def server_stats():
     """Whatever Prometheus can tell us; a missing number is simply None."""
     return {
-        "uptime_s": _prom("time() - node_boot_time_seconds"),
-        "cpu_pct": _prom('100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100'),
-        "mem_used_pct": _prom("100 - 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes"),
-        "disk_used_pct": _prom('100 - 100 * node_filesystem_avail_bytes{mountpoint="/DATA"}'
-                               ' / node_filesystem_size_bytes{mountpoint="/DATA"}'),
-        "disk_size_gb": _prom('node_filesystem_size_bytes{mountpoint="/DATA"} / 1e9'),
-        "temp_c": _prom("max(node_hwmon_temp_celsius)"),
-        "containers": _prom('count(container_last_seen{name!=""})'),
+        "uptime_s": _prom(f"time() - node_boot_time_seconds{{{NODE}}}"),
+        "cpu_pct": _prom(f'100 - avg(rate(node_cpu_seconds_total{{mode="idle",{NODE}}}[5m])) * 100'),
+        "mem_used_pct": _prom(f"100 - 100 * node_memory_MemAvailable_bytes{{{NODE}}} / node_memory_MemTotal_bytes{{{NODE}}}"),
+        "disk_used_pct": _prom(f'100 - 100 * node_filesystem_avail_bytes{{mountpoint="/",{NODE}}}'
+                               f' / node_filesystem_size_bytes{{mountpoint="/",{NODE}}}'),
+        "disk_size_gb": _prom(f'node_filesystem_size_bytes{{mountpoint="/",{NODE}}} / 1e9'),
+        "temp_c": _prom(f"max(node_hwmon_temp_celsius{{{NODE}}})"),
+        "containers": _prom(f'count(container_last_seen{{name!="",{CONTAINERS}}})'),
     }
 
 
