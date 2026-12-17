@@ -1,53 +1,93 @@
 # Backup
 
 This document answers: **what is backed up, how, and how often?** For what to
-do if the server itself is lost, see [`disaster-recovery.md`](disaster-recovery.md).
+do if a server is lost, see [`disaster-recovery.md`](disaster-recovery.md).
 For where the data physically lives, see [`storage.md`](storage.md).
+
+## Current State (2026-12-17)
+
+| Data | Backblaze B2 (offsite) | Local USB drive |
+|---|---|---|
+| The Dell's `/DATA/AppData` | Nightly at 01:00; the 2026-12-17 run succeeded | Old copy only, not updated since about 2026-12-15 |
+| The Dell's `/DATA/Media` | In the plan as of July 2026; not rechecked since the move to Ubuntu | Old copy only, not updated since about 2026-12-15 |
+| The Mac's `/DATA/AppData` (Uptime Kuma, the second AdGuard) | **None** | **None** |
+
+- **Local backups are off.** `/DATA/Backup` has been mounted read-only since
+  the Dell (primary node) moved from ZimaOS to Ubuntu. See
+  [`storage.md`](storage.md#the-usb-drives-are-read-only).
+- **The Mac (second node) has no backup yet.** The Dell still has Uptime
+  Kuma's data from before it moved on 2026-12-17, but that copy no longer
+  changes.
+- **This blocks moving Home Assistant to the Mac.** Today its data is covered
+  by the Dell's nightly run. On the Mac it would have no backup, so the Mac's
+  backup comes first.
+
+### 3-2-1 Status
+
+The 3-2-1 rule asks for three copies, on two kinds of media, with one offsite.
+**It isn't met at the moment:**
+
+- **The Dell's AppData** has two current copies: the live one and Backblaze.
+  The offsite part holds; the third copy is out of date.
+- **The Mac's data** has one copy, the live one.
+
+It was met for the Dell from 2026-07-28 until the move to Ubuntu, apart from
+about 10 days in September when the local backup silently stopped (see the
+2026-09-16 incident below).
 
 ## Tool: restic
 
 Backups are taken with [restic](https://restic.net/), chosen over a simpler
 tool like `rsync` for one specific reason: it works identically against a
-local path today and a cloud target (Backblaze B2, or any S3-compatible
-store) later, without switching tools or re-architecting anything — just a
-different `RESTIC_REPOSITORY` value. It also handles encryption and
-deduplication natively, neither of which `rsync` gives you for free.
+local path and a cloud target (Backblaze B2, or any S3-compatible store),
+without switching tools or re-architecting anything — just a different
+`RESTIC_REPOSITORY` value. It also handles encryption and deduplication
+natively, neither of which `rsync` gives you for free.
 
-Restic runs as the official `restic/restic` Docker image, not a native
-binary. This isn't a preference — ZimaOS has no package manager and a
-read-only root filesystem, so a native install isn't possible. See
-[`zimaos.md`](zimaos.md) for the full detail; running it as a container
-sidesteps the constraint entirely and matches how every other service in
-this repo is already deployed.
+Restic runs in a container, not as a native binary. That began as a
+constraint: ZimaOS had no package manager and a read-only root filesystem, so
+a native install wasn't possible (see [`zimaos.md`](zimaos.md)). Ubuntu
+removes the constraint, but the container still matches how every other
+service in this repo is deployed.
 
 ## What's Backed Up
 
-- **`/DATA/Media`** — the primary media library (2 TB NTFS drive).
-- **`/DATA/AppData`** — persistent state for every deployed service.
+Both from the Dell only:
+
+- **`/DATA/AppData`** — persistent state for every service on the Dell,
+  including the ones that are currently stopped.
+- **`/DATA/Media`** — the primary media library (2 TB NTFS drive). Both plans
+  had this path when they were last documented (2026-07-30). Check the offsite
+  plan in Backrest before relying on it.
 
 **Deliberately not backed up:**
 
 - **`/DATA/Backup`** — the restic repository's own destination; backing up
   a repository into itself is meaningless.
 - **`/DATA/Infrastructure/homelab`** (this repo) — already multi-copy via
-  Git (Mac, GitHub, server clone), per the reasoning `roadmap.md` used to
-  originally defer this document in Phase 1.
-- **`/DATA/Infrastructure/developer`** — recreatable from `bootstrap.sh` and
-  `zimaos.md`, not runtime state.
+  Git (GitHub and a clone on each machine), per the reasoning `roadmap.md`
+  used to originally defer this document in Phase 1.
+- **`/DATA/Infrastructure/developer`** — the developer environment set up
+  under ZimaOS, recreatable from `bootstrap.sh` and `zimaos.md`, not runtime
+  state.
 - **`/DATA/AppData/decypharr/mnt`** (`/data/appdata/decypharr/mnt/**` in
-  both Plans' excludes) — added 2026-07-30, see "Known Limitations" below
+  both Plans' excludes) — added 2026-07-30, see that day's incident below
   for why this one caused a real incident, not just a theoretical
   cleanliness concern.
 
 ## How It Runs
 
 Restic runs via **Backrest** (`services/backrest/`), a web UI and scheduler
-wrapping restic — see `services/backrest/README.md` for the container and
-mount details. A Plan configured in its UI (`http://192.168.68.110:9898`)
-backs up `/data/media` and `/data/appdata` — the same container-internal
-paths the original setup used — into the repository on `/DATA/Backup`,
-preserving the same snapshot lineage rather than starting a disconnected
-history.
+wrapping restic — see
+[`services/backrest/README.md`](../services/backrest/README.md) for the
+container, its mounts and how to open the UI. It runs on the Dell and has two
+plans, which back up the same container-internal paths (`/data/media` and
+`/data/appdata`):
+
+| Plan | Repository | State |
+|---|---|---|
+| `homelab-offsite-nightly` | `B2-offsite-repo`: Backblaze B2, bucket `ruan-homelab-restic`, EU Central | Running |
+| `homelab-nightly` | `/DATA/Backup/repo` on the 1 TB USB drive | Off since the move to Ubuntu |
 
 **Historical note:** the original mechanism was `scripts/backup.sh` plus a
 systemd timer, retired 2026-07-26 once Backrest was tested and trusted to
@@ -58,42 +98,43 @@ is preserved there and in `zimaos.md`, since it's still relevant background
 even though this repo no longer runs it that way.
 
 The repository password lives in two places, deliberately: Backrest's own
-config (`/DATA/AppData/backrest/config/config.json` — which is itself
-covered by the `/data/appdata` backup, so it's not a single point of
-failure) and, as before, **a copy saved outside Git** (password manager).
+config (`/DATA/AppData/backrest/config/config.json`) and **a copy saved
+outside Git** (password manager). Only the second one helps if the Dell is
+lost: the first is in the backup too, but the backup can't be opened without
+the password.
 
 **The password is not, and cannot be, recovered from Git.** Restic encrypts
 the entire repository with it. Losing every copy of it makes every snapshot
-on `/DATA/Backup` permanently unreadable, even though the drive itself is
-physically fine. See `disaster-recovery.md` for why this matters at restore
-time.
+permanently unreadable, on Backblaze and on `/DATA/Backup`, even though the
+files themselves are intact. See `disaster-recovery.md` for why this matters
+at restore time.
 
 ## Schedule
 
-Backrest's own internal scheduler, configured on the Plan in its web UI —
-not systemd, not `cron`. Since Backrest is a long-running container
-(`restart: unless-stopped`, same as every other service here), its schedule
-persists across reboots without needing the tmpfs-`/var`/`cron` workaround
-the original systemd-based design required (see `zimaos.md`). Runs nightly.
+The offsite plan runs nightly at 01:00. The local plan ran nightly at midnight
+until it was turned off.
+
+The schedule belongs to Backrest's own scheduler, configured on each plan in
+its web UI — not systemd, not `cron`. Since Backrest is a long-running
+container (`restart: unless-stopped`, same as every other service here), its
+schedule persists across reboots.
 
 ## Retention Policy
 
 7 daily / 4 weekly / 6 monthly, configured as the Plan's retention policy in
 Backrest (functionally the same as `restic forget --keep-daily 7
 --keep-weekly 4 --keep-monthly 6 --prune`, which is what Backrest runs under
-the hood). Sized for the current data volume (~240 GB) against a ~932 GB
+the hood). Sized in July 2026 for ~240 GB of data against the ~932 GB local
 backup drive, with headroom for restic's deduplication (unchanged files
 across snapshots cost close to nothing after the first backup, so this is
-far cheaper than 17 full copies). Revisit if data volume grows substantially
-— Immich and Home Assistant (Phase 4) will add meaningfully more than the
-current mostly-static Media library.
+far cheaper than 17 full copies). Revisit if data volume grows substantially,
+for example if Immich is ever deployed.
 
 ## Verified Working (2026-07-28, B2 offsite)
 
-The B2 leg (`B2-offsite-repo` / `homelab-offsite-nightly` Plan, see
-`storage.md`'s Open Questions and below) uploaded successfully starting
-2026-07-27, but per this document's own standard — a backup, unverified,
-is a hope, not a backup — it wasn't written up here until actually
+The B2 leg (`B2-offsite-repo` / `homelab-offsite-nightly` Plan) uploaded
+successfully starting 2026-07-27, but per this document's own standard — a
+backup, unverified, is a hope, not a backup — it wasn't written up here until actually
 checked, not just assumed to carry over from the local repo's proof.
 
 **Deliberately scoped down from the local repo's full verification, for
@@ -120,7 +161,9 @@ about:**
   what a clean metadata check + one real restored file already
   establishes. Revisit if B2's free egress tier ever stops covering
   normal operation, or before this offsite copy would be trusted as the
-  *only* remaining copy (e.g. mid-disaster-recovery).
+  *only* remaining copy (e.g. mid-disaster-recovery). **That second condition
+  now applies:** since about 2026-12-15 this is the only backup being
+  updated.
 
 ## Verified Working (2026-07-26, Backrest cutover)
 
@@ -269,21 +312,19 @@ fix scoped to alert-wording clarity. Revisit if this recurs.
 
 ## Known Limitations
 
-- **Offsite copy exists but is only partially verified.** `B2-offsite-repo`
-  (Backblaze B2, bucket `ruan-homelab-restic`, EU Central) closes the
-  3-2-1 rule's third leg — see "Verified Working (2026-07-28, B2
-  offsite)" above for what was and wasn't checked, and why. It's
-  structurally sound and one real file has been restored from it, but
-  unlike the local repo it hasn't had a full `--read-data` check or a
-  full-dataset restore, by deliberate cost-driven choice.
+- **The offsite copy is the only current backup, and it's only partially
+  verified.** See "Verified Working (2026-07-28, B2 offsite)" above for what
+  was and wasn't checked, and why. It's structurally sound and one real
+  directory has been restored from it, but it hasn't had a full `--read-data`
+  check or a full restore. No restore has been tested since the move to
+  Ubuntu.
+- **The Mac isn't covered.** See [Current State](#current-state-2026-12-17).
 - **File-level backup, not application-consistent.** `AppData` includes live
-  databases (Grafana's SQLite, Portainer's BoltDB, Tailscale's state) that
-  restic backs up as plain files, with no transactional quiescing. A backup
-  could theoretically catch one of these mid-write. Low risk today — these
-  files are tiny and mostly reproducible from provisioned config already in
-  Git — but worth revisiting before Immich (Postgres) or Home Assistant
-  (SQLite) land in Phase 4, where the data stops being reproducible.
+  databases (Home Assistant's and Grafana's SQLite, Portainer's BoltDB,
+  Tailscale's state) that restic copies as plain files while they're in use. A
+  backup could catch one of these mid-write. This mattered little while the
+  data could be rebuilt from Git. It matters more now: Home Assistant's
+  history can't be. The same would go for Immich (Postgres).
 - **No automated periodic restore-test.** Backrest's UI makes running a
   manual restore easier than the original CLI-only flow, but nothing
-  re-verifies a restore on its own schedule — that's Phase 5 (Operations)
-  territory, not required for the Phase 4 gate this document satisfies.
+  re-verifies a restore on its own schedule.

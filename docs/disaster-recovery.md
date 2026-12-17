@@ -1,152 +1,291 @@
 # Disaster Recovery
 
-This document answers: **if the server dies today, what do I do?** For what's
-backed up and why, see [`backup.md`](backup.md). For the physical layout
-being recreated below, see [`storage.md`](storage.md).
+This document answers: **if a server dies today, what do I do?** For what's
+backed up and why, see [`backup.md`](backup.md). For the disks and folders
+being recreated, see [`storage.md`](storage.md).
 
-## Scope — What This Covers, and What It Doesn't
+**Status: untested.** Neither procedure has been run from start to finish.
+Restoring a single folder from Backblaze was tested on 2026-07-28. A restore
+of all of `AppData` was tested on 2026-07-25, but from the local USB drive
+and on ZimaOS. Anything else that is unproven is marked below.
 
-This procedure assumes **the server itself (internal drive) is lost or dead,
-but both external USB drives (`Media`, `Backup`) physically survive** — a
-failed motherboard, a dead internal disk, a botched OS upgrade.
+## Which Machine Is Gone?
 
-**It does not cover total loss of the physical location** (fire, theft,
-flood) — there is currently no offsite copy of `/DATA/Backup` (see
-`storage.md`'s Open Questions and `backup.md`'s Known Limitations). If both
-external drives are lost simultaneously, the data on `/DATA/Media` beyond
-whatever independently exists elsewhere (e.g. still on the source SSD) is
-not recoverable by this procedure. That gap is known and tracked, not
-missed here.
+| | What stops | What keeps working | Where its data is |
+|---|---|---|---|
+| **The Dell (primary node)**, `192.168.68.110` | Home Assistant, all `.home` names, Prometheus and Grafana, remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
+| **The Mac (second node)**, `192.168.68.114` | Uptime Kuma, the second DNS server | Everything on the Dell, including DNS and Grafana alerts | **Nowhere: the Mac has no backup yet** |
 
-## Hard Prerequisite
+Go to [Losing the Dell](#losing-the-dell) or
+[Losing the Mac](#losing-the-mac). If both are gone (fire, theft, flood),
+recover the Dell first, then the Mac.
 
-**The restic repository password, saved outside Git** (a password manager —
-it was never committed, deliberately; see `backup.md`). Without it, none of
-the steps below can recover anything: restic encrypts the entire repository
-with this password, so a physically intact `/DATA/Backup` drive is useless
-without it. If it's lost along with the server, stop here — this is the one
-single point of failure this whole plan has, and it lives outside `/DATA`
-entirely on purpose.
+## What You Need Before You Start
 
-## Recovery Steps
+From the password manager:
 
-### 1. Base OS and Docker
+- **The restic repository password.** Restic encrypts the whole repository
+  with it. Without it, neither Backblaze nor the local drive can be read, and
+  nothing below can recover any data.
+- **The age private key**, to decrypt the secrets in this repo (see
+  [`secrets.md`](secrets.md)).
 
-Fresh ZimaOS install, enable Developer Mode and SSH (see `zimaos.md`).
-Install/verify Docker is available.
+From Backblaze:
 
-### 2. Reconnect and Mount the External Drives
+- **The login for the Backblaze account.** The docs don't record where it's
+  kept.
+- **An application key** for the bucket `ruan-homelab-restic`. If you don't
+  have one, create a new one in the Backblaze console. It shows the key only
+  once.
+- **The repository's folder inside the bucket.** Browse the bucket in the
+  console and find the folder that holds `config`, `data`, `index`, `keys`
+  and `snapshots`. Delete nothing there: it may be the only current copy.
 
-Identify drives by **label/UUID, never assumed `/dev/sdX` ordering** —
-ZimaOS's own storage service can auto-mount drives to locations independent
-of `fstab`, which is a real source of confusion (`zimaos.md`). Confirm with
-`lsblk -o NAME,LABEL,UUID,FSTYPE`:
+## Losing the Dell
 
-- `ExtHD-2TB`, `UUID=904861014860E784`, NTFS → `/DATA/Media`
-- `ExtHD-1TB`, `UUID=6A64-686E`, exFAT → `/DATA/Backup`
+This covers a dead internal disk, a dead machine, or a broken OS. The steps
+are the same whether or not the USB drives survived, except step 5.
 
-Recreate the `/etc/fstab` entries (adjust device paths to match `lsblk`
-output, but mount **by UUID**):
+If the old internal disk is still readable, keep it and don't wipe it. It may
+hold changes made since the last 01:00 backup.
+
+### 1. Install Ubuntu and Set Up the Host
+
+1. Install Ubuntu Server 26.04 LTS. Give the machine `192.168.68.110`; new
+   hardware needs the DHCP reservation on the Deco updated.
+2. Install Docker and recreate the host settings in
+   [`primary-node.md`](primary-node.md). Keep to the order in this document.
+   **Don't install auto-deploy or start any service yet.**
+3. Free port 53 for AdGuard, or it won't start. The Mac's steps are in
+   [`second-node.md`](second-node.md#port-53-and-dns); they haven't been
+   confirmed on the Dell.
+
+### 2. Clone the Repo
+
+```bash
+sudo mkdir -p /DATA/Infrastructure /DATA/AppData
+sudo chown "$USER": /DATA/Infrastructure
+git clone https://github.com/Ruan-Rossouw/homelab.git /DATA/Infrastructure/homelab
+```
+
+### 3. Connect to the Backblaze Repository
+
+Put the credentials in a temporary file. Use no quotes and no spaces around
+`=`:
+
+```bash
+touch ~/restic-restore.env
+chmod 600 ~/restic-restore.env
+nano ~/restic-restore.env
+```
 
 ```text
-UUID=904861014860E784  /DATA/Media   ntfs3   defaults,nofail  0  0
-UUID=6A64-686E          /DATA/Backup  exfat   defaults,nofail  0  0
+RESTIC_REPOSITORY=b2:ruan-homelab-restic:<folder in the bucket>
+RESTIC_PASSWORD=<restic password from the password manager>
+B2_ACCOUNT_ID=<Backblaze keyID>
+B2_ACCOUNT_KEY=<Backblaze applicationKey>
+```
+
+If the repository sits at the top of the bucket, use
+`b2:ruan-homelab-restic:/`.
+
+List the snapshots. This only reads:
+
+```bash
+docker run --rm --env-file ~/restic-restore.env \
+  restic/restic:0.17.3 --no-lock snapshots
+```
+
+Check that the newest one has the date you expect, and note its ID. The
+`Paths` column should show `/data/appdata`, and shows `/data/media` if the
+media library is in the backup.
+
+### 4. Restore AppData From Backblaze
+
+**Use Backblaze, not the 1 TB USB drive.** The local repository stopped being
+updated at the move to Ubuntu (about 2026-12-15), so anything newer exists
+only in Backblaze.
+
+Nothing may be running from `/DATA/AppData` during this step. Restored files
+overwrite existing ones and keep their original owners.
+
+```bash
+docker run --rm --env-file ~/restic-restore.env \
+  -v /DATA/AppData:/data/appdata \
+  restic/restic:0.17.3 --no-lock restore <snapshot ID> \
+  --target / --include /data/appdata --verify
+```
+
+`--verify` re-reads the restored files and compares them with the backup.
+The command must finish without errors before you continue.
+
+**If Backblaze can't be reached** and the 1 TB USB drive survived, its old
+copy is the fallback. Mount the drive (step 5), then run the two commands
+above with these changes:
+
+- add `-v /DATA/Backup:/backup:ro`
+- replace `--env-file ~/restic-restore.env` with
+  `-e RESTIC_REPOSITORY=/backup/repo -e RESTIC_PASSWORD='<restic password>'`
+
+### 5. Bring Back the Media Library
+
+**If the USB drives survived**, connect them and check that the UUIDs match:
+
+```bash
+lsblk -o NAME,LABEL,UUID,FSTYPE
+```
+
+Add these lines to `/etc/fstab`. They are read-only on purpose; see
+[`storage.md`](storage.md#the-usb-drives-are-read-only):
+
+```text
+UUID=904861014860E784  /DATA/Media   ntfs3  ro,nofail  0  0
+UUID=6A64-686E         /DATA/Backup  exfat  ro,nofail  0  0
 ```
 
 ```bash
 sudo mkdir -p /DATA/Media /DATA/Backup
+sudo systemctl daemon-reload
 sudo mount -a
+findmnt /DATA/Media
+findmnt /DATA/Backup
 ```
 
-### 3. Recreate Host-Level systemd Customizations
+**If the 2 TB drive is lost**, its content can come only from a backup. Step 3
+showed whether `/data/media` is in the Backblaze snapshot. If it is, mount a
+replacement drive at `/DATA/Media`, writable, and run the step 4 command with
+`-v /DATA/Media:/data/media` and `--include /data/media` instead. Expect a
+long download (about 240 GB in July) and check Backblaze's download charges
+first. If it isn't, the local repository on the 1 TB drive holds an older copy.
 
-Two things live directly on the host, outside Git entirely — see
-`zimaos.md`'s "Host-Level systemd Customizations" for the full reasoning
-and exact recreate commands: the `docker.service.d` override that makes
-Docker wait for `/DATA/Media`/`/DATA/Backup` to mount before starting
-containers, and the `backlight-off.service` that keeps the laptop's
-screen off at boot (cosmetic/hardware-longevity, not recovery-critical —
-fine to skip under real time pressure and come back to later).
+This step can wait. Nothing in step 6 needs the media library except Backrest.
 
-### 4. Restore the Developer Environment and Repo
+### 6. Start the Services
 
-Follow the bootstrap process in `zimaos.md` (`GIT_CONFIG_GLOBAL`,
-`DOCKER_CONFIG`, XDG directories), then:
+1. Put the age private key in place and decrypt Grafana's secrets, as
+   described in [`secrets.md`](secrets.md#how-it-runs):
+
+   ```bash
+   cd /DATA/Infrastructure/homelab
+   scripts/secrets-decrypt.sh grafana
+   ```
+
+2. Start the services in this order: AdGuard, Caddy, Home Assistant,
+   Tailscale, node-exporter, cAdvisor, Prometheus, Grafana, Portainer. For
+   each one:
+
+   ```bash
+   cd /DATA/Infrastructure/homelab/services/<name>
+   docker compose up -d
+   docker compose logs --tail 20
+   ```
+
+3. Check the `README.md` of any service that doesn't start. A permission
+   error usually means wrong ownership; see
+   [`storage.md`](storage.md#appdata-permissions-non-root-containers-need-an-explicit-chown).
+
+**Leave Uptime Kuma off on the Dell.** Its restored data is an old copy; the
+live one is on the Mac. Leave off anything else that wasn't running before
+the failure: its data is restored too, but it doesn't need to start.
+
+### 7. Check the Result
+
+- A device on the network can open a website and a `.home` name.
+- Home Assistant opens with its history, devices and automations. Databases
+  are copied while in use, so one may come back damaged. If Home Assistant's
+  does, try an older snapshot or a backup from its own backups folder.
+- Grafana opens with its dashboards, and its alerts aren't firing.
+- Uptime Kuma on the Mac shows the Dell's services as up.
+
+### 8. Turn Backups Back On
+
+Start Backrest last, once the restored data looks right, so that it doesn't
+back up a half-finished restore. `/DATA/Media` must be mounted first if it's
+part of the plan.
 
 ```bash
-mkdir -p /DATA/Infrastructure
-cd /DATA/Infrastructure
-git clone https://github.com/Ruan-Rossouw/homelab.git homelab
-cd homelab
+cd /DATA/Infrastructure/homelab/services/backrest
+docker compose up -d
 ```
 
-### 5. Redeploy Services
+Its plans, schedule and repository password are in the restored `AppData`. If
+you created a new Backblaze key, enter it in Backrest's repository settings.
+Run the offsite plan by hand and check that a new snapshot appears.
 
-For every directory under `services/`, follow that service's own `README.md`
-— each is an independent Compose project (`architecture.md`). Check the
-container's expected UID before first start and `chown` the corresponding
-`AppData` subdirectory if it's non-root (`storage.md`'s standing rule) —
-though if `AppData` is being restored from backup in step 6 below, ownership
-comes back with it and this is just a sanity check, not a fresh setup.
+### 9. Finish Up
 
-**Exception: SMB.** It's ZimaOS's native Samba, not a container — its
-configuration lives in ZimaOS's own database, not Git. Follow the manual
-runbook in `services/smb/README.md` to recreate the shares by hand.
+- Delete the credentials file: `rm ~/restic-restore.env`.
+- Install auto-deploy if the Dell had it: see
+  [`second-node.md`](second-node.md#auto-deploy).
+- SMB isn't recoverable from this repo. See
+  [`services/smb/README.md`](../services/smb/README.md).
 
-### 6. Restore Data From the Backup Repository
+## Losing the Mac
 
-You need the restic repository password from the Hard Prerequisite above,
-entered directly — there's no `scripts/backup.env` to read it from anymore
-(retired 2026-07-26 in favor of Backrest, see `backup.md`), and Backrest's
-own copy of it doesn't exist yet at this point either, since its config
-lives under `/DATA/AppData/backrest`, which this very step is what restores
-it. This restores both `/DATA/Media` and `/DATA/AppData` directly back into
-place, since the container's bind mounts match the exact paths recorded in
-the snapshot:
+Nothing urgent stops: the Dell still answers DNS. Until the Mac is back,
+nothing outside the Dell will notice if the Dell goes down.
+
+**The Mac has no backup.** Its Uptime Kuma history since 2026-12-17 and any
+AdGuard settings that exist only on the Mac are lost, unless its SSD can still
+be read. If it can, copy `/DATA/AppData` off it first and use that copy in
+step 3.
+
+### 1. Set Up the Mac Again
+
+Install Ubuntu Server 26.04 LTS and follow
+[`second-node.md`](second-node.md) up to, but not including, "Auto-Deploy".
+Install Docker too. Give the machine `192.168.68.114`, updating the DHCP
+reservation on the Deco if the hardware changed: the Deco hands that address
+out as the second DNS server, and the Dell's firewall has an exception for it.
+
+### 2. Clone the Repo on the Mac
+
+Use the same commands as [step 2 for the Dell](#2-clone-the-repo).
+
+### 3. Bring Back the Data (Untested)
+
+The Dell has the closest thing to a copy:
+
+- **Uptime Kuma:** the Dell's `/DATA/AppData/uptime-kuma`, frozen when the
+  service moved on 2026-12-17. It has the monitors as they were then. Later
+  changes have to be made again.
+- **AdGuard:** the Dell's `/DATA/AppData/adguard/conf`. This is the Dell's own
+  configuration, not the Mac's, but it has the same job.
+
+Copy them before starting any service on the Mac. On the Dell:
 
 ```bash
-docker run --rm \
-  -e RESTIC_REPOSITORY=/backup/repo \
-  -e RESTIC_PASSWORD='<password from your password manager>' \
-  -v /DATA/Backup:/backup \
-  -v /DATA/Media:/data/media \
-  -v /DATA/AppData:/data/appdata \
-  restic/restic:0.17.3 restore latest --target /
+sudo tar -C /DATA/AppData -czf - uptime-kuma adguard/conf \
+  | ssh <user>@192.168.68.114 'umask 077; cat > ~/appdata.tar.gz'
 ```
 
-### 7. Verify Before Trusting It
-
-Don't assume the restore worked — check it, the same way it was verified
-when this document was written (`backup.md`):
+On the Mac:
 
 ```bash
-docker run --rm \
-  -e RESTIC_REPOSITORY=/backup/repo \
-  -e RESTIC_PASSWORD='<same password as above>' \
-  -v /DATA/Backup:/backup \
-  restic/restic:0.17.3 check
+sudo mkdir -p /DATA/AppData
+sudo tar -C /DATA/AppData -xzf ~/appdata.tar.gz
+rm ~/appdata.tar.gz
 ```
 
-Spot-check a handful of restored files in `/DATA/Media` and `/DATA/AppData`
-by eye (do photos open, does Grafana start with its dashboards intact) before
-considering the server "recovered."
+If AdGuard's copied configuration doesn't work, start it empty and re-enter the
+settings from the Dell's AdGuard.
 
-### 8. Confirm the Backup Schedule Came Back Too
+### 4. Start the Services
 
-Unlike the retired systemd-based design (whose unit files lived outside
-`/DATA`, in `/etc/systemd/system/`, and needed a manual reinstall step
-here), Backrest's configuration — including the Plan's schedule and
-retention policy — lives in `/DATA/AppData/backrest/config/`, which step 6
-already restored as part of the normal `AppData` restore. Once
-`services/backrest/` is redeployed (step 5 above), its existing Plan should
-already be there — confirm at `http://192.168.68.110:9898` rather than
-assuming, and re-enter the repository password in the Backrest UI if it
-prompts for one (its own stored copy should have come back with the
-restore, but it's cheap to double-check).
+For each of `adguard`, `uptime-kuma`, `node-exporter` and `cadvisor`:
 
-### 9. Reapply Anything Configured Outside Git
+```bash
+cd /DATA/Infrastructure/homelab/services/<name>
+docker compose up -d
+docker compose logs --tail 20
+```
 
-Anything stored in a service's own database rather than this repo needs
-manual reapplication — e.g. AdGuard DNS rewrites, SMB shares (step 5 above).
-Check each service's `README.md` for what, if anything, falls into this
-category before considering the rebuild complete.
+### 5. Check the Result
+
+- DNS works through the Mac: `dig @192.168.68.114 example.com` from another
+  device.
+- Uptime Kuma opens at `http://192.168.68.114:3001`, its monitors are up, and
+  a test notification arrives.
+- Prometheus on the Dell shows the Mac's node-exporter and cAdvisor as up.
+
+Then install auto-deploy: see [`second-node.md`](second-node.md#auto-deploy).
