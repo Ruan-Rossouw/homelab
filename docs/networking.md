@@ -145,6 +145,9 @@ since the early 2000s auto-negotiates (Auto-MDI/MDIX).
 as a headless Linux box. No built-in Ethernet port, so it connects via a
 USB-to-Gigabit-Ethernet adapter instead.
 
+**Deployed 2026-12-16** at `192.168.68.114`. See
+[`second-node.md`](second-node.md) for its role and setup.
+
 ## Open Questions
 
 - **VLAN segmentation:** none currently — flat network. Deliberately
