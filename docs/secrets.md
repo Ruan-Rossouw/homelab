@@ -6,12 +6,31 @@ split every service follows, see [`conventions.md`](conventions.md). For
 where the age private key lives outside Git, see below — same reasoning
 [`backup.md`](backup.md) uses for the restic repository password.
 
+## Where Things Stand (2026-12-17)
+
+This was designed and proven in August 2026, when there was one server, the
+Dell, running ZimaOS. The design and the scripts haven't changed. The Dell
+moved to Ubuntu on about 2026-12-15, so the dated sections below describe
+paths and limits that may no longer apply.
+
+| Machine | `sops` and the age key |
+|---|---|
+| Workstation (the macOS computer secrets are edited on) | Set up in August: `sops` and `age` from `brew`, key at `~/.config/sops/age/keys.txt` |
+| The Dell (primary node) | Not confirmed since the move to Ubuntu: neither the key's location nor how `sops` runs |
+| The Mac (second node) | Not set up, and not needed: none of its services have secrets in `.env` |
+
+Grafana is the only running service that uses this. Prefetcharr does too, but
+it has been off since the migration.
+
+In this document, "the Mac" always means the second node, and "the server"
+in the August sections means the Dell.
+
 ## Problem This Replaces
 
 Every service already used a gitignored `.env` (real values) interpolated
 into `compose.yml`, with a committed `.env.example` (placeholder values)
 documenting its shape. That part isn't changing. What it lacked: the real
-`.env` files were unencrypted at rest on both the Mac and the server, had no
+`.env` files were unencrypted at rest on both the workstation and the server, had no
 rotation discipline, and there was no single place to see what secrets
 exist across ~20 services without SSHing into the server and reading each
 one by hand.
@@ -20,7 +39,7 @@ one by hand.
 
 Both are single static binaries — no daemon, no background process, no
 persistent RAM footprint beyond the instant a command runs. That mattered
-more than usual here: this box has already turned away Wazuh and Immich on
+more than usual here: the Dell had already turned away Wazuh and Immich on
 resource grounds, so any secrets mechanism that adds a standing service was
 a non-starter before it even solved the actual problem.
 
@@ -70,7 +89,7 @@ committed (defeats the point) or generated on demand and gitignored
 (what this is).
 
 **Not every value in that file is encrypted.** `.sops.yaml`'s
-`encrypted_regex` (`_KEY$|_SECRET$|_TOKEN$|_PASSWORD$`) only encrypts
+`encrypted_regex` (`_KEY$|_SECRET$|_TOKEN$|_PASSWORD$|_TOPIC$`) only encrypts
 keys matching that pattern — so `JELLYFIN_API_KEY` becomes `ENC[...]` but
 `TZ` and `JELLYFIN_URL` stay plaintext in the same committed file.
 Deliberate, not an oversight: encrypting a timezone or a known LAN IP adds
@@ -92,7 +111,7 @@ the *only* committed config documentation for the ~19 services not yet
 migrated (see Status).
 
 Only the age **public** key lives in the repo (`.sops.yaml`, one entry,
-one key — a single maintainer on a single box doesn't need per-service or
+one key — a single maintainer doesn't need per-service or
 per-environment key separation). The age **private** key must never be
 committed; see Key Management below.
 
@@ -110,21 +129,34 @@ scripts/secrets-encrypt.sh <name>
 ```
 
 `scripts/secrets-*.sh` are the actual portable entry point — plain `sh`,
-no dependencies beyond `sops` itself, so they work identically on the Mac
-and the server. `make secrets-decrypt SERVICE=<name>` (and the `-edit`/
+no dependencies beyond `sops` itself, so they work identically on every
+machine. `make secrets-decrypt SERVICE=<name>` (and the `-edit`/
 `-encrypt` equivalents) are a thinner, nicer-to-type wrapper around the
-same scripts, but **Mac-only**: `make` isn't present on the ZimaOS server
-at all (confirmed 2026-08-18 — no package manager, nothing outside the
-base image, same reasoning as the read-only-root constraints below). Use
-the scripts directly wherever `make` isn't available.
+same scripts, for machines that have `make`. ZimaOS didn't have it and
+couldn't install it, which is why the scripts don't depend on it.
 
-Both forms need `SOPS_AGE_KEY_FILE` set in the environment first — the
-Makefile exports a Mac-appropriate default; calling the scripts directly
-does not, since the right path differs by machine (see Key Management).
+`sops` has to find the age key. The Makefile exports `SOPS_AGE_KEY_FILE` as
+`~/.config/sops/age/keys.txt` unless it's already set. The scripts don't set
+it: export it yourself if the key is anywhere other than `sops`'s default
+location (see Key Management).
+
+**Check that decryption works before overwriting a working `.env`.**
+`secrets-decrypt.sh` empties `services/<name>/.env` before `sops` runs, so a
+missing key or missing `sops` leaves an empty file behind. For Grafana, that
+means a blank `NTFY_TOPIC` the next time its container is recreated, and no
+alerts. From the repo root, this tests it without writing anything:
+
+```bash
+sops --decrypt --input-type dotenv --output-type dotenv \
+  services/<name>/secrets.enc.env > /dev/null && echo OK
+```
 
 Deploy flow gains exactly one step: `scripts/secrets-decrypt.sh <name>`
 before `docker compose up -d`, for any service whose secrets changed since
-the last deploy. Services with an already-current `.env` on disk need
+the last deploy. Auto-deploy doesn't do this: it neither decrypts nor
+notices a changed `secrets.enc.env`, so after changing a secret, decrypt and
+redeploy by hand on the machine that runs the service. Services with an
+already-current `.env` on disk need
 nothing extra. Run `docker compose up -d` from inside `services/<name>/`
 as the README for each service already says — Compose's automatic `.env`
 loading is relative to where it's invoked, not to the compose file's own
@@ -134,23 +166,25 @@ the freshly-decrypted `.env` and leave an old container running against
 stale config (this actually happened during Prefetcharr's migration —
 see Status).
 
-`sops` itself has no native install on the server either — same
-"read-only root, no package manager" constraint as everything else on
-ZimaOS (`zimaos.md`), so it runs via `docker run` there, wrapped in a
-small shim script on `PATH` rather than a long command typed out each
-time. See Status below for exactly what's in place.
+On ZimaOS, `sops` couldn't be installed natively (read-only root, no package
+manager — see [`zimaos.md`](zimaos.md)), so it ran via `docker run`, wrapped
+in a small shim script on `PATH`. Ubuntu has no such limit: either a native
+binary or the shim works. The scripts keep using paths relative to the repo
+root so that both do.
 
 ## Key Management
 
-The age private key needs to exist on whichever machine decrypts — the Mac
-(to author/edit committed ciphertext) and the server (to decrypt at deploy
-time) — but not at the same path on both, because ZimaOS's `HOME=/DATA`
-isn't writable by non-root users (`zimaos.md`):
+The age private key needs to exist on whichever machine decrypts: the
+workstation (to author/edit committed ciphertext) and each server that runs a
+service with secrets (to decrypt at deploy time).
 
-- **Mac:** `~/.config/sops/age/keys.txt` (sops's default lookup location).
-- **Server:** `/DATA/Infrastructure/developer/config/sops/age/keys.txt` —
-  alongside the rest of the redirected developer tooling config
-  (`GIT_CONFIG_GLOBAL`, `DOCKER_CONFIG`), not under `$HOME`.
+- **Workstation:** `~/.config/sops/age/keys.txt`, as set up in August.
+- **The Dell:** to be confirmed. On ZimaOS it was
+  `/DATA/Infrastructure/developer/config/sops/age/keys.txt`, because
+  `HOME=/DATA` wasn't writable by non-root users
+  ([`zimaos.md`](zimaos.md#home-directory)). That reason is gone on Ubuntu.
+- **The Mac:** no key. See [the section
+  below](#if-a-service-with-secrets-moves-to-the-mac).
 
 This mirrors the restic repository password's pattern exactly
 (`backup.md`): a secret that *cannot* live in Git backing something that
@@ -163,6 +197,33 @@ describes for the restic password.
 **Backed up to the password manager (2026-08-18)** — the third copy this
 section describes as the actual disaster-recovery backstop, closing the
 loop on the restic-password pattern this deliberately mirrors.
+
+## If a Service With Secrets Moves to the Mac
+
+Nothing that runs there today needs this. Grafana would, for `NTFY_TOPIC`.
+`.env` is gitignored, so pulling the repo on the Mac doesn't bring it along.
+Before starting the service there:
+
+1. **Install `sops`.** Nothing else is needed to decrypt: it has age support
+   built in.
+2. **Copy the age private key** from the password manager to
+   `~/.config/sops/age/keys.txt`, and make it readable only by you
+   (`chmod 600`). `sops` looks there by default on Linux, so
+   `SOPS_AGE_KEY_FILE` isn't needed. It's the same key every machine uses, so
+   `.sops.yaml` and the encrypted files don't change.
+3. **Test, then decrypt:** run the check in [How It Runs](#how-it-runs), then
+   `scripts/secrets-decrypt.sh grafana`.
+4. **Start it** with `docker compose up -d` from `services/grafana/`, and
+   send a test notification.
+5. **Move the service between the lists** in
+   `scripts/second-node-deploy/deploy.sh`, so the Mac deploys it and the Dell
+   stops.
+
+Copying the Dell's `.env` across would also start the service, but every later
+change to a secret would need copying by hand too.
+
+Home Assistant doesn't need any of this. Its credentials are in its own data
+folder and move with it.
 
 ## Rotation
 
@@ -178,7 +239,7 @@ annually, or immediately on suspected exposure) is picked up.
 Proven end-to-end against `services/prefetcharr/secrets.enc.env`
 (Prefetcharr chosen as the pilot: simplest service, only two real secrets,
 freshly documented) using placeholder values, not real API keys — real
-secrets don't exist on this Mac at all (see Status below), so this proves
+secrets didn't exist on the workstation at all (see Status below), so this proved
 the *mechanism*, not a completed migration:
 
 - `sops --encrypt --input-type dotenv --output-type dotenv -i
@@ -195,36 +256,36 @@ the *mechanism*, not a completed migration:
 ## Verified Working (2026-08-18, server-side)
 
 Proven against the real server (ZimaOS, physical console — no SSH access
-from the Mac, see `reference` notes), not assumed to carry over from the
-Mac-only proof above. Two real bugs surfaced and were fixed in the
+from the workstation), not assumed to carry over from the
+workstation-only proof above. Two real bugs surfaced and were fixed in the
 process, not glossed over:
 
-- **`make: command not found`.** ZimaOS's base image doesn't ship `make`
+- **`make: command not found`.** ZimaOS's base image didn't ship `make`
   at all — the original Makefile-only design would have silently only
-  ever worked on the Mac. Fixed by moving the actual logic into
+  ever worked on the workstation. Fixed by moving the actual logic into
   `scripts/secrets-*.sh` (plain `sh`, no dependency beyond `sops`), with
-  the Makefile now a thin Mac-only wrapper around the same scripts.
+  the Makefile now a thin wrapper around the same scripts.
 - **`cannot operate on non-existent file`**, even though the file
   genuinely existed on disk at the exact path in the error. Root cause:
   the scripts resolved an *absolute host path*
   (`/DATA/Infrastructure/homelab/services/...`) and handed it to `sops` —
-  but on the server, `sops` runs inside a Docker container (see below)
+  but on the server, `sops` ran inside a Docker container (see below)
   with only `$PWD` bind-mounted, as `/work`. An absolute host path simply
   doesn't exist from inside that container's filesystem namespace, even
   though the same file is real on the host. Reproduced directly against
-  `ghcr.io/getsops/sops:v3.13.2` on the Mac (Docker Desktop, not just
+  `ghcr.io/getsops/sops:v3.13.2` on the workstation (Docker Desktop, not just
   reasoned about) to confirm the exact failure, then confirmed the fix —
   `cd` to the repo root first, use paths relative to it — resolves it
-  through the same wrapper. Native `sops` on the Mac was unaffected
+  through the same wrapper. Native `sops` on the workstation was unaffected
   either way, which is why this wasn't caught before the real server
   test.
 - **Final result:** `scripts/secrets-decrypt.sh prefetcharr` on the
-  server produced a `.env` byte-for-byte identical to the Mac's decrypt
-  output — full round trip (encrypt on Mac → commit → `git pull` on
+  server produced a `.env` byte-for-byte identical to the workstation's decrypt
+  output — full round trip (encrypt on the workstation → commit → `git pull` on
   server → decrypt via the Docker-wrapped `sops`) confirmed working
   end-to-end, still with placeholder values (see Status).
 
-**Server-side `sops` mechanism**, for reference: no native install
+**Server-side `sops` mechanism on ZimaOS**, for reference: no native install
 (ZimaOS's read-only root, no package manager — `zimaos.md`), so `sops`
 runs via `docker run --rm --entrypoint sops -v "$PWD":/work -v
 <key>:/key.txt:ro -e SOPS_AGE_KEY_FILE=/key.txt -w /work
@@ -249,15 +310,16 @@ removed) — confirmed: `JELLYFIN_API_KEY`/`SONARR_API_KEY` are `ENC[...]`,
 full `scripts/secrets-decrypt.sh` pipeline still produces a correct `.env`
 against the new format. Not yet re-verified against the server's Docker-
 wrapped `sops` specifically, since decryption is format-agnostic there —
-covered by the Mac-side proof above, not a separate mechanism.
+covered by the workstation-side proof above, not a separate mechanism.
 
 ## Status: Full Scope Audited, Both Real Candidates Migrated
 
-What exists, confirmed working on **both** machines (not assumed to carry
-over from one to the other): tooling (`sops`, `age` installed natively on
-the Mac via `brew`; `sops` on the server via the Docker-wrapped shim
+What existed in August 2026, confirmed working on both the workstation and
+the Dell under ZimaOS: tooling (`sops`, `age` installed natively on
+the workstation via `brew`; `sops` on the server via the Docker-wrapped shim
 above), `.sops.yaml`, `scripts/secrets-*.sh` (the portable interface) plus
-`make secrets-*` (Mac-only convenience wrapper around the same scripts).
+`make secrets-*` (a convenience wrapper around the same scripts). The Dell's
+half hasn't been re-checked on Ubuntu.
 
 **The scope turned out much smaller than "~19 services remaining"
 implied.** That figure originally just meant "services with a `.env`
@@ -312,11 +374,10 @@ pre-generated auth key is ever set for unattended redeploys.
 
 **What's still open:**
 
+- Confirm the age key and `sops` on the Dell since the move to Ubuntu.
 - No rotation cadence is written down yet (see Rotation above) —
   deliberately deferred, not forgotten.
 
 Everything else this document originally tracked as open is done: the
 age key is backed up to the password manager, and both real migration
-candidates (Prefetcharr, Grafana) are fully migrated and verified. Only
-rotation remains before this closes fully as Phase 5's "secret
-management" item.
+candidates (Prefetcharr, Grafana) were fully migrated and verified.

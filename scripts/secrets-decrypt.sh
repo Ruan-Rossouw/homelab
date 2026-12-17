@@ -1,13 +1,16 @@
 #!/bin/sh
 # Decrypt one service's committed ciphertext into the .env docker compose
 # reads. Portable entry point for secret decryption — unlike the Makefile
-# targets, this doesn't require `make` (not present on the ZimaOS server).
+# targets, this doesn't require `make`.
 # Usage: scripts/secrets-decrypt.sh <service-name>
 #
-# Uses a path relative to the repo root, not an absolute one — on the
-# server, `sops` runs inside a Docker container that only has $PWD mounted
-# (as /work), so an absolute host path like /DATA/... doesn't exist from
-# the container's point of view even though it's real on the host.
+# Uses a path relative to the repo root, not an absolute one, so that it also
+# works where `sops` is a wrapper that runs a Docker container with only $PWD
+# mounted (as /work). An absolute host path like /DATA/... doesn't exist
+# inside that container. The Dell ran `sops` that way on ZimaOS.
+#
+# If sops fails, .env is left empty. Test first: see docs/secrets.md,
+# "How It Runs".
 set -eu
 
 SERVICE="${1:?Usage: scripts/secrets-decrypt.sh <service-name>}"
