@@ -353,7 +353,7 @@ in its config and renders full-screen scenes. Two rules specific to it:
 - **Confirming a deploy reached the devices:** each page load reports its build.
   Admin users (phones, browsers) fire the event `wall_panel_loaded`; the wall
   tablet's user (`Frameo`) is not an admin, so it falls back to a logbook line
-  "Wall panel: loaded build <sig> (1280x800, kiosk)". Listen for both after a
+  `Wall panel: loaded build <sig> (1280x800, kiosk)`. Listen for both after a
   deploy and compare with the file's signature (length:djb2 hash of its UTF-16
   text, as in `lib/self-update.js`). The kiosk reloads itself within a few
   minutes of a deploy while the screen is idle (home, morning or away).
