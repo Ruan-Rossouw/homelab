@@ -83,5 +83,5 @@ seerr.home {
 
 home-assistant.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
-	reverse_proxy 192.168.68.110:8123
+	reverse_proxy 192.168.68.114:8123
 }

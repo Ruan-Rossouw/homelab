@@ -105,7 +105,7 @@ docker compose up -d
 
 ## First Run
 
-Browse to `http://192.168.68.110:8123` and walk through the onboarding
+Browse to `http://192.168.68.114:8123` (the second node) and walk through the onboarding
 wizard: create the admin account, confirm the detected location/timezone,
 and skip integration discovery for now — nothing's wired up yet, and
 Stage 1's goal is just confirming the platform itself comes up cleanly.
