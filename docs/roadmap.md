@@ -46,8 +46,8 @@ ZimaOS until about 2026-12-15.
 - Decide how SMB runs on Ubuntu (see
   [`architecture.md`](architecture.md#documented-exception-smb-uses-zimaoss-native-samba)).
 
-The Dell keeps media, SMB and Backrest. Kubernetes and Immich are ideas for
-later, not scheduled work.
+The Dell keeps media, SMB and Backrest. Kubernetes waits for a third
+machine, and Immich is an idea for later.
 
 ---
 
@@ -347,8 +347,11 @@ why it runs Compose.
 Immich was re-scoped out of Phase 4 on 2026-08-15 (see above) and tied to a
 Kubernetes second node: a second machine, joined as a real multi-node cluster,
 with Immich as its first workload. The second machine has arrived, but that
-plan didn't come with it. Neither Immich nor Kubernetes is scheduled, and
-neither has to wait for the other.
+plan didn't come with it. Neither has to wait for the other.
+
+**Kubernetes waits for a third machine** (decided 2026-12-17). Automatic
+failover normally needs three, so it will be looked at again once one is
+available. Immich isn't scheduled.
 
 Worth remembering if picked up: Immich's first-ever deployment coinciding with
 this project's first-ever Kubernetes deployment stacks two new, unfamiliar
