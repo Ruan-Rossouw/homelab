@@ -23,13 +23,6 @@ adguard.home {
 	reverse_proxy 192.168.68.110:3000
 }
 
-# ZimaOS's own dashboard, not one of this repo's tracked services -- port 80
-# per the existing "Known Gotcha" note in services/adguard/README.md.
-server.home {
-	tls /certs/home-services.pem /certs/home-services-key.pem
-	reverse_proxy 192.168.68.110:80
-}
-
 # Portainer serves HTTPS itself (self-signed, port 9443) -- Caddy connects
 # to it over HTTPS too and skips upstream cert verification, since that
 # leg never leaves the host and the self-signed cert is Portainer's own

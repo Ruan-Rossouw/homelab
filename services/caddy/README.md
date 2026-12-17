@@ -269,9 +269,9 @@ present in AdGuard's DNS rewrites at the time (`server.home`,
 `config/Caddyfile` for the full list, ports cross-checked against each
 service's own README rather than assumed. One exception worth naming:
 `server.home` was never a service tracked in this repo -- it was ZimaOS's
-own dashboard on port 80. That dashboard went away with ZimaOS, so as of
-2026-12-17 the name has nothing behind it, though its block is still in the
-Caddyfile.
+own dashboard on port 80. The dashboard went away with ZimaOS, so the block
+was removed from the Caddyfile in December 2026. The certificate may still
+list the name, which is harmless; leave it out next time it's regenerated.
 
 The names of services that aren't running (Jellyfin, Decypharr, Prowlarr,
 Radarr, Sonarr, Seerr) return an error from Caddy until those services are
