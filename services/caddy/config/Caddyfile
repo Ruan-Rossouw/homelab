@@ -45,7 +45,7 @@ portainer.home {
 
 uptime.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
-	reverse_proxy 192.168.68.110:3001
+	reverse_proxy 192.168.68.114:3001
 }
 
 grafana.home {
