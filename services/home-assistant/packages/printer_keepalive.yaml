@@ -21,7 +21,10 @@ input_datetime:
     name: Printer last print
     has_date: true
     has_time: true
-    initial: "2026-10-04 12:00:00"  # only used on first creation
+    # No `initial` on purpose: Home Assistant applies it on EVERY start and it
+    # wins over the saved value, so each restart reset this to the initial date
+    # and triggered an unneeded print. Without it the saved value is restored;
+    # a brand-new helper starts at midnight today.
 
 shell_command:
   # Prints {stdout, stderr, returncode} for the script below. The report data
