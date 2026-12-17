@@ -26,11 +26,11 @@ select_node() {
     node=mac
   fi
   case $node in
-    mac) SERVICES=(node-exporter cadvisor uptime-kuma adguard) ;;
+    mac) SERVICES=(node-exporter cadvisor uptime-kuma home-assistant adguard) ;;
     dell)
       # Caddy and AdGuard go last: a failure there affects everything else.
       SERVICES=(node-exporter cadvisor prometheus grafana portainer backrest
-        tailscale home-assistant caddy adguard)
+        tailscale caddy adguard)
       ;;
     "")
       log "HOMELAB_NODE is not set. Set it to mac or dell in homelab-deploy.service" >&2

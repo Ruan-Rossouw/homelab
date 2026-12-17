@@ -30,7 +30,7 @@
 
 rest_command:
   jellyfin_sessions:
-    url: http://localhost:8096/Sessions
+    url: http://192.168.68.110:8096/Sessions
     method: get
     headers:
       X-Emby-Token: !secret jellyfin_api_key
@@ -38,14 +38,14 @@ rest_command:
   # Newest movies and series. `user_id` is optional (it limits the result to
   # that user's libraries when known).
   jellyfin_recent:
-    url: "http://localhost:8096/Items?Recursive=true&SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Series&Limit=12&Fields=Overview,Genres,CommunityRating,OfficialRating,ProductionYear,RunTimeTicks&EnableImageTypes=Primary&ImageTypeLimit=1{{ '&userId=' ~ user_id if user_id else '' }}"
+    url: "http://192.168.68.110:8096/Items?Recursive=true&SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Series&Limit=12&Fields=Overview,Genres,CommunityRating,OfficialRating,ProductionYear,RunTimeTicks&EnableImageTypes=Primary&ImageTypeLimit=1{{ '&userId=' ~ user_id if user_id else '' }}"
     method: get
     headers:
       X-Emby-Token: !secret jellyfin_api_key
     timeout: 15
   # What that user has started and not finished.
   jellyfin_resume:
-    url: "http://localhost:8096/UserItems/Resume?userId={{ user_id }}&Limit=8&MediaTypes=Video&Fields=Overview,Genres,CommunityRating,OfficialRating,ProductionYear,RunTimeTicks&EnableImageTypes=Primary&ImageTypeLimit=1"
+    url: "http://192.168.68.110:8096/UserItems/Resume?userId={{ user_id }}&Limit=8&MediaTypes=Video&Fields=Overview,Genres,CommunityRating,OfficialRating,ProductionYear,RunTimeTicks&EnableImageTypes=Primary&ImageTypeLimit=1"
     method: get
     headers:
       X-Emby-Token: !secret jellyfin_api_key

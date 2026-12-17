@@ -8,9 +8,11 @@ do we rebuild it?** For the Dell's equivalents, see
 
 The Mac (second node) is a 2013 MacBook Pro running Ubuntu Server at
 `192.168.68.114` (a DHCP reservation on the Deco). It runs small, steady
-services only: a second AdGuard Home, Uptime Kuma, node-exporter, and
-cAdvisor. Uptime Kuma lives here so that a Dell outage is detected from
-outside the Dell.
+services only: a second AdGuard Home, Uptime Kuma, Home Assistant,
+node-exporter, and cAdvisor. Uptime Kuma lives here so that a Dell outage is
+detected from outside the Dell, and Home Assistant so that media or disk
+trouble there doesn't take it down. Caddy on the Dell still serves
+`home-assistant.home`.
 
 Each service deploys from `services/<name>/compose.yml`, the same files the
 Dell uses. The settings below live outside Git and must be recreated on a
@@ -172,8 +174,8 @@ script stops with an error if it isn't set:
 
 | `HOMELAB_NODE` | Unit file | Services |
 |---|---|---|
-| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, uptime-kuma, adguard |
-| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, prometheus, grafana, portainer, backrest, tailscale, home-assistant, caddy, adguard |
+| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, uptime-kuma, home-assistant, adguard |
+| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, prometheus, grafana, portainer, backrest, tailscale, caddy, adguard |
 
 The one exception: a machine named `home-lab-mac` counts as `mac` without the
 setting, because its unit was installed before the setting existed. Once that

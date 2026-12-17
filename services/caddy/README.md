@@ -325,11 +325,7 @@ network, rather than `restart`, could in principle reassign it). If HA
 starts 400ing again after an unrelated Caddy change, re-run the same
 `docker logs` check before assuming the fix regressed some other way.
 
-**This address will change when Home Assistant moves to the Mac.** It is
-Caddy's address inside Docker on the Dell, which Home Assistant only sees
-because both run on the same machine. From the Mac, requests will come from
-the Dell's LAN address instead, so `trusted_proxies` should become
-`192.168.68.110`, and `home-assistant.home` in `config/Caddyfile` should point
-to `192.168.68.114:8123`. Change both in the same step, and confirm the
-address with the `docker logs` check above. If Caddy moves to the Mac later,
-the address changes again.
+**Home Assistant runs on the Mac, and Caddy on the Dell.** Requests leave the
+Dell, so Home Assistant sees the Dell's LAN address. `trusted_proxies` must
+include `192.168.68.110`. If Caddy moves to the Mac later, the address changes
+again.
