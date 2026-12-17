@@ -6,6 +6,10 @@ dashboard panel. This is not a Docker service, so it lives under
 `devices/` instead of `services/`: there is no `compose.yml`, and the
 "deployment" is an APK installed over USB.
 
+It depends on three things on the Dell (primary node, `192.168.68.110`): Home
+Assistant, Caddy for `home-assistant.home`, and AdGuard for the name. If the
+Dell is down, the panel has nothing to show.
+
 ## What It Is
 
 A ~17 KB native Android app (`app/`): one full-screen `WebView` that loads
@@ -113,8 +117,9 @@ address on every boot** (a pinned `wifimac.txt` is ignored), so a router
 reservation can never match. Set a static IP on the frame itself instead:
 Settings > Wi-Fi > long-press the network > Modify network > Advanced >
 IP settings: Static. Current values: IP `192.168.68.201`, gateway
-`192.168.68.1`, prefix 24, DNS `192.168.68.110` (AdGuard, which answers the
-`.home` names the dashboard needs). Leave the password as "(unchanged)".
+`192.168.68.1`, prefix 24, DNS `192.168.68.110` (the Dell's AdGuard, which
+answers the `.home` names the dashboard needs). The second AdGuard on the Mac
+isn't set here, and the firewall below would block it. Leave the password as "(unchanged)".
 After saving, toggle Wi-Fi once (`svc wifi disable; svc wifi enable` as root)
 if the default route is missing. The Home Assistant ADB integration connects
 to that address.
@@ -128,9 +133,11 @@ frame can no longer reach the internet.
 
 The router (a TP-Link Deco) cannot restrict one device's outbound traffic, so
 the frame does it itself: `firewall.sh` (stored on the frame at
-`/data/local/wp-firewall.sh`) allows over Wi-Fi only the homelab server
-(`192.168.68.110`: Home Assistant, Jellyfin, AdGuard DNS), the router, DHCP
-and NTP, and drops everything else, IPv6 included. The rules vanish on
+`/data/local/wp-firewall.sh`) allows over Wi-Fi only the Dell
+(`192.168.68.110`: Caddy, Home Assistant, Jellyfin, AdGuard DNS), the router,
+DHCP and NTP, and drops everything else, IPv6 included. Moving Home Assistant
+to the Mac needs no change here, because the panel reaches it through Caddy on
+the Dell. Moving Caddy would: `192.168.68.114` must be allowed first. The rules vanish on
 reboot; the `wall_panel_firewall` automation in
 `services/home-assistant/packages/wall_panel_power.yaml` re-applies them when
 the frame reconnects. To change the rules, edit `firewall.sh` and push it to
@@ -151,14 +158,12 @@ running an unpatched OS.
 
 - Android 7.1.2 on a 3.10 kernel: no security updates, and a `su` binary
   is present in `/system/xbin`.
-- A vendor updater (`com.adups.fota`) starts at boot with internet access
-  and cannot be audited. It can be disabled the same reversible way as
-  Frameo: `pm disable-user --user 0 com.adups.fota`.
+- The vendor updater (`com.adups.fota`) cannot be audited, so it is disabled
+  (see "Updaters and Egress Firewall" above).
 - The frame holds a Home Assistant login token. Use a dedicated non-admin
   user so a lost or compromised frame cannot change the system.
-- The strongest control is on the router, not the device: allow the frame
-  only to Home Assistant over 443 plus DHCP, DNS and NTP, and block all
-  other egress. Give it a DHCP reservation first.
+- Blocking outbound traffic on the router would be the strongest control, but
+  the Deco can't do that for one device, so the frame's own firewall does it.
 
 ## Operational Notes
 

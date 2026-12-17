@@ -1,5 +1,7 @@
 # Radarr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 Third piece of the Stage 2 automation pipeline. Radarr is the movie
 automation layer — it takes search results from Prowlarr, decides what to
 grab based on quality profiles, hands the grab to Decypharr (its download

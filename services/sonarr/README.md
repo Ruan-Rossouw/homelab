@@ -1,5 +1,7 @@
 # Sonarr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 The TV-show equivalent of Radarr — see `services/radarr/README.md` for
 the full reasoning behind this pipeline's shape, since Sonarr follows the
 exact same proven pattern rather than re-deriving it from scratch. Sonarr

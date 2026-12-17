@@ -1,5 +1,7 @@
 # Caddy
 
+**Runs on:** the Dell (primary node).
+
 A single reverse proxy terminating HTTPS for `.home` services on the LAN,
 so browsers stop warning "connection is not secure" when visiting them.
 Not the Phase 6 reverse-proxy/TLS item from `docs/roadmap.md` — that was
@@ -88,18 +90,25 @@ TLS-related quirks the next service added here turns out to have.
 Same rule already established for Prowlarr/Radarr/Decypharr
 (`services/radarr/README.md`): every service in this repo is an
 independent `docker compose` project with no shared Docker network, so
-Caddy reaches other services via the host's LAN IP (`192.168.68.110`),
-never `localhost` or a container name.
+Caddy reaches other services via a machine's LAN IP, never `localhost` or a
+container name. That is `192.168.68.110` for everything on the Dell. The one
+name that points at the Mac is `uptime.home`, which goes to
+`192.168.68.114:3001`.
+
+The DNS side doesn't change when a service moves: every `.home` name keeps
+resolving to the Dell, where Caddy runs. Only the address in
+`config/Caddyfile` changes.
 
 ## Port: 443, Deliberately Not 80
 
-Only `443` is published. `80` is not -- ZimaOS's own dashboard already
-owns port 80 on this host (the exact conflict documented as a "Known
-Gotcha" in `services/adguard/README.md`), so Caddy doesn't attempt to
-claim it. No HTTP→HTTPS redirect exists as a result; visiting a `.home`
-name over plain `http://` still reaches the service directly and
-unencrypted, exactly as it did before Caddy existed. That's an accepted
-gap, not an oversight -- the goal here was adding a trusted HTTPS path,
+Only `443` is published. `80` is not -- when this was set up, ZimaOS's own
+dashboard owned port 80 on this host (the conflict behind the "Known Gotcha"
+in `services/adguard/README.md`), so Caddy didn't attempt to claim it. ZimaOS
+is gone and no service uses port 80 now, so a redirect is possible, but hasn't
+been built.
+No HTTP→HTTPS redirect exists as a result; visiting a service over plain
+`http://` with its port number still reaches it directly and unencrypted,
+exactly as it did before Caddy existed. That's an accepted gap, not an oversight -- the goal here was adding a trusted HTTPS path,
 not removing the existing HTTP one.
 
 This also means URLs change shape slightly from the original ask:
@@ -128,7 +137,8 @@ rather than a project-specific judgment call here.
 
 ## Prerequisite: Generate and Trust the Local CA (once, on each device)
 
-Done once already for this repo's Mac (2026-08-01) via:
+Done once already on Ruan's own Mac (2026-08-01; his everyday computer, not
+the second node) via:
 
 ```bash
 brew install mkcert
@@ -142,7 +152,7 @@ installing it per-device, since that's the whole point of a *private* CA).
 
 ## Generate the Certificate
 
-Also done on the Mac, not the server -- the CA's private key should stay
+Also done on Ruan's own Mac, not a server -- the CA's private key should stay
 on as few machines as possible, so only the resulting leaf certificate
 and key (not the CA itself) get copied to the server.
 
@@ -180,7 +190,7 @@ wildcard idea would have been, but the wildcard idea didn't work.
 
 ```bash
 mkdir -p /DATA/AppData/caddy/{certs,data}
-# copy the two files generated above -- e.g. from the Mac:
+# copy the two files generated above -- e.g. from Ruan's own Mac:
 #   scp home-services.pem home-services-key.pem \
 #     ruan@192.168.68.110:/DATA/AppData/caddy/certs/
 cd /DATA/Infrastructure/homelab/services/caddy
@@ -201,7 +211,11 @@ portainer.home {
 }
 ```
 
-Then `docker compose restart caddy` to pick up both changes.
+Use the LAN IP of the machine the service runs on. Then
+`docker compose restart caddy` to pick up both changes.
+
+The name also has to exist in both AdGuards (see
+[`services/adguard/README.md`](../adguard/README.md#adding-a-home-name)).
 
 ## Firefox-Family Browsers (Zen, Firefox itself): a Separate Trust Store
 
@@ -254,10 +268,14 @@ present in AdGuard's DNS rewrites at the time (`server.home`,
 `radarr.home`, `sonarr.home`, `seerr.home`, `home-assistant.home`) — see
 `config/Caddyfile` for the full list, ports cross-checked against each
 service's own README rather than assumed. One exception worth naming:
-`server.home` isn't a service tracked in this repo at all -- it's
-ZimaOS's own dashboard, inferred to be port 80 from the existing "Known
-Gotcha" note in `services/adguard/README.md`, not independently
-confirmed the way every other entry here was.
+`server.home` was never a service tracked in this repo -- it was ZimaOS's
+own dashboard on port 80. That dashboard went away with ZimaOS, so as of
+2026-12-17 the name has nothing behind it, though its block is still in the
+Caddyfile.
+
+The names of services that aren't running (Jellyfin, Decypharr, Prowlarr,
+Radarr, Sonarr, Seerr) return an error from Caddy until those services are
+back on the Dell.
 
 **Jellyfin already has its own remote-access story via Tailscale Funnel**
 (`services/tailscale/README.md`) -- `jellyfin.home` here is a separate,
@@ -306,3 +324,12 @@ guaranteed permanent (a full `docker compose down` + `up` recreating the
 network, rather than `restart`, could in principle reassign it). If HA
 starts 400ing again after an unrelated Caddy change, re-run the same
 `docker logs` check before assuming the fix regressed some other way.
+
+**This address will change when Home Assistant moves to the Mac.** It is
+Caddy's address inside Docker on the Dell, which Home Assistant only sees
+because both run on the same machine. From the Mac, requests will come from
+the Dell's LAN address instead, so `trusted_proxies` should become
+`192.168.68.110`, and `home-assistant.home` in `config/Caddyfile` should point
+to `192.168.68.114:8123`. Change both in the same step, and confirm the
+address with the `docker logs` check above. If Caddy moves to the Mac later,
+the address changes again.

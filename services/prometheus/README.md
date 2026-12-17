@@ -1,5 +1,7 @@
 # Prometheus
 
+**Runs on:** the Dell (primary node). It collects from both machines.
+
 Metrics collection and storage — the second Phase 3 service. Unlike
 Uptime Kuma (which polls existing endpoints), Prometheus is a **scraper**:
 it pulls metrics from exporters on an interval and stores them as time
@@ -14,8 +16,8 @@ Prometheus stores data but doesn't visualize it well on its own — Grafana
 
 ## Why Targets Are Hardcoded IPs, Not Service Names
 
-`config/prometheus.yml` scrapes ports `9100` and `8080` on both nodes
-(`192.168.68.110`, the Dell, and `192.168.68.114`, the second node) directly, not `node-exporter:9100` / `cadvisor:8080`. That's not an oversight —
+`config/prometheus.yml` scrapes ports `9100` and `8080` on both machines
+(`192.168.68.110`, the Dell, and `192.168.68.114`, the Mac) directly, not `node-exporter:9100` / `cadvisor:8080`. That's not an oversight —
 there's no shared Docker network across services in this repo yet (a decision
 explicitly deferred in `docs/conventions.md` until there's a real reason to
 make it), so container-name-based DNS resolution between separate Compose
@@ -35,7 +37,14 @@ it was specifically reaching an IP that only exists inside a *different*
 container's borrowed host-network-namespace (Tailscale's) that failed. Since
 node-exporter and cadvisor both publish to the host's LAN IP (one via
 `network_mode: host`, one via a normal port mapping), Prometheus reaching
-either from its own bridge network isn't the same problem.
+either from its own bridge network isn't the same problem. The Mac's
+exporters are ordinary LAN addresses, so nothing special applies there.
+
+## Who Can Reach It
+
+The Dell's firewall blocks other machines from Prometheus, cAdvisor and
+node-exporter, because none of them has a login. The Mac (`192.168.68.114`)
+is the one exception, so that Uptime Kuma can check them.
 
 ## Deploy
 
@@ -63,10 +72,13 @@ as down until they're up.
 
 ## First Run
 
-Browse to `http://192.168.68.110:9090`. Under **Status → Targets**, confirm
+Browse to `http://192.168.68.110:9090`. The firewall blocks this from most
+machines, so either run it on the Dell or use an SSH tunnel
+(`ssh -L 9090:192.168.68.110:9090 <user>@192.168.68.110`, then
+`http://localhost:9090`). Under **Status → Targets**, confirm
 all three jobs (`prometheus`, `node-exporter`, `cadvisor`) show every target
-as `UP` once
-those services are deployed. If a target shows `DOWN`, the error message
+as `UP` once those services are deployed: five targets in total, as the last
+two jobs have one per machine. If a target shows `DOWN`, the error message
 there (e.g. connection refused vs. timeout) is the fastest way to tell "not
 deployed yet" from "deployed but unreachable."
 
@@ -74,7 +86,7 @@ deployed yet" from "deployed but unreachable."
 
 Left at sensible defaults rather than tuned: `scrape_interval: 15s` (a
 common baseline — frequent enough for meaningful graphs, not so frequent it
-generates excessive write volume for a single-host homelab) and
+generates excessive write volume for a small homelab) and
 Prometheus's own default 15-day retention (untouched — no retention flag
 set). Both are easy to revisit once actual disk usage or graph resolution
 needs are observed, rather than guessed at upfront.

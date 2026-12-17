@@ -1,7 +1,11 @@
 # Tailscale
 
-Remote access to this server and everything running on it, without opening
-any port on the router. See the "No Direct WAN Exposure" principle in
+**Runs on:** the Dell (primary node).
+
+Remote access to the Dell and everything else on the home network, without
+opening any port on the router. Only the Dell runs Tailscale, and it passes
+traffic on to the rest of the network, so the Mac is also reachable remotely
+but only while the Dell is up. See the "No Direct WAN Exposure" principle in
 [`docs/networking.md`](../../docs/networking.md) — this service is how that
 principle is actually implemented.
 
@@ -19,7 +23,7 @@ This container runs on the host's network namespace rather than Docker's
 default isolated bridge network. That's a deliberate, load-bearing choice,
 not a shortcut: in bridge mode, the tailnet connection would reach *only*
 the Tailscale container itself. Host mode is what makes the server's other
-services — Portainer's `:9443` today, Jellyfin/Home Assistant/Immich later —
+services — Portainer, Home Assistant, Grafana and so on —
 reachable at the same tailnet address, since they all end up sharing one
 network namespace.
 
@@ -67,7 +71,8 @@ console](https://login.tailscale.com/admin/acls) — there's no API/CLI access
 set up for this tailnet, so it isn't mirrored into this repo the way other
 service config is. Current shape, for reference:
 
-- **`tag:trusted-lan`** applied to the phone and Mac only — the two devices
+- **`tag:trusted-lan`** applied to the phone and Ruan's own Mac (not the
+  second node) only — the two devices
   that actually need home-LAN access. Tagging a device removes it from
   `autogroup:member`/`autogroup:self` matching (a Tailscale ACL quirk worth
   remembering), so plain "allow all members" rules stop covering it once
@@ -203,6 +208,9 @@ for this yet, and real-world bandwidth under concurrent streams is
 untested. Both are pre-requisites before actually handing the URL to
 friends, not optional follow-ups.
 
+**Status (2026-12-17):** Jellyfin isn't running, so the Funnel address has
+nothing behind it until Jellyfin is back on the Dell.
+
 ## Deploy — Enabling the Subnet Route
 
 Two things are required beyond `docker compose up -d`, since routing
@@ -224,6 +232,9 @@ sudo sysctl -p /etc/sysctl.d/99-tailscale-forwarding.conf
 cd /DATA/Infrastructure/homelab/services/tailscale
 docker compose up -d
 ```
+
+Step 1 lives on the host, not in Git, so a reinstall of the operating system
+removes it. Check it with `sysctl net.ipv4.ip_forward`, which should say `1`.
 
 Then, in the [Tailscale admin console](https://login.tailscale.com/admin/machines):
 find `homelab-server`, open its route settings, and **approve** the
@@ -254,11 +265,12 @@ docker logs tailscale
 ```
 
 Open the printed `https://login.tailscale.com/...` URL in a browser,
-approve the new device, and it joins your tailnet as `homelab-server`. If
+approve the new device, and it joins your tailnet as `homelab-server`. That is
+the Dell's name on the tailnet, set by `TS_HOSTNAME` in `compose.yml`; its
+Linux hostname is `dell-homelab-server`. If
 `docker logs` shows an error about `/dev/net/tun` instead (permission
 denied or device not found), that means the `tun` kernel module isn't
-available on the ZimaOS host — worth flagging back rather than assuming, if
-it happens.
+available on the host.
 
 ## After That
 

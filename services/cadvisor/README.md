@@ -1,5 +1,7 @@
 # cAdvisor
 
+**Runs on:** both machines, the Dell (primary node) and the Mac (second node).
+
 Exposes per-container resource metrics (CPU, memory, network, filesystem
 usage per container) as a Prometheus scrape target. Part of the Prometheus
 stack — see [`services/prometheus/README.md`](../prometheus/README.md) for
@@ -24,7 +26,7 @@ container-runtime state that isn't accessible any less invasively. It was
 deployed anyway, deliberately, on the judgment that this is a LAN/tailnet-only
 homelab with no WAN exposure (see `docs/networking.md`'s no-direct-WAN-exposure
 principle) — a meaningfully lower-risk environment for this than a
-public-facing server would be. That risk calculus is specific to this box;
+public-facing server would be. That risk calculus is specific to this network;
 it isn't a blanket "privileged mode is fine," and it's worth re-examining
 this decision if the network's risk posture ever changes (e.g. WAN exposure
 gets introduced for some other reason).
@@ -36,17 +38,21 @@ cd /DATA/Infrastructure/homelab/services/cadvisor
 docker compose up -d
 ```
 
+The steps are the same on both machines.
+
 No `AppData` directory needed — cAdvisor is stateless, it only ever reports
 live metrics, nothing persists across a restart.
 
 ## First Run
 
-Browse to `http://192.168.68.110:8080` for cAdvisor's own basic built-in UI,
-or check the raw scrape endpoint directly:
+Check the raw scrape endpoint on the machine itself (the Dell's firewall
+blocks port `8080` from most other machines):
 
 ```bash
-curl -s http://192.168.68.110:8080/metrics | head -20
+curl -s http://localhost:8080/metrics | head -20
 ```
+
+cAdvisor also has a basic web UI on the same port.
 
 Once `services/prometheus/` is deployed, its **Status → Targets** page is
 the more useful place to check — it confirms Prometheus can actually reach

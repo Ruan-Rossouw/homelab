@@ -1,5 +1,7 @@
 # Byparr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 A drop-in replacement for FlareSolverr — same job (a headless browser that
 solves Cloudflare's JavaScript challenge on behalf of Prowlarr, for
 indexers like extratorrent-st that sit behind it), different
@@ -78,8 +80,8 @@ passed.
 repointed from `http://192.168.68.110:8191` to `:8192` (same tag, same
 indexers — nothing else changed), tested, and confirmed working for
 extratorrent-st. FlareSolverr's container/compose project was then
-removed and its firewall restriction (`docs/zimaos.md`'s
-`restrict-internal-ports` service) was moved to Byparr's port instead of
+removed and its firewall restriction (the
+`restrict-internal-ports` service described in `docs/zimaos.md`) was moved to Byparr's port instead of
 just being dropped, since Byparr has the same unauthenticated-LAN-exposure
 shape FlareSolverr did. If 1337x is later removed from Prowlarr entirely,
 drop its indexer-proxy tag at the same time.
@@ -164,8 +166,8 @@ consecutive failures) — acceptable for a backend proxy that isn't directly
 user-facing.
 
 If this still wedges again despite the reduced request volume, the next
-step is a scheduled preventive restart (systemd timer, not cron per
-`docs/zimaos.md`) sized to whatever growth rate remains — not yet built
+step is a scheduled preventive restart (a systemd timer, like the other
+scheduled jobs here) sized to whatever growth rate remains — not yet built
 since it's unclear if it's needed after this change. Also worth doing
 regardless: the diagnosis above (specifically, `get_browser()`'s teardown
 not force-killing on crash) is more precise than upstream issue #294's
@@ -184,13 +186,13 @@ per `docs/conventions.md`, same as every other service's limit.
 
 ## Image: Official, Pinned
 
-`ghcr.io/thephaseless/byparr:3.0.4` — the project's own GHCR image, tag
-pinned to its latest release (`v3.0.4` on GitHub; the `docker/
-metadata-action` semver pattern the project's CI uses strips the `v`
-prefix when publishing to GHCR, so the actual pushed tag is `3.0.4`, not
-`v3.0.4` — checked directly against the registry since the two didn't
-match and it wasn't obvious which was right) rather than `:latest` (see
-`docs/conventions.md`). Renovate will pick up future releases normally.
+`ghcr.io/thephaseless/byparr` — the project's own GHCR image, pinned to a
+release in `compose.yml` rather than `:latest` (see `docs/conventions.md`).
+The image tag has no `v` in front, unlike the GitHub release: the `docker/
+metadata-action` semver pattern the project's CI uses strips it when
+publishing to GHCR, so release `v3.0.4` is tag `3.0.4` (checked directly
+against the registry since the two didn't match). Renovate picks up future
+releases normally.
 
 ## Container User: Non-Root, No PUID/PGID
 
@@ -220,7 +222,6 @@ standard per-service shape (`docs/conventions.md`); it isn't mounted.
 
 ```bash
 cd /DATA/Infrastructure/homelab/services/byparr
-docker pull ghcr.io/thephaseless/byparr:3.0.4
 cp .env.example .env
 docker compose up -d
 ```

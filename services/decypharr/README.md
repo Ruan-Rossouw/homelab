@@ -1,5 +1,7 @@
 # Decypharr
 
+**Runs on:** the Dell (primary node). **Status (2026-12-17):** not running since the Dell moved to Ubuntu on about 2026-12-15. It comes back once the internal disk has gone at least a week without a fault.
+
 The first piece of the Stage 2 automation pipeline (see `services/jellyfin/README.md`
 for Stage 1). Decypharr does two jobs in one process: it impersonates a
 qBittorrent-compatible download client so Radarr/Sonarr can hand it a
@@ -43,8 +45,8 @@ FUSE from inside a container fundamentally requires these, there's no
 lighter-weight way to do it with this tool. Just don't lose sight of it
 when reasoning about this box's overall attack surface later.
 
-**`no-new-privileges` is also deliberately omitted here, unlike the other
-18 services in this repo.** Confirmed by incident on 2026-08-22: the
+**`no-new-privileges` is also deliberately omitted here, unlike every other
+service in this repo.** Confirmed by incident on 2026-08-22: the
 Docker Bench hardening pass (#92) added `no-new-privileges:true`
 uniformly across every Compose service. Once Decypharr picked it up on
 its next restart, the DFS mount broke outright —
@@ -88,7 +90,9 @@ took priority over resolving that trade-off in the moment — worth
 reconsidering once a working non-root alternative exists (e.g. a
 mount backend that doesn't require this specific `su-exec` sequencing,
 or an upstream fix that re-adds ambient-capability preservation across
-the drop).
+the drop). The Dell now runs Ubuntu with a newer kernel (7.0). Decypharr
+hasn't run on it yet, so keep `PUID=0` and check that the mount appears when
+it's started again.
 
 **`PGID=1000` and `UMASK=002` keep Sonarr/Radarr imports working.** With
 `PGID=0` and the default umask, everything Decypharr creates under
@@ -120,7 +124,7 @@ full port map.
   `rshared` propagation is required so the FUSE mount created inside the
   container is visible outside it; without it, the mount would only exist
   inside Decypharr's own filesystem namespace. **Also bind-mounted
-  read-only into Jellyfin, Radarr, and Sonarr** at the identical path
+  into Jellyfin (read-only), Radarr, and Sonarr** at the identical path
   (`/mnt`) — their symlinks use absolute `/mnt/...` paths, so each
   container needs the same mount to resolve them. See
   `services/jellyfin/README.md` (Stage 2c).
@@ -140,15 +144,16 @@ full port map.
 ```bash
 mkdir -p /DATA/AppData/decypharr/{config,cache,downloads,mnt}
 cd /DATA/Infrastructure/homelab/services/decypharr
-docker pull cy01/blackhole:v2.3
-docker inspect cy01/blackhole:v2.3 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 ```
 
 Check the UID before assuming anything, per the standing rule in
 `docs/storage.md`. **This is one case where that check alone isn't
 enough**: `docker inspect --format '{{.Config.User}}'` returns empty
-(root) here, but Decypharr's entrypoint silently drops privileges to UID
-`1000` at runtime regardless — a detail only visible after first start,
+(root) here, but by default Decypharr's entrypoint silently drops privileges
+to UID `1000` at runtime regardless (`PUID=0` in `compose.yml` now prevents
+that, see "Privilege Footprint" above) — a detail only visible after first start,
 via `docker exec decypharr id` or by checking which UID actually owns
 files it creates under `/app`. `chown -R 1000:1000
 /DATA/AppData/decypharr` (all three subdirectories) before running the

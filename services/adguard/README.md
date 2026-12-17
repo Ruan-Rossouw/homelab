@@ -1,9 +1,18 @@
 # AdGuard Home
 
-Network-wide DNS filtering and local DNS resolution. Third service in
-Phase 2 — deployed, but not yet doing anything for the network until the
-Deco is told to hand it out as the DNS server (see "Making It Actually
-Used" below).
+**Runs on:** both machines, the Dell (primary node) and the Mac (second node).
+
+Network-wide DNS filtering and local DNS resolution. There are two separate
+instances, so DNS keeps working when one machine is down:
+
+| Instance | Address | Web UI |
+|---|---|---|
+| First DNS, on the Dell | `192.168.68.110` | `http://192.168.68.110:3000` |
+| Second DNS, on the Mac | `192.168.68.114` | `http://192.168.68.114:3000` |
+
+**They don't sync settings.** Blocklists, upstream servers and `.home` names
+must be changed on both. Devices may ask either one at any time, so a name
+that exists on only one of them works some of the time and fails the rest.
 
 ## What This Is, Mechanically
 
@@ -15,7 +24,7 @@ ad/tracker domains get blocked (returned as `0.0.0.0`/NXDOMAIN) via
 subscribed blocklists, everything else gets forwarded on to an upstream
 resolver and returned normally. It also lets you define custom local DNS
 records — e.g. `portainer.home` → `192.168.68.110` — as a friendlier
-alternative to remembering IPs and ports.
+alternative to remembering IPs and ports (see "Adding a `.home` Name" below).
 
 **Deliberately out of scope:** AdGuard Home also has a built-in DHCP server.
 We are not using it — the Deco already handles DHCP for the network, and
@@ -42,10 +51,7 @@ so even a hypothetical non-root variant would need that capability
 granted back specifically for this to work.
 
 Consistent with the same pattern as Portainer and Uptime Kuma (see
-`docs/architecture.md`) — running as root here isn't an oversight, and
-per `docs/storage.md`'s still-open question, whether a non-root UID would
-even get write access to freshly-created `AppData` subdirectories on this
-box remains unverified either way.
+`docs/architecture.md`) — running as root here isn't an oversight.
 
 ## Before You Deploy: Check Port 53
 
@@ -53,11 +59,13 @@ box remains unverified either way.
 sudo ss -tulpn | grep ':53 '
 ```
 
-If anything is already listening on port 53 (commonly `systemd-resolved`'s
-stub listener), AdGuard's container will fail to bind it. Deal with
-whatever's found before proceeding — this isn't something to work around in
-the compose file, since the compose file already does the right thing
-(explicit port publish, same as any other service here).
+If anything is already listening on port 53, AdGuard's container will fail
+to bind it. On Ubuntu that is `systemd-resolved`'s stub listener, which is on
+by default. [`docs/second-node.md`](../../docs/second-node.md#port-53-and-dns)
+has the steps to turn it off, as done on the Mac; for the Dell, see
+[`docs/primary-node.md`](../../docs/primary-node.md). This isn't something to
+work around in the compose file, since the compose file already does the
+right thing (explicit port publish, same as any other service here).
 
 ## Deploy
 
@@ -67,9 +75,16 @@ cd /DATA/Infrastructure/homelab/services/adguard
 docker compose up -d
 ```
 
+The steps are the same on both machines. Once auto-deploy runs on both, the
+Mac takes a new AdGuard version 24 hours after the Dell, so a bad release
+can't break both at once (see
+[`docs/second-node.md`](../../docs/second-node.md#auto-deploy)).
+
 ## First Run
 
-Browse to `http://192.168.68.110:3000` for the setup wizard. DNS on port 53
+Browse to port `3000` on the machine you are setting up (the addresses are in
+the table above) for the setup wizard. The examples below use the Dell's
+address. DNS on port 53
 defaults correctly — **but on the admin web interface step, explicitly set
 the port to `3000`, don't accept whatever the wizard suggests.** It has been
 observed suggesting port `80` here, which `compose.yml` doesn't publish to
@@ -80,15 +95,15 @@ just runs until you complete it.
 
 ## Known Gotcha: Wizard Defaults the Admin Port to 80
 
-**Symptom:** setup wizard completes, then you land on ZimaOS's own
-dashboard (`http://192.168.68.110/#/`) instead of AdGuard, and
-`http://192.168.68.110:3000` gives "unable to connect."
+**Symptom:** setup wizard completes, then `http://192.168.68.110:3000` gives
+"unable to connect." When this happened, the server still ran ZimaOS, so the
+browser landed on ZimaOS's own dashboard on port 80 instead of AdGuard. No
+service uses port 80 now.
 
 **Cause:** the wizard reconfigured AdGuard's admin interface to listen on
 port 80 inside the container (confirm via `docker logs adguard`, look for
 `starting plain server server=plain addr=0.0.0.0:80`). Port 80 was never
-published to the host, so nothing answers on `:3000` anymore, and port 80
-on the host resolves to ZimaOS's own service instead, not AdGuard.
+published to the host, so nothing answers on `:3000` anymore.
 
 **Fix:**
 
@@ -104,7 +119,8 @@ Confirm with `docker logs adguard --tail 5` — it should show
 
 ## Recommended Configuration (Post-Setup)
 
-Changes worth making from AdGuard's defaults, in Settings:
+Changes worth making from AdGuard's defaults, in Settings, **on both
+instances**:
 
 - **DNS Settings → Upstream DNS servers:** switch from plain DNS to an
   encrypted upstream, e.g. `https://dns.cloudflare.com/dns-query` (DoH) or
@@ -119,7 +135,7 @@ Changes worth making from AdGuard's defaults, in Settings:
 - **Filters → DNS blocklists:** keep the default AdGuard filter, optionally
   add one well-curated list like **OISD** rather than stacking several
   overlapping ones. Every blocklist is checked on every query from every
-  device on an 8 GB RAM box that's about to host more services — one good
+  device, on machines with only 8 GB of RAM — one good
   list plus the default is the right amount for a home network.
 - **Settings → Encryption: leave disabled.** This exposes AdGuard as a
   public DoH/DoT server — i.e. accepting encrypted DNS queries from
@@ -131,19 +147,38 @@ Left at default deliberately: query log / statistics retention (useful for
 troubleshooting later, DNS logs are tiny) and per-client settings (no need
 for per-device rules yet — YAGNI until there's an actual reason).
 
-## Making It Actually Used
+## Adding a `.home` Name
 
-Deploying AdGuard doesn't change anything on its own — devices only use it
-once they're told to. In the Deco app: change the network's DNS server
-(usually under advanced/DHCP settings) to `192.168.68.110`. Every device
-that renews its DHCP lease afterward starts using AdGuard automatically; no
-per-device configuration needed.
+1. In the Dell's AdGuard: **Filters → DNS rewrites → Add DNS rewrite**. Enter
+   the name, e.g. `example.home`, and the address `192.168.68.110`.
+2. Do the same in the Mac's AdGuard.
+3. Add the name to Caddy's certificate and Caddyfile (see
+   [`services/caddy/README.md`](../caddy/README.md#adding-another-service)).
 
-**Set a secondary DNS server too** (a public resolver like `1.1.1.1`) if
-the Deco's settings allow it. AdGuard is about to become a single point of
-failure for DNS resolution on the entire network — if the container is
-down and there's no fallback configured, nothing in the house resolves
-domain names, which is a much bigger blast radius than one service being
-briefly unreachable. A secondary resolver doesn't fully eliminate that risk
-(not every device honors a fallback DNS promptly), but it's a cheap partial
-mitigation worth taking.
+The address is the Dell's even for a service on the Mac, because Caddy runs on
+the Dell and passes the request on. `uptime.home` works this way.
+
+Check both, from any device on the network:
+
+```bash
+nslookup example.home 192.168.68.110
+nslookup example.home 192.168.68.114
+```
+
+## How Devices Get It
+
+Devices only use AdGuard because the Deco tells them to. Its DHCP settings
+hand out `192.168.68.110` as the first DNS server and `192.168.68.114` as the
+second. Devices pick up a change when they renew their DHCP lease; no
+per-device configuration is needed.
+
+The second server exists because a single AdGuard is a single point of
+failure: if it's down, nothing in the house resolves domain names. The
+original plan was a public resolver like `1.1.1.1` as the fallback. A second
+AdGuard is better, because it keeps the blocking and the `.home` names. Not
+every device switches to the second server promptly, so a short delay is
+possible when the first one is down.
+
+The wall panel is the exception: its settings are fixed by hand to
+`192.168.68.110` only (see
+[`devices/frameo-wall-panel`](../../devices/frameo-wall-panel/README.md)).
