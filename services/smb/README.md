@@ -1,39 +1,43 @@
 # SMB (Samba)
 
-Native ZimaOS Samba, not a container — this is the one deliberate exception
-to "everything through Docker Compose." See the "Documented Exception: SMB
-Uses ZimaOS's Native Samba" section in
-[`docs/architecture.md`](../../docs/architecture.md) for the full reasoning,
-and note the caveat there: this is scoped to staying on ZimaOS, not a
-general preference for native tooling over containers.
+**Status: the old setup is gone and its replacement is undecided.** File
+sharing used ZimaOS's built-in Samba, which was switched on in the ZimaOS
+dashboard. That toggle went away when the Dell (primary node) moved to Ubuntu
+Server around 2026-12-15. Whether any share is running on the Dell now hasn't
+been confirmed.
 
-There is no `compose.yml`, `.env.example`, or `config/` here — deliberately.
-This README *is* the deployment mechanism: a manual runbook, not something
-`git pull` + `docker compose up` can restore on its own.
+SMB stays planned for the Dell, since that's where the media drive is. Two
+things need settling first:
 
-## What's Shared
+- **Native Samba or a container.** The old choice of native Samba was tied to
+  ZimaOS and was always meant to be revisited if the platform changed; see
+  [`docs/architecture.md`](../../docs/architecture.md).
+- **The media drive is mounted read-only** for now (see
+  [`docs/storage.md`](../../docs/storage.md#the-usb-drives-are-read-only)), so
+  a share could offer reading but not writing.
 
-**`/DATA/Media` only.** Nothing else under `/DATA` is exposed:
+There is no `compose.yml`, `.env.example`, or `config/` here yet.
+
+## What to Share
+
+These limits came from the old setup and still apply to a new one.
+
+**`/DATA/Media` only.** Nothing else under `/DATA` should be exposed:
 
 - `/DATA/AppData` — live service state (Portainer/AdGuard/etc.); concurrent
   external writes over a network share could corrupt it.
-- `/DATA/Infrastructure` — the Git repo and developer environment,
-  including SSH keys (`Infrastructure/developer/ssh`). This must never be
-  network-shared.
-- `/DATA/Backup` — not yet a concern; `backup.md` is still deferred per
-  `docs/roadmap.md`.
+- `/DATA/Infrastructure` — the Git repo and developer environment. This must
+  never be network-shared, because it can hold keys.
+- `/DATA/Backup` — the restic repository; only Backrest should write to it.
 
-## Permissions
+Access was a single authenticated SMB user on the `Media` share, read-write,
+with no guest or anonymous access.
 
-Single authenticated SMB user, read-write, on the `Media` share only. No
-guest/anonymous access.
+## Historical: the ZimaOS Runbook
 
-## Setup Steps (Manual)
-
-This is a best-effort runbook written before actually walking through
-ZimaOS's Files app UI — the exact menu labels below need confirming against
-reality and correcting once done, same as every other gotcha we've
-documented in this repo.
+**These steps no longer work.** They are kept as a record of how the share was
+set up until December 2026. They were written before walking through the ZimaOS
+screens, and the menu names were never confirmed.
 
 1. Open the ZimaOS dashboard (`http://192.168.68.110`) → Files app.
 2. Locate `/DATA/Media`.
@@ -44,17 +48,5 @@ documented in this repo.
 5. Confirm no guest/anonymous access is enabled anywhere in the Samba
    settings.
 
-## Connecting From a Device
-
-- **Mac Finder:** `Go → Connect to Server → smb://192.168.68.110/Media`
-  (share name may differ slightly — whatever ZimaOS assigns), then
-  authenticate with the SMB user from step 4.
-- **Windows Explorer:** `\\192.168.68.110\Media`
-
-## Recovery, If the Server Is Rebuilt
-
-Reinstall ZimaOS, redo steps 1–5 above exactly, recreate the SMB user with
-the same username. This file is the source of truth for those steps —
-update it immediately if the actual configuration ever diverges from what's
-written here, since there's no `compose.yml` to fall back on as ground
-truth.
+Devices connected with `smb://192.168.68.110/Media` from Finder on a Mac, or
+`\\192.168.68.110\Media` from Windows Explorer.

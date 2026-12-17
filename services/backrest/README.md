@@ -4,7 +4,13 @@ A web UI and scheduler for restic — **the production backup mechanism**
 (since 2026-07-26). It replaced the original `scripts/backup.sh` + systemd
 timer design once tested and trusted; that mechanism is retired, its
 reasoning preserved in git history and `docs/zimaos.md`. See
-`docs/backup.md` for the full picture of what's backed up and how.
+[`docs/backup.md`](../../docs/backup.md) for the full picture of what's backed
+up and how.
+
+**Current state (2026-12-17):** runs on the Dell (primary node) and backs up
+to Backblaze B2 every night at 01:00. The local backup to `/DATA/Backup` is
+off, because that drive is mounted read-only. It covers the Dell only; the Mac
+(second node) has no backup yet.
 
 ## What This Is, Mechanically
 
@@ -12,9 +18,9 @@ Backrest is a Go binary wrapping restic: it stores its own "plans" (a
 source path + a repository + a schedule + a retention policy) and runs them
 via its own internal scheduler, not systemd or `cron`. Because it's a
 long-running container (`restart: unless-stopped`, same pattern as every
-other service here), it isn't affected by the tmpfs-`/var` problem that
-ruled out `cron` for the original setup (`docs/zimaos.md`) — its schedule
-lives inside its own process, not on the host filesystem.
+other service here), its schedule lives inside its own process, not on the
+host. That mattered on ZimaOS, where `cron` jobs didn't survive a reboot
+(`docs/zimaos.md`).
 
 ## Volumes, and Why Each One's There
 
@@ -28,17 +34,19 @@ lives inside its own process, not on the host filesystem.
   here continues the same snapshot lineage rather than starting a second,
   disconnected backup history for the same data. Mounted read-only — this
   container should never be able to modify backup sources.
-- `/repos/backup` — `/DATA/Backup`, mounted read-write (Backrest needs to
-  write new snapshots and run `forget`/`prune`, unlike the read-only
-  source mounts above).
+- `/repos/backup` — `/DATA/Backup`. The Compose file mounts it read-write,
+  because Backrest needs to write new snapshots and run `forget`/`prune`.
+  The drive itself has been mounted read-only on the host since the move to
+  Ubuntu, so those writes can't work for now; see
+  [`docs/storage.md`](../../docs/storage.md#the-usb-drives-are-read-only).
 
 ## Deploy
 
 ```bash
 mkdir -p /DATA/AppData/backrest/{data,config,cache,tmp}
 cd /DATA/Infrastructure/homelab/services/backrest
-docker pull ghcr.io/garethgeorge/backrest:v1.14.1
-docker inspect ghcr.io/garethgeorge/backrest:v1.14.1 --format '{{.Config.User}}'
+docker compose pull
+docker inspect "$(docker compose config --images)" --format '{{.Config.User}}'
 docker compose up -d
 ```
 
@@ -71,20 +79,39 @@ support matures upstream, not something to route around here.
 
 ## First Run
 
-Browse to `http://192.168.68.110:9898` and create an admin account — first
+Backrest accepts connections only from the Dell itself at the moment. From
+another computer, open an SSH tunnel first and leave it running:
+
+```bash
+ssh -L 9898:localhost:9898 <user>@192.168.68.110
+```
+
+Then browse to `http://localhost:9898` and create an admin account — first
 visit only, no separate setup wizard.
 
-## Connecting to the Existing Repository
+## Connecting to the Existing Repositories
 
-Repository path (inside this container): `/repos/backup/repo`. The
-password is the same one generated during the original setup — retrieve it
-from wherever it was saved outside Git (password manager), since
-`scripts/backup.env` no longer exists to read it from.
+Both repositories are already set up in Backrest, and their settings are part
+of `/DATA/AppData/backrest/config`. Reconnect by hand only if that folder is
+lost and can't be restored:
 
-## The Production Plan
+- **Backblaze B2** (`B2-offsite-repo`): bucket `ruan-homelab-restic`. Needs a
+  Backblaze application key and the repository's folder in the bucket; see
+  [`docs/disaster-recovery.md`](../../docs/disaster-recovery.md#what-you-need-before-you-start).
+- **Local:** `/repos/backup/repo` (path inside this container).
 
-One Plan, backing up `/data/media` and `/data/appdata` against the
-repository above, on a nightly schedule, with retention set to 7 daily / 4
-weekly / 6 monthly — matching the values `docs/backup.md` documents. This
-is the sole scheduled backup mechanism for this homelab; there is no
-systemd timer or `cron` job running alongside it.
+The restic password is the one generated during the original setup. It's saved
+outside Git, in the password manager.
+
+## The Plans
+
+| Plan | Repository | Schedule | State |
+|---|---|---|---|
+| `homelab-offsite-nightly` | Backblaze B2 | Nightly at 01:00 | Running |
+| `homelab-nightly` | `/DATA/Backup` | Nightly at midnight | Off since the move to Ubuntu |
+
+Both were set up to back up `/data/media` and `/data/appdata`, excluding
+`/data/appdata/decypharr/mnt/**` (see the 2026-07-30 incident in
+[`docs/backup.md`](../../docs/backup.md)). Retention is 7 daily / 4 weekly / 6
+monthly, matching `docs/backup.md`. These are the only scheduled backups in
+this homelab; there is no systemd timer or `cron` job running alongside them.
