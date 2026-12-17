@@ -14,8 +14,8 @@ Prometheus stores data but doesn't visualize it well on its own — Grafana
 
 ## Why Targets Are Hardcoded IPs, Not Service Names
 
-`config/prometheus.yml` scrapes `192.168.68.110:9100` and `192.168.68.110:8080`
-directly, not `node-exporter:9100` / `cadvisor:8080`. That's not an oversight —
+`config/prometheus.yml` scrapes ports `9100` and `8080` on both nodes
+(`192.168.68.110`, the Dell, and `192.168.68.114`, the second node) directly, not `node-exporter:9100` / `cadvisor:8080`. That's not an oversight —
 there's no shared Docker network across services in this repo yet (a decision
 explicitly deferred in `docs/conventions.md` until there's a real reason to
 make it), so container-name-based DNS resolution between separate Compose
@@ -64,7 +64,8 @@ as down until they're up.
 ## First Run
 
 Browse to `http://192.168.68.110:9090`. Under **Status → Targets**, confirm
-all three jobs (`prometheus`, `node-exporter`, `cadvisor`) show as `UP` once
+all three jobs (`prometheus`, `node-exporter`, `cadvisor`) show every target
+as `UP` once
 those services are deployed. If a target shows `DOWN`, the error message
 there (e.g. connection refused vs. timeout) is the fastest way to tell "not
 deployed yet" from "deployed but unreachable."
