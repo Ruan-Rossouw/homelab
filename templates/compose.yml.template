@@ -1,3 +1,6 @@
+# A new service only auto-deploys once it's on a machine's list in
+# scripts/second-node-deploy/deploy.sh -- see docs/conventions.md's
+# "Deployment" section.
 services:
   <service-name>:
     # Pin the exact tag -- never :latest. An unpinned tag means the same
@@ -16,9 +19,9 @@ services:
     # every other service in this repo. See docs/conventions.md's
     # "Compose Conventions" section for the full reasoning. This is a
     # per-container ceiling to stop one runaway/compromised container
-    # from starving the others on this RAM-constrained box -- it's fine,
-    # and expected, for every service's limit summed together to exceed
-    # the box's total RAM.
+    # from starving the others on its machine (both have under 8 GB of
+    # usable RAM) -- it's fine, and expected, for every service's limit
+    # summed together to exceed the machine's total RAM.
     mem_limit: 256m
 
     # Uniform across every service in this repo -- 30MB cap per

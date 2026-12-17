@@ -7,27 +7,48 @@ way a small platform engineering team would build infrastructure for a
 company — not just "get services running," but reproducible, documented, and
 recoverable from Git alone.
 
-The server (currently a Dell Inspiron running ZimaOS) is a deployment
-target, not the product. If it were lost tomorrow, the goal is to recreate
-everything from this repository and its documentation.
+The servers are deployment targets, not the product. If either were lost
+tomorrow, the goal is to recreate everything from this repository and its
+documentation.
+
+## The Machines
+
+Two old laptops, both running Ubuntu Server 26.04 LTS and plain Docker
+Compose:
+
+| Machine | Address | Runs |
+|---|---|---|
+| **The Dell** (primary node), Inspiron 3580 | `192.168.68.110` | AdGuard Home (primary DNS), Home Assistant, Prometheus, Grafana, Portainer, Caddy, Tailscale, Backrest, node-exporter, cAdvisor |
+| **The Mac** (second node), 2013 MacBook Pro | `192.168.68.114` | AdGuard Home (secondary DNS), Uptime Kuma, node-exporter, cAdvisor |
+
+The Dell ran ZimaOS until about 2026-12-15. The media services haven't been
+started again since that move; see [Status](#status).
 
 ## How This Works
 
 ```text
-Mac / VS Code → git commit → GitHub → git pull (server) → docker compose up
+Workstation → pull request → GitHub main → server pulls → docker compose up
 ```
 
-Development happens off the server. Every service is an independent Docker
-Compose project — no vendor app store, no undocumented manual configuration.
-See [`docs/conventions.md`](docs/conventions.md) for the exact rules.
+Changes go through Git, not straight onto a server. Every service is an
+independent Docker Compose project — no vendor app store, no undocumented
+manual configuration. See [`docs/conventions.md`](docs/conventions.md) for the
+exact rules.
+
+On the Mac, the last two steps are automatic: a timer checks `main` every five
+minutes and redeploys what changed. The Dell will use the same script, but its
+timer isn't installed yet, so deploying there is still a manual `git pull` and
+`docker compose up -d`. See
+[`docs/second-node.md`](docs/second-node.md#auto-deploy).
 
 ## Project Structure
 
 ```text
 homelab/
+├── devices/       # non-Docker devices and their software (e.g. wall panel)
 ├── docs/          # architecture, networking, storage, conventions, roadmap
-├── scripts/       # standalone operational scripts
-├── services/      # one directory per deployed service (compose.yml, README, config)
+├── scripts/       # standalone operational scripts, including auto-deploy
+├── services/      # one directory per service (compose.yml, README, config)
 └── templates/     # boilerplate for new services/docs
 ```
 
@@ -38,18 +59,27 @@ homelab/
 | [`roadmap.md`](docs/roadmap.md) | What are we building, in what order, and why? |
 | [`architecture.md`](docs/architecture.md) | Why is the system shaped this way? |
 | [`conventions.md`](docs/conventions.md) | What rules does everything follow? |
-| [`networking.md`](docs/networking.md) | How does traffic get from A to B? |
+| [`networking.md`](docs/networking.md) | How does traffic get from A to B, and what runs where? |
 | [`storage.md`](docs/storage.md) | Where does data live, and why there? |
-| [`zimaos.md`](docs/zimaos.md) | What's non-standard about this OS, and how did we work around it? |
-| [`second-node.md`](docs/second-node.md) | What's set up by hand on the second node, and how do we rebuild it? |
+| [`backup.md`](docs/backup.md) | What is backed up, how, and how often? |
+| [`disaster-recovery.md`](docs/disaster-recovery.md) | If a server dies today, what do I do? |
+| [`secrets.md`](docs/secrets.md) | How are secrets stored, and how do they reach a container? |
+| [`primary-node.md`](docs/primary-node.md) | What's set up by hand on the Dell, and how do we rebuild it? |
+| [`second-node.md`](docs/second-node.md) | What's set up by hand on the Mac, and how do we rebuild it? |
+| [`zimaos.md`](docs/zimaos.md) | Historical: how did the Dell work when it ran ZimaOS? |
 
 ## Status
 
-Foundation, standards, core infrastructure, and platform services
-(Phases 0–3) are complete: Portainer, Tailscale, AdGuard Home, SMB,
-Uptime Kuma, Prometheus, and Grafana are all deployed. Currently in
-**Phase 4 – Application Services**: the Jellyfin media pipeline (Jellyfin,
-Prowlarr, Radarr, Sonarr, Decypharr, FlareSolverr, Seerr) is done and
-proven end-to-end; Home Assistant and Immich are not yet started. See
-[`docs/roadmap.md`](docs/roadmap.md) for the full phase breakdown and
-ongoing operations still ahead.
+As of 2026-12-17, Phases 0–5 are complete and the project is in **Phase 6 –
+Continuous Improvement**. Right now it is settling in after two big changes:
+the Dell's move from ZimaOS to Ubuntu, and the arrival of the Mac.
+
+- **Running:** everything in the table above.
+- **Not running since the move:** the media services (Jellyfin, Seerr, Sonarr,
+  Radarr, Prowlarr, Decypharr, Byparr, Trailarr, Prefetcharr). They return to
+  the Dell once its internal disk has gone a week without a fault.
+- **Backups:** the Dell backs up to Backblaze B2 every night. The Mac has no
+  backup yet, and local backups to the Dell's USB drive are off.
+- **Next:** back up the Mac, then move Home Assistant to it.
+
+See [`docs/roadmap.md`](docs/roadmap.md) for the full phase breakdown.

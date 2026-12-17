@@ -22,6 +22,35 @@ gratification for long-term rework, so we avoid it deliberately.
 
 ---
 
+## Where Things Stand (2026-12-17)
+
+Phases 0–5 are complete and Phase 6 is ongoing. The homelab runs on two Ubuntu
+machines: the Dell (primary node) and the Mac (second node). The phases below
+are a dated record, so "the server" in Phases 0–5 means the Dell, which ran
+ZimaOS until about 2026-12-15.
+
+**Next, in order:**
+
+1. Back up the Mac. It holds live data (Uptime Kuma and AdGuard) and has no
+   backup yet.
+2. Move Home Assistant to the Mac.
+3. Perhaps move Prometheus and Grafana, then Caddy.
+
+**Alongside that, on the Dell:**
+
+- Install the auto-deploy timer. The script is shared with the Mac, where it
+  already works.
+- Bring back the media services (Jellyfin, Seerr, Sonarr, Radarr, Prowlarr,
+  Decypharr, Byparr, Trailarr, Prefetcharr), but not before the internal disk
+  has gone a week without a fault.
+- Decide how SMB runs on Ubuntu (see
+  [`architecture.md`](architecture.md#documented-exception-smb-uses-zimaoss-native-samba)).
+
+The Dell keeps media, SMB and Backrest. Kubernetes and Immich are ideas for
+later, not scheduled work.
+
+---
+
 ## Phase 0 – Foundation (Complete)
 
 **Goal:** Build a reproducible, maintainable development environment before
@@ -157,7 +186,8 @@ simpler than tracking it per-service.
       a synthetic hello-world deployment, and a second machine solves
       the resource-headroom problem more durably than upgrading the
       first one. Formally out of Phase 4's scope now, tracked under
-      Phase 6 instead (see below). Not blocked on anything else — the
+      Phase 6 instead (see below, including why the second node arrived
+      without it). Not blocked on anything else — the
       backup gate was already satisfied (`docs/backup.md`).
 
 **Focus:** Media, home automation, photo management.
@@ -251,6 +281,12 @@ drift above), consolidated into a single canonical table in
 closed. See `docs/networking.md`'s "Port Map" section for the
 consolidated table.
 
+**Since the move to Ubuntu:** several items in this phase were settings on the
+ZimaOS host itself, not in Compose: the firewall rules, the battery shutdown
+timer, the SMART timer and Docker's `live-restore`. The links above describe
+the ZimaOS versions. See [`primary-node.md`](primary-node.md) for what exists
+on the Dell today.
+
 **Deliverable:** A self-maintaining platform with tested recovery procedures. ✅
 
 ---
@@ -258,28 +294,70 @@ consolidated table.
 ## Phase 6 – Continuous Improvement
 
 This phase never ends. Possible future additions, roughly in order of
-likely relevance: Kubernetes, Terraform, Ansible, GitOps, reverse proxy, SSL
-automation, identity provider / SSO, object storage, CI/CD, local AI
-workloads, additional monitoring, VLANs, high availability.
+likely relevance: Kubernetes, Terraform, Ansible, GitOps, publicly trusted
+certificates, identity provider / SSO, object storage, local AI workloads,
+additional monitoring, VLANs, high availability. A LAN-only reverse proxy with
+HTTPS (Caddy) was pulled forward on 2026-08-01; see
+`services/caddy/README.md`.
 
-**Immich lives here now** (re-scoped out of Phase 4 on 2026-08-15 — see
-above), tied specifically to the Kubernetes/second-node work: the plan is
-a second machine, joined as a real multi-node cluster rather than a
-single-node one, with Immich as its first workload. Worth remembering if
-picked up: Immich's first-ever deployment coinciding with this project's
-first-ever Kubernetes deployment stacks two new, unfamiliar things on top
-of a workload holding irreplaceable photos. Standing Immich up standalone
-on Compose first (on whichever box), then migrating it into the cluster
-once Kubernetes itself is proven, is the safer order if that risk ever
-matters more than the learning value of doing both at once.
+### Auto-deploy (2026-09-03, shared by both nodes since 2026-12-17)
 
 **A first, small slice of CD landed 2026-09-03**: a host-level systemd
-timer auto-deploys after every merge to `main` (`docs/zimaos.md`'s
-"Auto-Deploy on Merge to Main"). Deliberately pull-based (poller, not a
-push-triggered runner) — this repo is public, and a self-hosted GitHub
-Actions runner is real attack surface there. It's also the same
-reconciliation model ArgoCD will use once the k3s work above lands, so
-this is a step toward that architecture rather than a detour from it.
+timer that deploys after every merge to `main`. Deliberately pull-based
+(poller, not a push-triggered runner) — this repo is public, and a self-hosted
+GitHub Actions runner is real attack surface there. It's also the same
+reconciliation model ArgoCD uses, so it would carry over if Kubernetes is ever
+picked up.
+
+On 2026-12-17 the Dell-only script was replaced by one script for both
+machines ([`second-node.md`](second-node.md#auto-deploy)). It is installed and
+proven on the Mac, and still to be installed on the Dell.
+
+### ZimaOS to Ubuntu (about 2026-12-15)
+
+The Dell moved from ZimaOS to Ubuntu Server 26.04 LTS. The services kept their
+Compose files; what changed is the host around them, documented in
+[`primary-node.md`](primary-node.md). [`zimaos.md`](zimaos.md) stays as the
+historical record.
+
+Not everything came back at once:
+
+- **The media services are still stopped.** The internal disk stalled once on
+  2026-12-16 and recovered by itself, so they wait until it has gone a week
+  without a fault.
+- **The two USB drives are mounted read-only on purpose**, so local backups to
+  `/DATA/Backup` are off. The nightly backup to Backblaze B2 works.
+- **SMB needs a new decision**, because it relied on ZimaOS's built-in Samba.
+
+### Second node (2026-12-16)
+
+A 2013 MacBook Pro joined as the second node, running Ubuntu Server and plain
+Docker Compose ([`second-node.md`](second-node.md)). It runs a second AdGuard
+Home, so DNS survives a Dell outage, and has been the home of Uptime Kuma since
+2026-12-17, so a Dell outage is noticed from outside the Dell. Prometheus and
+the Grafana alerts now cover both machines.
+
+This is **not** the Kubernetes cluster that earlier plans tied to a second
+machine. See
+[`architecture.md`](architecture.md#two-nodes-and-how-the-work-is-split) for
+why it runs Compose.
+
+### Immich and Kubernetes (ideas for later)
+
+Immich was re-scoped out of Phase 4 on 2026-08-15 (see above) and tied to a
+Kubernetes second node: a second machine, joined as a real multi-node cluster,
+with Immich as its first workload. The second machine has arrived, but that
+plan didn't come with it. Neither Immich nor Kubernetes is scheduled, and
+neither has to wait for the other.
+
+Worth remembering if picked up: Immich's first-ever deployment coinciding with
+this project's first-ever Kubernetes deployment stacks two new, unfamiliar
+things on top of a workload holding irreplaceable photos. Standing Immich up
+standalone on Compose first (on whichever box), then migrating it into the
+cluster once Kubernetes itself is proven, is the safer order if that risk ever
+matters more than the learning value of doing both at once.
+
+---
 
 The goal is to continuously improve the platform while maintaining the
 architectural standards established in the earlier phases.
@@ -295,12 +373,13 @@ architectural standards established in the earlier phases.
 5. Uptime Kuma
 6. Prometheus
 7. Grafana
-8. Jellyfin pipeline — Prowlarr, Radarr, Sonarr, Decypharr, FlareSolverr,
-   Jellyfin, Seerr (done, 2026-07-28)
-9. Home Assistant
+8. Jellyfin pipeline — Prowlarr, Radarr, Sonarr, Decypharr, FlareSolverr
+   (replaced by Byparr, 2026-08-22), Jellyfin, Seerr (done, 2026-07-28)
+9. Home Assistant (done, 2026-07-29)
 
-Immich no longer appears in this Phase 4 list — re-scoped to Phase 6,
-paired with the future Kubernetes/second-node work (see above).
+This is the order in which services were first deployed, not what is running
+now; see [`networking.md`](networking.md#port-map) for that. Immich isn't in
+the list because it was re-scoped to Phase 6 (see above).
 
 Each service is expected to be production quality: independent Compose
 project, isolated, documented, version controlled.
