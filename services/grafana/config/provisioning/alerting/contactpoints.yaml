@@ -14,7 +14,7 @@ contactPoints:
             template: |
               {
                 "topic": "$NTFY_TOPIC",
-                "title": "Grafana: {{ .CommonLabels.alertname }}",
+                "title": "Grafana: {{ .CommonLabels.alertname }}{{ if .CommonLabels.instance }} ({{ .CommonLabels.instance }}){{ end }}",
                 "message": "{{ .Status | toUpper }} - {{ .CommonAnnotations.summary }}",
                 "priority": 4,
                 "tags": ["warning"]
@@ -23,7 +23,7 @@ contactPoints:
 policies:
   - orgId: 1
     receiver: ntfy
-    group_by: ['alertname']
+    group_by: ['alertname', 'instance']
     group_wait: 30s
     group_interval: 5m
     repeat_interval: 4h

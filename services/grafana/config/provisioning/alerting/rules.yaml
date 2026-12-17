@@ -26,7 +26,7 @@ groups:
               datasource:
                 type: prometheus
                 uid: prometheus
-              expr: '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)'
+              expr: '100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)'
               intervalMs: 1000
               maxDataPoints: 43200
               refId: A
@@ -83,7 +83,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "15-min load average has been above 1.5x the core count (8 cores) for 15+ minutes -- often the earlier, clearer signal of I/O-bound overload than raw CPU%."
+          summary: "15-min load average has been above 1.5x the machine's logical core count for 15+ minutes -- often the earlier, clearer signal of I/O-bound overload than raw CPU%."
         data:
           - refId: A
             relativeTimeRange:
@@ -94,7 +94,7 @@ groups:
               datasource:
                 type: prometheus
                 uid: prometheus
-              expr: 'node_load15 / 8'
+              expr: 'node_load15 / on (instance) count by (instance) (node_cpu_seconds_total{mode="idle"})'
               intervalMs: 1000
               maxDataPoints: 43200
               refId: A
@@ -219,7 +219,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "/DATA (internal drive) is above 90% full -- worth checking docker image prune given Renovate now drives regular version bumps."
+          summary: "The internal drive (/) is above 90% full -- worth checking docker image prune given Renovate now drives regular version bumps."
         data:
           - refId: A
             relativeTimeRange:
@@ -230,7 +230,7 @@ groups:
               datasource:
                 type: prometheus
                 uid: prometheus
-              expr: '100 - (node_filesystem_avail_bytes{mountpoint="/DATA"} / node_filesystem_size_bytes{mountpoint="/DATA"} * 100)'
+              expr: '100 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} * 100)'
               intervalMs: 1000
               maxDataPoints: 43200
               refId: A
@@ -423,7 +423,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "This server has no external UPS -- its own internal laptop battery is the only thing keeping it up right now. It has a limited, untested runtime (see docs/roadmap.md's Phase 5 UPS-integration note); a host-level systemd timer will shut it down gracefully once the battery drops to 20% to avoid an unclean power-off."
+          summary: "This server has no external UPS -- its own internal laptop battery is the only thing keeping it up right now. It has a limited, untested runtime (see docs/roadmap.md's Phase 5 UPS-integration note); on the Dell, a host-level systemd timer will shut it down gracefully once the battery drops to 20% to avoid an unclean power-off."
         data:
           - refId: A
             relativeTimeRange:
@@ -434,7 +434,7 @@ groups:
               datasource:
                 type: prometheus
                 uid: prometheus
-              expr: 'node_power_supply_online{power_supply="AC"}'
+              expr: 'node_power_supply_online{power_supply=~"AC|ADP1"}'
               intervalMs: 1000
               maxDataPoints: 43200
               refId: A
