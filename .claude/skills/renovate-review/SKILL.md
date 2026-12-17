@@ -43,6 +43,11 @@ For each PR, in order:
    directory in this repo to see whether it's actually in use here before
    treating it as blocking — a deprecation that doesn't apply to this
    repo's config isn't a reason to hold the PR.
+5. **Check where it runs.** There are two servers, the Dell and the Mac, and
+   one `compose.yml` per service for both. `docs/networking.md`'s "Port Map"
+   shows which machine runs what. A bump to `adguard`, `node-exporter` or
+   `cadvisor` changes both machines, and AdGuard is the whole house's DNS, so
+   read its notes with extra care.
 
 ## 3. Merge decision (tiered)
 
@@ -77,16 +82,35 @@ mergeability error, retry up to ~6 times, 10 seconds apart, before
 treating it as a real failure. This is expected, not a sign something is
 wrong.
 
-## 4. After merging — no server action needed
+## 4. After merging — a merge is a deployment
 
-This repo has an auto-deploy timer (`docs/zimaos.md`'s "Auto-Deploy on
-Merge to Main") that polls `origin/main` every 5 minutes and redeploys
-only the services that changed. Once a PR is merged here, it goes live on
-its own — don't produce manual server commands unless the user says the
-timer isn't running or asks for them explicitly.
+The auto-deploy timer (`docs/second-node.md`'s "Auto-Deploy") checks
+`origin/main` every 5 minutes and redeploys only the listed services that
+changed. What happens next depends on the machine:
+
+- **The Mac** (`adguard`, `uptime-kuma`, `node-exporter`, `cadvisor`): goes
+  live by itself within about 5 minutes, except `adguard`, which waits 24
+  hours so the Dell can run the new version first.
+- **The Dell** (everything else that is running, plus its own copies of
+  `adguard`, `node-exporter` and `cadvisor`): the timer was **not installed
+  yet** as of 2026-12-17. Check `docs/second-node.md` for the current state.
+  Until it is installed, list the merged services that still need a manual
+  deploy there, and give the commands from `docs/conventions.md`'s
+  "Deployment" section. For an `adguard` bump, say that the Dell should be
+  updated within 24 hours, or the Mac will get the new version first.
+- **The media services** (Jellyfin, Seerr, Sonarr, Radarr, Prowlarr,
+  Decypharr, Byparr, Trailarr, Prefetcharr) are stopped and aren't on either
+  machine's deploy list. Merging a bump changes nothing until they are started
+  again, so don't report it as live or tested, and don't give commands to
+  start them.
+
+Once the Dell's timer is installed, don't produce manual server commands for
+the listed services unless the user says a timer isn't running or asks for
+them explicitly.
 
 ## 5. Report
 
 End with a summary table: PR number, package, version change, and outcome
-(merged / left open + one-line reason / CI pending). Keep it short — this
+(merged / left open + one-line reason / CI pending). For merged PRs, add which
+machine it goes to and whether it deploys by itself. Keep it short — this
 is a status report, not a changelog.

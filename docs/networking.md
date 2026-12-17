@@ -3,7 +3,10 @@
 This document answers: **how does traffic get from A to B?** For remote
 access and DNS *service* deployments, see the Phase 2 entry in
 [`roadmap.md`](roadmap.md) — this document covers current physical/network
-reality, not services that don't exist yet.
+reality, and marks anything that is only planned.
+
+In this document "the Mac" is always the second node, the 2013 MacBook Pro.
+The Mac used for everyday work is called "the workstation".
 
 ## Current Topology
 
@@ -18,48 +21,54 @@ TP-Link Deco — router + mesh Wi-Fi
    │
    ▼
 LAN  192.168.68.0/24
-   │
-   ▼
-Server  192.168.68.110  (ZimaOS)
+   ├── The Dell (primary node)  192.168.68.110
+   └── The Mac (second node)    192.168.68.114
 ```
 
 - **ISP:** Vodacom, over Openserve fiber, terminated at an ONT.
 - **LAN:** the Deco connects directly to the ONT and handles routing itself
   (not sitting behind a separate ISP-supplied router) — one router hop
   between the ONT and the LAN, subnet `192.168.68.0/24`.
-- **Server:** reachable at `192.168.68.110`, a DHCP reservation on the Deco
-  tied to the server's MAC address — stable across reboots and lease
-  renewals, so services (e.g. AdGuard Home in Phase 2) can point at it
-  directly.
+- **The Dell:** `192.168.68.110`, hostname `dell-homelab-server`.
+- **The Mac:** `192.168.68.114`, hostname `home-lab-mac`, wired through a USB
+  Ethernet adapter because it has no built-in port.
+- **Stable addresses:** both are meant to come from DHCP reservations on the
+  Deco, so that DNS, Caddy and Prometheus can point at them directly.
 
-This is a change from the original setup, which had a Vodacom-supplied
-router between the ONT and the Deco. Removing that hop simplifies the path
-and avoids the double-NAT / two-router-configs-to-keep-in-sync situation
-that setup implied.
+The router path is a change from the original setup, which had a
+Vodacom-supplied router between the ONT and the Deco. Removing that hop
+simplifies the path and avoids the double-NAT /
+two-router-configs-to-keep-in-sync situation that setup implied.
 
 ## Server Reachability
 
-- SSH is enabled and working (ZimaOS Developer Mode).
 - No inbound WAN access is configured — nothing on this network is
   port-forwarded from the internet today, and that's a deliberate default,
-  not just an unconfigured gap.
-- **Remote access is live via Tailscale** (`services/tailscale/`), running
-  with `network_mode: host` so every service on the server — not just
-  Tailscale itself — is reachable at the server's tailnet address. Verified
+  not just an unconfigured gap. One service was deliberately given a public
+  address another way: Jellyfin, through Tailscale Funnel (2026-08-01, see
+  `services/tailscale/README.md`). Jellyfin isn't running at the moment.
+- **Remote access is live via Tailscale** (`services/tailscale/`), which runs
+  on the Dell only, with `network_mode: host`, so every service on the Dell —
+  not just Tailscale itself — is reachable at its tailnet address. Verified
   working: Portainer (`:9443`) reachable from a phone on cellular data, off
   the home network entirely.
 - **Subnet routing is enabled** (revised 2026-07-26 — originally scoped to
-  server-only, no subnet routing): the server advertises `192.168.68.0/24`
-  to the tailnet, so any authorized tailnet device can reach the whole home
-  LAN by its LAN IP, not just the server. This was needed because AdGuard
-  DNS rewrites (e.g. `portainer.home` → `192.168.68.110`) resolve to LAN
-  IPs, which aren't reachable remotely without a routed subnet. **ACL-scoped
-  the same day**: only the phone and Mac (tagged `tag:trusted-lan` in the
-  Tailscale admin console) can actually route into the LAN via this
-  subnet — other tailnet devices (e.g. an Apple TV) can no longer reach it.
-  See `services/tailscale/README.md` for the full ACL policy and the
-  parked follow-up (tagging the server itself as infrastructure). No exit
-  node is advertised.
+  server-only, no subnet routing): the Dell advertises `192.168.68.0/24` to
+  the tailnet, so any authorized tailnet device can reach the whole home LAN
+  by its LAN IP, not just the Dell. That is also how the Mac is reached
+  remotely, which means there is no remote access to either node while the
+  Dell is down. This was needed because AdGuard DNS rewrites (e.g.
+  `portainer.home` → `192.168.68.110`) resolve to LAN IPs, which aren't
+  reachable remotely without a routed subnet. **ACL-scoped the same day**:
+  only the phone and the workstation (tagged `tag:trusted-lan` in the
+  Tailscale admin console) can actually route into the LAN via this subnet —
+  other tailnet devices (e.g. an Apple TV) can no longer reach it. See
+  `services/tailscale/README.md` for the full ACL policy and the parked
+  follow-up (tagging the Dell itself as infrastructure). No exit node is
+  advertised.
+- **`.home` names are served over HTTPS by Caddy on the Dell**
+  (`services/caddy/`), whichever node the service runs on. `uptime.home`
+  already points to the Mac.
 
 ## Principle: No Direct WAN Exposure
 
@@ -73,47 +82,52 @@ security decision, not an implementation detail — future services should
 assume they'll be reached over Tailscale, not by forwarding a port on the
 Deco.
 
-## Planned: Second Node Network Buildout (not yet built)
+## Second Node Network Buildout
 
-Prep work for the Phase 6 Kubernetes/second-node exploration (see
-`roadmap.md`'s Immich section) — nothing below is deployed yet. Captured
-here as of 2026-08-23 so the reasoning survives even though the build
-hasn't started.
+Planned on 2026-08-23 as preparation for a Kubernetes node. The second node
+arrived on 2026-12-16 without Kubernetes, so this section separates what
+exists from what was only planned.
 
-### Target topology
+| Item | State |
+|---|---|
+| Second node on the LAN, wired, with a reserved address | Done 2026-12-16 |
+| Managed switch on the 2nd floor | Planned; not confirmed as installed |
+| Wired backhaul between the two Decos | Planned; not confirmed as installed |
+| Kubernetes on the second node | Not done; it runs Docker Compose |
+
+### Planned topology
 
 ```text
 Main Deco (1st floor)
-   │  LAN — wired backhaul (replaces today's wireless backhaul)
+   │  LAN — wired backhaul (replaces the wireless backhaul)
    ▼
 Managed Switch (2nd floor, at Second Deco's current spot)
    ├── Second Deco       (backhaul now wired instead of wireless)
-   ├── Server
-   ├── Mac
-   └── Second node — 2013 MacBook Pro, repurposed as a headless Linux box
+   ├── The Dell
+   ├── The workstation
+   └── The Mac (second node)
 ```
 
-Today, Second Deco reaches Main Deco over wireless mesh backhaul, and
-Server + Mac hang off Second Deco directly. Feeding a managed switch from
-Main Deco and moving Second Deco/Server/Mac onto it converts that backhaul
-hop from wireless to wired — Deco auto-prefers a wired link the moment it
-detects one, so this is a reliability upgrade for the whole house's Wi-Fi,
-not just a way to add ports for the new node.
+When this was planned, Second Deco reached Main Deco over wireless mesh
+backhaul, and the Dell and the workstation hung off Second Deco directly.
+Feeding a managed switch from Main Deco and moving all of them onto it
+converts that backhaul hop from wireless to wired — Deco auto-prefers a wired
+link the moment it detects one, so this is a reliability upgrade for the whole
+house's Wi-Fi, not just a way to add ports for the new node.
 
-**Switch:** managed, gigabit, sized for the 4 devices above plus headroom
-for whatever Phase 6 adds next. No PoE — nothing on the network needs it
-yet, and a single future PoE AP is cheaper solved with an injector or one
-dedicated PoE-safe cable run than by paying a PoE premium on the whole
-switch today. **Doesn't need to be Ubiquiti-branded** to support a later
-full UniFi buildout: 802.1Q VLAN tagging and RJ45/Cat6 are vendor-neutral
-standards, so a standards-compliant managed switch fully interoperates
-with a future UniFi gateway/AP setup regardless of brand — a genuine UniFi
-switch would only add unified single-pane management via the UniFi
-Controller, not interoperability.
+**Switch (planned):** managed, gigabit, sized for the 4 devices above plus
+headroom for whatever Phase 6 adds next. No PoE — nothing on the network needs
+it yet, and a single future PoE AP is cheaper solved with an injector or one
+dedicated PoE-safe cable run than by paying a PoE premium on the whole switch
+today. **Doesn't need to be Ubiquiti-branded** to support a later full UniFi
+buildout: 802.1Q VLAN tagging and RJ45/Cat6 are vendor-neutral standards, so a
+standards-compliant managed switch fully interoperates with a future UniFi
+gateway/AP setup regardless of brand — a genuine UniFi switch would only add
+unified single-pane management via the UniFi Controller, not interoperability.
 
-### Cabling
+### Cabling (planned)
 
-Going with **CCA (copper-clad aluminium), not solid copper**, for the bulk
+The plan is **CCA (copper-clad aluminium), not solid copper**, for the bulk
 cable run — solid copper's main advantage is lower resistance over long or
 PoE-carrying runs, and all three new runs (Main Deco→Switch, Switch→Second
 Deco, Switch→new node) are short and carry no PoE, so that advantage
@@ -141,11 +155,9 @@ since the early 2000s auto-negotiates (Auto-MDI/MDIX).
 
 ### Second node
 
-2013 MacBook Pro (Retina, 13"), dual-core i5 2.4GHz, 8GB RAM — repurposed
-as a headless Linux box. No built-in Ethernet port, so it connects via a
-USB-to-Gigabit-Ethernet adapter instead.
-
-**Deployed 2026-12-16** at `192.168.68.114`. See
+A 2013 MacBook Pro (Retina, 13"), dual-core i5 2.4GHz, 8GB RAM, running Ubuntu
+Server headless. It has no built-in Ethernet port, so it connects through a
+USB-to-Gigabit-Ethernet adapter. Deployed 2026-12-16; see
 [`second-node.md`](second-node.md) for its role and setup.
 
 ## Open Questions
@@ -153,17 +165,29 @@ USB-to-Gigabit-Ethernet adapter instead.
 - **VLAN segmentation:** none currently — flat network. Deliberately
   deferred; VLANs are listed as Phase 6 (Continuous Improvement) territory
   in `roadmap.md`, not a Phase 1 or Phase 2 concern.
+- **Switch and wired backhaul:** whether either has been installed is not
+  recorded here yet.
 
 ## DNS: AdGuard Home
 
 Network-wide DNS filtering and local DNS resolution for homelab services
-(e.g. `portainer.home` → `192.168.68.110`) — deployed in Phase 2. See
-`services/adguard/README.md` for configuration details.
+(e.g. `portainer.home` → `192.168.68.110`). Deployed on the Dell in Phase 2,
+with a second copy on the Mac since December 2026. The Deco hands out both
+addresses, in this order:
+
+1. `192.168.68.110`, AdGuard on the Dell
+2. `192.168.68.114`, AdGuard on the Mac
+
+Devices choose for themselves which of the two to ask, so either may answer at
+any time. **The two copies don't sync.** Any change, such as a new `.home` name
+or a blocklist, has to be made on both, or devices will get different answers
+depending on which one they asked. See `services/adguard/README.md` for
+configuration details.
 
 ## Port Map
 
-The canonical list of what's listening on which port — kept in exactly
-one place rather than duplicated as a full table in ten separate
+The canonical list of what's listening on which port, and on which node — kept
+in exactly one place rather than duplicated as a full table in ten separate
 service READMEs, which is how it was done through 2026-08-22. That
 pattern had already drifted by the time it was noticed during a
 documentation review: several README copies still listed FlareSolverr
@@ -172,29 +196,39 @@ copies had the same row count. Each service's own README now states
 only its own port and links back here instead of re-copying the whole
 table.
 
-| Port | Service |
-|---|---|
-| 53 | AdGuard Home (DNS) |
-| 443 | Caddy |
-| 445 | SMB |
-| 3000 | AdGuard Home (web UI) |
-| 3001 | Uptime Kuma |
-| 3002 | Grafana |
-| 5055 | Seerr |
-| 7878 | Radarr |
-| 7889 | Trailarr |
-| 8080 | cAdvisor |
-| 8096 | Jellyfin |
-| 8123 | Home Assistant |
-| 8192 | Byparr |
-| 8282 | Decypharr |
-| 8989 | Sonarr |
-| 9090 | Prometheus |
-| 9100 | node-exporter |
-| 9443 | Portainer |
-| 9696 | Prowlarr |
-| 9898 | Backrest |
+State as of 2026-12-17. "Stopped" means not started since the Dell moved to
+Ubuntu; the media services are expected back on the Dell (see
+[`roadmap.md`](roadmap.md)).
 
-Not listed: **Prefetcharr** (headless, exposes nothing) and
-**Tailscale** (a VPN daemon, not a LAN-reachable web/API port — see
-"Server Reachability" above for how it's actually reached).
+| Port | Service | Node | State |
+|---|---|---|---|
+| 53 | AdGuard Home (DNS) | Both | Running |
+| 443 | Caddy | Dell | Running |
+| 445 | SMB | Dell | Unknown since the move to Ubuntu |
+| 3000 | AdGuard Home (web UI) | Both | Running |
+| 3001 | Uptime Kuma | Mac | Running (the Dell's old copy is stopped) |
+| 3002 | Grafana | Dell | Running |
+| 5055 | Seerr | Dell | Stopped |
+| 7878 | Radarr | Dell | Stopped |
+| 7889 | Trailarr | Dell | Stopped |
+| 8080 | cAdvisor | Both | Running |
+| 8096 | Jellyfin | Dell | Stopped |
+| 8123 | Home Assistant | Dell | Running (planned to move to the Mac) |
+| 8192 | Byparr | Dell | Stopped |
+| 8282 | Decypharr | Dell | Stopped |
+| 8989 | Sonarr | Dell | Stopped |
+| 9090 | Prometheus | Dell | Running |
+| 9100 | node-exporter | Both | Running |
+| 9443 | Portainer | Dell | Running |
+| 9696 | Prowlarr | Dell | Stopped |
+| 9898 | Backrest | Dell | Running |
+
+Not every port answers from everywhere. On the Dell:
+
+- **Prometheus, cAdvisor and node-exporter** are blocked by the host firewall
+  for other machines, except the Mac.
+- **Backrest** currently accepts connections only from the Dell itself.
+
+Not listed: **Prefetcharr** (Dell, stopped; headless, exposes nothing) and
+**Tailscale** (Dell, running; a VPN daemon, not a LAN-reachable web/API port —
+see "Server Reachability" above for how it's actually reached).

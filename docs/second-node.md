@@ -1,14 +1,16 @@
 # Second Node
 
 This document answers: **what's set up by hand on the second node, and how
-do we rebuild it?** For the Dell's equivalents, see [`zimaos.md`](zimaos.md).
+do we rebuild it?** For the Dell's equivalents, see
+[`primary-node.md`](primary-node.md).
 
 ## Role
 
-A 2013 MacBook Pro running Ubuntu Server at `192.168.68.114` (a DHCP
-reservation on the Deco). It runs small, steady services only: a second
-AdGuard Home, Uptime Kuma, node-exporter, and cAdvisor. Uptime Kuma lives
-here so that a Dell outage is detected from outside the Dell.
+The Mac (second node) is a 2013 MacBook Pro running Ubuntu Server at
+`192.168.68.114` (a DHCP reservation on the Deco). It runs small, steady
+services only: a second AdGuard Home, Uptime Kuma, node-exporter, and
+cAdvisor. Uptime Kuma lives here so that a Dell outage is detected from
+outside the Dell.
 
 Each service deploys from `services/<name>/compose.yml`, the same files the
 Dell uses. The settings below live outside Git and must be recreated on a
@@ -115,7 +117,8 @@ git remote set-url --push origin git@github.com:Ruan-Rossouw/homelab.git
 ## Auto-Deploy
 
 A timer checks `main` every five minutes and redeploys what changed. Both
-machines run the same script, `scripts/second-node-deploy/deploy.sh`. The
+machines share one script, `scripts/second-node-deploy/deploy.sh`. As of
+2026-12-17 it is installed on the Mac, but not yet on the Dell. The
 reasons for this approach are in [`zimaos.md`](zimaos.md), "Auto-Deploy on
 Merge to Main".
 
@@ -136,7 +139,9 @@ How it behaves:
 - **Only listed services deploy.** Edit the lists in the script when a service
   moves.
 - **AdGuard changes wait 24 hours on the second node.** The Dell updates
-  straight away, so a bad release can't break DNS on both at once.
+  straight away, so a bad release can't break DNS on both at once. Until the
+  Dell's timer is installed, update the Dell by hand within those 24 hours, or
+  the Mac gets the new version first.
 - **A service stopped by hand stays stopped.** The log says why it was
   skipped, and the change deploys on the next run after you start it.
 - **A change under a service's `config/` recreates its container,** since
