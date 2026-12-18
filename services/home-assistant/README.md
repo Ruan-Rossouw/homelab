@@ -130,8 +130,9 @@ it runs:
   `192.168.68.110:8096`. It is turned off (`.yaml.off`) while Jellyfin is
   stopped. The Dell's firewall must let the Mac reach port 8096 when Jellyfin
   returns.
-- **Printer report:** `printer-keepalive/report.py` reads Prometheus on the
-  Dell, at `192.168.68.110:9090`.
+- **Printer report:** `printer-keepalive/report.py` reads Prometheus at
+  `192.168.68.114:9090`, on the Mac too since 2026-12-18. It reports on the
+  Dell's figures.
 - **Backups:** the Mac's nightly backup (see
   [`docs/backup.md`](../../docs/backup.md#the-mac-second-node)).
 
@@ -790,7 +791,7 @@ to fail.
 **The page.** It is a one-page *home report*, not a test pattern: power and
 battery, the tariff block and kWh left in it, weather, who is home, the geyser,
 and the server (uptime, CPU, memory, storage, temperature, containers, read
-from Prometheus on `localhost:9090`; a number that cannot be read shows as a
+from Prometheus on the Mac (`192.168.68.114:9090`); a number that cannot be read shows as a
 dash; the storage figure has been one since the move to Ubuntu, because the
 script looks for a separate `/DATA` drive that no longer exists). The keep-alive part is four slim bars, one per ink (C, M, Y, K), down
 the left edge. A nozzle prints a horizontal stripe, so a vertical bar of each

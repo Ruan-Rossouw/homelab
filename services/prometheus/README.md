@@ -1,6 +1,6 @@
 # Prometheus
 
-**Runs on:** the Dell (primary node). It collects from both machines.
+**Runs on:** the Mac (second node), since 2026-12-18. It collects from both machines.
 
 Metrics collection and storage — the second Phase 3 service. Unlike
 Uptime Kuma (which polls existing endpoints), Prometheus is a **scraper**:
@@ -72,10 +72,11 @@ as down until they're up.
 
 ## First Run
 
-Browse to `http://192.168.68.110:9090`. The firewall blocks this from most
-machines, so either run it on the Dell or use an SSH tunnel
-(`ssh -L 9090:192.168.68.110:9090 <user>@192.168.68.110`, then
-`http://localhost:9090`). Under **Status → Targets**, confirm
+Browse to `http://192.168.68.114:9090`. On the Dell, the firewall blocked
+this port from other machines. **The Mac has no such rule yet**, so Prometheus
+there answers anyone on the home network, as the Mac's node-exporter and
+cAdvisor already do. Ports published by Docker skip the Mac's `ufw` rules, so
+a fix needs rules in Docker's own `DOCKER-USER` chain, as on the Dell. Under **Status → Targets**, confirm
 all three jobs (`prometheus`, `node-exporter`, `cadvisor`) show every target
 as `UP` once those services are deployed: five targets in total, as the last
 two jobs have one per machine. If a target shows `DOWN`, the error message

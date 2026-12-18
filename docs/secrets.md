@@ -200,9 +200,11 @@ loop on the restic-password pattern this deliberately mirrors.
 
 ## If a Service With Secrets Moves to the Mac
 
-Nothing that runs there today needs this. Grafana would, for `NTFY_TOPIC`.
-`.env` is gitignored, so pulling the repo on the Mac doesn't bring it along.
-Before starting the service there:
+Grafana moved to the Mac on 2026-12-18 and needs this for `NTFY_TOPIC`. Its
+`.env` was copied from the Dell at the move, so `sops` and the age key aren't
+on the Mac yet. `.env` is gitignored and outside `/DATA/AppData`, so it isn't
+in the Mac's backup either. To recreate it on a rebuild, or to edit secrets
+on the Mac:
 
 1. **Install `sops`.** Nothing else is needed to decrypt: it has age support
    built in.

@@ -43,7 +43,7 @@ uptime.home {
 
 grafana.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
-	reverse_proxy 192.168.68.110:3002
+	reverse_proxy 192.168.68.114:3002
 }
 
 backrest.home {

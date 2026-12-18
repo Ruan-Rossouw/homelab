@@ -207,7 +207,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | 445 | SMB | Dell | Unknown since the move to Ubuntu |
 | 3000 | AdGuard Home (web UI) | Both | Running |
 | 3001 | Uptime Kuma | Mac | Running (the Dell's old copy is stopped) |
-| 3002 | Grafana | Dell | Running |
+| 3002 | Grafana | Mac | Running (moved from the Dell on 2026-12-18) |
 | 5055 | Seerr | Dell | Stopped |
 | 7878 | Radarr | Dell | Stopped |
 | 7889 | Trailarr | Dell | Stopped |
@@ -217,7 +217,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | 8192 | Byparr | Dell | Stopped |
 | 8282 | Decypharr | Dell | Stopped |
 | 8989 | Sonarr | Dell | Stopped |
-| 9090 | Prometheus | Dell | Running |
+| 9090 | Prometheus | Mac | Running (moved from the Dell on 2026-12-18) |
 | 9100 | node-exporter | Both | Running |
 | 9443 | Portainer | Dell | Running |
 | 9696 | Prowlarr | Dell | Stopped |

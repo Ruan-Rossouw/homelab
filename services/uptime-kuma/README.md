@@ -84,8 +84,8 @@ for a while after their own phases shipped and were only backfilled on
 | AdGuard Home (Dell) | DNS | query `192.168.68.110` on port 53, e.g. resolve `example.com` |
 | AdGuard Home (Mac) | HTTP(S) | `http://192.168.68.114:3000` |
 | AdGuard Home (Mac) | DNS | query `192.168.68.114` on port 53, e.g. resolve `example.com` |
-| Prometheus | HTTP(S) | `http://192.168.68.110:9090` |
-| Grafana | HTTP(S) | `http://192.168.68.110:3002` |
+| Prometheus | HTTP(S) | `http://192.168.68.114:9090` |
+| Grafana | HTTP(S) | `http://192.168.68.114:3002` |
 | cAdvisor | HTTP(S) | `http://192.168.68.110:8080` |
 | node-exporter | HTTP(S) | `http://192.168.68.110:9100/metrics` |
 | Home Assistant | HTTP(S) | `http://192.168.68.114:8123` |
@@ -210,10 +210,8 @@ is down (see
 the Dell's services disappear. Before the move on 2026-12-17 both were on the
 Dell, so a Dell outage was silent.
 
-**If the Mac goes down, Grafana tells you.** Uptime Kuma goes down with it,
-so a Grafana rule on the Dell, "Second Node (Mac) Unreachable", fires when
-Prometheus can't reach the Mac for 5 minutes (added 2026-12-18).
-
-Still not covered: only the Uptime Kuma container stopping while the Mac stays
-up, and power or internet failing for the whole house. The second needs an
-*external* check from outside the house.
+**If the Mac goes down, nothing tells you at the moment.** From the morning of
+2026-12-18, a Grafana rule on the Dell did. Grafana and Prometheus moved to the
+Mac that afternoon, so they go down with it too. The planned fix is an
+*external* heartbeat (for example healthchecks.io), which would also cover
+power or internet failing for the whole house.

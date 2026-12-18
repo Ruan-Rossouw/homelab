@@ -15,9 +15,11 @@ CACHE_DIR=${CACHE_DIR:-/var/cache/homelab-backup}
 TEXTFILE_DIR=${TEXTFILE_DIR:-/DATA/Infrastructure/node-exporter/textfile_collector}
 RESTIC_IMAGE=restic/restic:0.20.0
 # Containers whose SQLite database changes all the time. They're stopped for
-# the backup, so the copy is consistent. Home Assistant isn't stopped: it
+# the backup, so the copy is consistent. Prometheus isn't stopped: its data
+# blocks never change once written, and losing the last minutes of its
+# write-ahead log costs little. Home Assistant isn't stopped: it
 # makes its own consistent backups, and those are in DATA_DIR too.
-read -r -a PAUSE_DURING_BACKUP <<< "${PAUSE_DURING_BACKUP:-uptime-kuma}"
+read -r -a PAUSE_DURING_BACKUP <<< "${PAUSE_DURING_BACKUP:-uptime-kuma grafana}"
 RETENTION=(--keep-daily 7 --keep-weekly 4 --keep-monthly 6)
 
 STOPPED=()

@@ -25,7 +25,7 @@ GREY, LIGHT = (110, 110, 110), (190, 190, 190)
 
 BAR_X, BAR_W, BAR_GAP, BAR_TOP, BAR_BOTTOM = 160, 34, 12, 150, H - 150
 LEFT, RIGHT = 420, W - 150  # the content column, clear of the bars
-PROMETHEUS = "http://192.168.68.110:9090"
+PROMETHEUS = "http://192.168.68.114:9090"
 # The report covers the Dell only; Prometheus holds figures for both machines.
 NODE = 'instance="192.168.68.110:9100"'
 CONTAINERS = 'instance="192.168.68.110:8080"'

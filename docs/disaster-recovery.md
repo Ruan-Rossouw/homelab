@@ -13,8 +13,8 @@ and on ZimaOS. Anything else that is unproven is marked below.
 
 | | What stops | What keeps working | Where its data is |
 |---|---|---|---|
-| **The Dell (primary node)**, `192.168.68.110` | All `.home` names (Home Assistant itself keeps running on the Mac), Prometheus and Grafana, remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
-| **The Mac (second node)**, `192.168.68.114` | Home Assistant, Uptime Kuma, the second DNS server | Everything on the Dell, including DNS and Grafana alerts | The Mac's own Backblaze B2 bucket, up to the last 02:00 run |
+| **The Dell (primary node)**, `192.168.68.110` | All `.home` names (Home Assistant, Prometheus and Grafana keep running on the Mac), remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
+| **The Mac (second node)**, `192.168.68.114` | Home Assistant, Prometheus, Grafana and all alerts, Uptime Kuma, the second DNS server | Everything on the Dell, including DNS | The Mac's own Backblaze B2 bucket, up to the last 02:00 run |
 
 Go to [Losing the Dell](#losing-the-dell) or
 [Losing the Mac](#losing-the-mac). If both are gone (fire, theft, flood),
@@ -162,16 +162,8 @@ This step can wait. Nothing in step 6 needs the media library except Backrest.
 
 ### 6. Start the Services
 
-1. Put the age private key in place and decrypt Grafana's secrets, as
-   described in [`secrets.md`](secrets.md#how-it-runs):
-
-   ```bash
-   cd /DATA/Infrastructure/homelab
-   scripts/secrets-decrypt.sh grafana
-   ```
-
-2. Start the services in this order: AdGuard, Caddy, Tailscale, node-exporter, cAdvisor, Prometheus, Grafana, Portainer. For
-   each one:
+1. Start the services in this order: AdGuard, Caddy, Tailscale,
+   node-exporter, cAdvisor, Portainer. For each one:
 
    ```bash
    cd /DATA/Infrastructure/homelab/services/<name>
@@ -179,19 +171,19 @@ This step can wait. Nothing in step 6 needs the media library except Backrest.
    docker compose logs --tail 20
    ```
 
-3. Check the `README.md` of any service that doesn't start. A permission
+2. Check the `README.md` of any service that doesn't start. A permission
    error usually means wrong ownership; see
    [`storage.md`](storage.md#appdata-permissions-non-root-containers-need-an-explicit-chown).
 
-**Leave Uptime Kuma and Home Assistant off on the Dell.** Their restored data
-is an old copy; the live ones are on the Mac. Leave off anything else that wasn't running before
+**Leave Uptime Kuma, Home Assistant, Prometheus and Grafana off on the
+Dell.** Their restored data is an old copy; the live ones are on the Mac. Leave off anything else that wasn't running before
 the failure: its data is restored too, but it doesn't need to start.
 
 ### 7. Check the Result
 
 - A device on the network can open a website and a `.home` name.
 - `https://home-assistant.home` opens Home Assistant on the Mac again.
-- Grafana opens with its dashboards, and its alerts aren't firing.
+- `https://grafana.home` opens Grafana on the Mac again.
 - Uptime Kuma on the Mac shows the Dell's services as up.
 
 ### 8. Turn Backups Back On
@@ -272,8 +264,12 @@ configuration (`/DATA/AppData/adguard/conf`). Copy them from the Dell with
 
 ### 4. Start the Services
 
-For each of `adguard`, `uptime-kuma`, `home-assistant`, `node-exporter` and
-`cadvisor`:
+Grafana needs its `.env` first. It isn't in the backup, so decrypt it with the
+age key from the password manager (see
+[`secrets.md`](secrets.md#if-a-service-with-secrets-moves-to-the-mac)).
+
+For each of `adguard`, `node-exporter`, `cadvisor`, `prometheus`, `grafana`,
+`uptime-kuma` and `home-assistant`:
 
 ```bash
 cd /DATA/Infrastructure/homelab/services/<name>
@@ -291,6 +287,7 @@ docker compose logs --tail 20
   devices and automations. Its database is copied while in use, so it may
   come back damaged. If it does, restore from a backup in its own `backups`
   folder, which is in the same snapshot.
-- Prometheus on the Dell shows the Mac's node-exporter and cAdvisor as up.
+- Grafana opens at `http://192.168.68.114:3002` with its dashboards, and
+  Prometheus shows both machines' node-exporter and cAdvisor as up.
 
 Then install auto-deploy: see [`second-node.md`](second-node.md#auto-deploy).
