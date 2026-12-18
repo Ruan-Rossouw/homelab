@@ -157,7 +157,7 @@ working end-to-end (all 6 original rules load cleanly, notification policy
 confirmed routing to the `ntfy` contact point, contact point's own
 **Test** button confirmed a real notification arrives).
 
-**Twelve rules, one "System Health" folder.** Each is judged per machine, so
+**Fifteen rules, one "System Health" folder.** Each is judged per machine, so
 a busy Mac can't hide behind an idle Dell. Both machines have a `/` drive, CPU
 and so on; the backup drive, media drive, backlight and SMART rules only have
 data from the Dell.
@@ -176,10 +176,13 @@ data from the Dell.
 | Disk SMART Health Failed | a drive reports overall SMART status FAILED for 1min | No drive here has RAID behind it |
 | Disk SMART Reallocated/Pending Sectors Detected | either count above 0 for 1min | Early warning, before an outright SMART failure. SATA drives only, not NVMe |
 | Homelab Auto-Deploy Failed | the last auto-deploy run failed, for 1min | A merge to `main` goes live without anyone watching. Covers the Mac now, and the Dell once auto-deploy is installed there |
+| Second Node (Mac) Unreachable | Prometheus can't reach the Mac's node-exporter for 5min | Uptime Kuma runs on the Mac, so it can't report the Mac itself being down |
+| Homelab Backup Failed | the last run of `homelab-backup.service` failed, for 1min | The Mac's nightly backup (`docs/backup.md`). The Dell's Backrest doesn't write this metric |
+| Homelab Backup Overdue | no successful backup run for 26h | Catches a timer that stopped running, which "failed" can't |
 
-No rule checks whether a machine is reachable. Uptime Kuma on the Mac covers
-the Dell; nothing is set up to cover the Mac (see
-[`services/uptime-kuma/README.md`](../uptime-kuma/README.md#known-limitation-monitoring-the-monitor)).
+Uptime Kuma on the Mac checks whether the Dell is reachable; the "Second Node
+(Mac) Unreachable" rule covers the Mac. If the Dell itself is down, Grafana
+can't send anything, but Uptime Kuma can.
 
 **Contact point uses ntfy's native JSON publish API directly**
 (`url: https://ntfy.sh`, structured `payload.template` producing ntfy's

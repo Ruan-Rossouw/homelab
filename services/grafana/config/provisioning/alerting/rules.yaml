@@ -763,7 +763,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "The homelab-deploy timer's most recent run failed to bring one or more services up cleanly after a merge to main. Check `journalctl -u homelab-deploy.service` on the server for which service and why -- see docs/zimaos.md's Auto-Deploy on Merge to Main section."
+          summary: "The homelab-deploy timer's most recent run failed to bring one or more services up cleanly after a merge to main. Check `journalctl -u homelab-deploy.service` on the machine named in the alert for which service and why -- see docs/second-node.md's Auto-Deploy section."
         data:
           - refId: A
             relativeTimeRange:
@@ -813,6 +813,174 @@ groups:
                 - evaluator:
                     type: gt
                     params: [0]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                    params: []
+                  type: query
+
+      - uid: second_node_down
+        title: Second Node (Mac) Unreachable
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus on the Dell can't reach node-exporter on the Mac (192.168.68.114). The Mac is off, off the network, or node-exporter has stopped. The second DNS server and Uptime Kuma run there -- see docs/second-node.md."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              expr: 'up{instance="192.168.68.114:9100"}'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                    params: []
+                  type: query
+
+      - uid: homelab_backup_failed
+        title: Homelab Backup Failed
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "The most recent run of homelab-backup.service failed on the machine named in the alert. Check `journalctl -u homelab-backup.service` there -- see docs/backup.md."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              expr: 'homelab_backup_failed'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                    params: []
+                  type: query
+
+      - uid: homelab_backup_overdue
+        title: Homelab Backup Overdue
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful run of homelab-backup.service in over 26 hours on the machine named in the alert. Check that the timer is active: `systemctl list-timers homelab-backup.timer` -- see docs/backup.md."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              expr: 'time() - homelab_backup_last_success_timestamp_seconds'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [93600]
                   operator:
                     type: and
                   query:

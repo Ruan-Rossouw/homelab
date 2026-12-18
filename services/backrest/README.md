@@ -7,10 +7,11 @@ reasoning preserved in git history and `docs/zimaos.md`. See
 [`docs/backup.md`](../../docs/backup.md) for the full picture of what's backed
 up and how.
 
-**Current state (2026-12-17):** runs on the Dell (primary node) and backs up
+**Current state (2026-12-18):** runs on the Dell (primary node) and backs up
 to Backblaze B2 every night at 01:00. The local backup to `/DATA/Backup` is
 off, because that drive is mounted read-only. It covers the Dell only; the Mac
-(second node) has no backup yet.
+(second node) has its own backup without Backrest (see
+[`docs/backup.md`](../../docs/backup.md#the-mac-second-node)).
 
 ## What This Is, Mechanically
 

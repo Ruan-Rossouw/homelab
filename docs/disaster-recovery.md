@@ -14,7 +14,7 @@ and on ZimaOS. Anything else that is unproven is marked below.
 | | What stops | What keeps working | Where its data is |
 |---|---|---|---|
 | **The Dell (primary node)**, `192.168.68.110` | Home Assistant, all `.home` names, Prometheus and Grafana, remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
-| **The Mac (second node)**, `192.168.68.114` | Uptime Kuma, the second DNS server | Everything on the Dell, including DNS and Grafana alerts | **Nowhere: the Mac has no backup yet** |
+| **The Mac (second node)**, `192.168.68.114` | Uptime Kuma, the second DNS server | Everything on the Dell, including DNS and Grafana alerts | The Mac's own Backblaze B2 bucket, up to the last 02:00 run |
 
 Go to [Losing the Dell](#losing-the-dell) or
 [Losing the Mac](#losing-the-mac). If both are gone (fire, theft, flood),
@@ -225,10 +225,9 @@ Run the offsite plan by hand and check that a new snapshot appears.
 Nothing urgent stops: the Dell still answers DNS. Until the Mac is back,
 nothing outside the Dell will notice if the Dell goes down.
 
-**The Mac has no backup.** Its Uptime Kuma history since 2026-12-17 and any
-AdGuard settings that exist only on the Mac are lost, unless its SSD can still
-be read. If it can, copy `/DATA/AppData` off it first and use that copy in
-step 3.
+Its data is in its own Backblaze bucket, up to the last 02:00 run. If the old
+SSD can still be read, it may hold newer changes: copy `/DATA/AppData` off it
+first, and keep it.
 
 ### 1. Set Up the Mac Again
 
@@ -244,31 +243,35 @@ Use the same commands as [step 2 for the Dell](#2-clone-the-repo).
 
 ### 3. Bring Back the Data (Untested)
 
-The Dell has the closest thing to a copy:
+Recreate `/etc/homelab-backup/restic.env` from the password manager, as in
+[`second-node.md`](second-node.md#backup). Don't run `restic init`: the
+repository already exists.
 
-- **Uptime Kuma:** the Dell's `/DATA/AppData/uptime-kuma`, frozen when the
-  service moved on 2026-12-17. It has the monitors as they were then. Later
-  changes have to be made again.
-- **AdGuard:** the Dell's `/DATA/AppData/adguard/conf`. This is the Dell's own
-  configuration, not the Mac's, but it has the same job.
-
-Copy them before starting any service on the Mac. On the Dell:
+List the snapshots. This only reads:
 
 ```bash
-sudo tar -C /DATA/AppData -czf - uptime-kuma adguard/conf \
-  | ssh <user>@192.168.68.114 'umask 077; cat > ~/appdata.tar.gz'
+cd /DATA/Infrastructure/homelab
+sudo bash scripts/second-node-backup/backup.sh restic snapshots
 ```
 
-On the Mac:
+Restore the newest one. Nothing may be running from `/DATA/AppData` yet:
 
 ```bash
 sudo mkdir -p /DATA/AppData
-sudo tar -C /DATA/AppData -xzf ~/appdata.tar.gz
-rm ~/appdata.tar.gz
+sudo docker run --rm --env-file /etc/homelab-backup/restic.env \
+  -v /DATA/AppData:/data/appdata \
+  restic/restic:0.20.0 restore latest --host home-lab-mac \
+  --target / --include /data/appdata --verify
 ```
 
-If AdGuard's copied configuration doesn't work, start it empty and re-enter the
-settings from the Dell's AdGuard.
+`--verify` re-reads the restored files and compares them with the backup. If
+the machine has a new hostname, `--host` must still name the old one, which
+is the one in the snapshot list.
+
+**If Backblaze can't be reached,** the Dell has older copies: Uptime Kuma's
+data frozen when the service moved on 2026-12-17, and the Dell's own AdGuard
+configuration (`/DATA/AppData/adguard/conf`). Copy them from the Dell with
+`tar` over SSH.
 
 ### 4. Start the Services
 

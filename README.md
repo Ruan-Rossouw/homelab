@@ -78,8 +78,8 @@ the Dell's move from ZimaOS to Ubuntu, and the arrival of the Mac.
 - **Not running since the move:** the media services (Jellyfin, Seerr, Sonarr,
   Radarr, Prowlarr, Decypharr, Byparr, Trailarr, Prefetcharr). They return to
   the Dell once its internal disk has gone a week without a fault.
-- **Backups:** the Dell backs up to Backblaze B2 every night. The Mac has no
-  backup yet, and local backups to the Dell's USB drive are off.
-- **Next:** back up the Mac, then move Home Assistant to it.
+- **Backups:** each machine backs up to its own Backblaze B2 bucket every
+  night. Local backups to the Dell's USB drive are off.
+- **Next:** move Home Assistant to the Mac.
 
 See [`docs/roadmap.md`](docs/roadmap.md) for the full phase breakdown.

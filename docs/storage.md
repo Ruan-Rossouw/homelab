@@ -174,7 +174,7 @@ inspection alone.
 
 - **3-2-1 is not met at the moment.** It was from 2026-07-28, with a local copy
   on `/DATA/Backup` and an offsite copy in Backblaze B2. Local backups have
-  been off since the move to Ubuntu, and the Mac has no backup at all. See
+  been off since the move to Ubuntu. The Mac has an offsite copy only. See
   [`backup.md`](backup.md#3-2-1-status).
 - **When the USB drives become writable again** isn't decided here. Local
   backups, new media and a writable SMB share all depend on it.
