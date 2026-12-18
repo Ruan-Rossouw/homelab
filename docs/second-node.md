@@ -14,6 +14,10 @@ that a Dell outage is detected from outside the Dell. Home Assistant and the
 monitoring live here so that media or disk trouble there doesn't take them
 down. Caddy runs here too, so the `.home` names don't depend on the Dell.
 
+**Planned:** Newt, the home end of the tunnel to the VPS (see
+[`vps.md`](vps.md)), will run here too, since this machine stays up when the
+Dell is down.
+
 **An outside heartbeat reports the Mac going down.** Uptime Kuma and Grafana
 both run here, so they can't. See [Heartbeat](#heartbeat).
 

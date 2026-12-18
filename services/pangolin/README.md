@@ -61,7 +61,7 @@ Store both with `scripts/secrets-edit.sh pangolin` on the workstation, then
 key there. That puts a copy of the age key on an internet-facing machine. The
 alternative is to keep `.env` on the VPS only and the values in the password
 manager. Decide before the first deploy, and write the choice in
-[`docs/vps.md`](../../docs/vps.md#secrets-on-the-vps).
+[`docs/vps.md`](../../docs/vps.md#5-secrets-on-the-vps).
 
 ## Stage 1: Pangolin Without CrowdSec
 

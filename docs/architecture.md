@@ -47,6 +47,7 @@ The split follows from what each machine is:
 |---|---|---|
 | The Dell | Media, file sharing, backups | The external drives are attached to it |
 | The Mac | Small, steady services that should outlive a Dell fault | It has an SSD, but only 228 GB of it, and half the CPU threads |
+| The VPS (planned) | The public edge for sharing outside the house | The home connection is behind CGNAT, so only a machine with a public address can accept visitors. See [`vps.md`](vps.md) |
 
 Home Assistant moved to the Mac on 2026-12-18, once the Mac had its own
 backup, and Prometheus and Grafana followed the same day. Caddy may follow;

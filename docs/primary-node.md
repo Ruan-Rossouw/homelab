@@ -31,7 +31,9 @@ Not running since the migration:
 - **Caddy:** it moved to the Mac on 2026-12-18, so the `.home` names keep
   working when the Dell is down. The Dell's copy is stopped.
 
-The Dell keeps media, SMB, and Backrest.
+The Dell keeps media, SMB, and Backrest. File Browser, for sharing files with
+people outside the house, is planned to run here once the VPS is built
+(see [`vps.md`](vps.md)).
 
 Each service deploys from `services/<name>/compose.yml`. The settings below
 live outside Git and must be recreated on a rebuild.

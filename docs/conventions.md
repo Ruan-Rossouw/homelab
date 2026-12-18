@@ -52,6 +52,7 @@ question, named for the question it answers (`networking.md`, not `notes.md`):
 | `conventions.md` | What are the rules everything else follows? |
 | `primary-node.md` | What's set up by hand on the Dell, and how do we rebuild it? |
 | `second-node.md` | What's set up by hand on the Mac, and how do we rebuild it? |
+| `vps.md` | What's set up by hand on the VPS, and how do we rebuild it? |
 | `zimaos.md` | Historical: how did the Dell work when it ran ZimaOS? |
 | `roadmap.md` | What are we building, in what order, and why? |
 | `secrets.md` | How are secrets stored, and how do they get onto a running container? |
@@ -61,12 +62,14 @@ anything implementation-specific. If you find yourself explaining *how* a
 service is configured in the README, that content belongs in
 `services/<name>/README.md` instead.
 
-**Name the machine.** There are two, so "the server" or "the box" is ambiguous.
-Write "the Dell" (primary node, `192.168.68.110`) or "the Mac" (second node,
-`192.168.68.114`). The Mac used for everyday work is "the workstation".
+**Name the machine.** There are two at home, plus the VPS, so "the server" or
+"the box" is ambiguous. Write "the Dell" (primary node, `192.168.68.110`),
+"the Mac" (second node, `192.168.68.114`) or "the VPS". The Mac used for
+everyday work is "the workstation".
 
 **Anything set up by hand on a host goes in that machine's doc**
-(`primary-node.md` or `second-node.md`), with the commands to recreate it.
+(`primary-node.md`, `second-node.md` or `vps.md`), with the commands to
+recreate it.
 
 ## Commit Conventions
 
@@ -165,6 +168,8 @@ cd services/<name> && docker compose up -d
 Add `--force-recreate` if only files under `config/` changed, because
 `docker compose up -d` alone won't load them.
 
+- **The VPS is not deployed by this script.** It is the one machine exposed to
+  the internet, so it is updated by hand. See [`vps.md`](vps.md#updates).
 - **The script's service lists decide what runs where.** When a service moves
   to the other machine or a new one is added, update the list in
   `scripts/second-node-deploy/deploy.sh`. Services that aren't listed, such as
@@ -244,9 +249,11 @@ Full behaviour and install steps are in
 ## What's Deliberately Not Decided Yet
 
 Per the phase philosophy in [`roadmap.md`](roadmap.md), the following are
-still undecided: inter-service networking (see the last point above) and
-publicly trusted TLS. HTTPS on the LAN was solved in August 2026 with Caddy
-and a private certificate authority (see `services/caddy/README.md`). Secret
+still undecided: inter-service networking (see the last point above).
+HTTPS on the LAN was solved in August 2026 with Caddy and a private
+certificate authority (see `services/caddy/README.md`). Publicly trusted TLS
+for things shared outside the house is handled on the VPS, by Traefik and
+Let's Encrypt (see `services/pangolin/README.md`). Secret
 management tooling was decided in Phase 5 (sops+age — see `secrets.md`);
 backup scheduling mechanics landed as part of the Phase 4 gate (`backup.md`,
 `disaster-recovery.md`).
