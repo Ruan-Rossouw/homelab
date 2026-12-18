@@ -352,7 +352,8 @@ fix scoped to alert-wording clarity. Revisit if this recurs.
   directory has been restored from it, but it hasn't had a full `--read-data`
   check or a full restore. No restore has been tested since the move to
   Ubuntu.
-- **The Mac isn't covered.** See [Current State](#current-state).
+- **The Mac's backup hasn't been restored on a new machine.** Restoring it to
+  a test folder worked on 2026-12-18; a full rebuild hasn't been tried.
 - **File-level backup, not application-consistent.** `AppData` includes live
   databases (Home Assistant's and Grafana's SQLite, Portainer's BoltDB,
   Tailscale's state) that restic copies as plain files while they're in use. A
