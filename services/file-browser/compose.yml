@@ -1,0 +1,27 @@
+# File Browser: a web page for sharing files with people who can't use
+# Tailscale or SMB. Runs on the Dell, next to the drives. See README.md.
+services:
+  file-browser:
+    image: docker.io/filebrowser/filebrowser:v2.63.23
+    container_name: file-browser
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    # The image already runs as UID/GID 1000, not root.
+    ports:
+      - "${FILE_BROWSER_PORT:-8097}:80"
+    environment:
+      - TZ=${TZ:-Africa/Johannesburg}
+    volumes:
+      # Only this folder is visible, and read-only. Set SHARE_DIR in .env to the
+      # exact folder to share. It must be a folder, never a whole drive.
+      - ${SHARE_DIR:?set SHARE_DIR in .env}:/srv:ro
+      - /DATA/AppData/file-browser/config:/config
+      - /DATA/AppData/file-browser/database:/database
