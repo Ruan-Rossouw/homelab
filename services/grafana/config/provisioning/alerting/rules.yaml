@@ -823,7 +823,7 @@ groups:
                   type: query
 
       - uid: second_node_down
-        title: Second Node (Mac) Unreachable
+        title: Node Unreachable
         condition: C
         for: 5m
         noDataState: Alerting
@@ -831,7 +831,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Prometheus on the Dell can't reach node-exporter on the Mac (192.168.68.114). The Mac is off, off the network, or node-exporter has stopped. The second DNS server and Uptime Kuma run there -- see docs/second-node.md."
+          summary: "Prometheus can't reach node-exporter on the machine named in the alert. It is off, off the network, or node-exporter has stopped there -- see docs/primary-node.md or docs/second-node.md."
         data:
           - refId: A
             relativeTimeRange:
@@ -842,7 +842,7 @@ groups:
               datasource:
                 type: prometheus
                 uid: prometheus
-              expr: 'up{instance="192.168.68.114:9100"}'
+              expr: 'up{job="node-exporter"}'
               intervalMs: 1000
               maxDataPoints: 43200
               refId: A

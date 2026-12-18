@@ -11,8 +11,8 @@ of usable RAM, and runs Ubuntu Server 26.04.1 LTS. It moved there from ZimaOS
 on about 2026-12-15. The old setup is kept as a historical record in
 [`zimaos.md`](zimaos.md).
 
-It runs AdGuard Home (primary DNS), Prometheus, Grafana, Portainer, Caddy,
-Tailscale, Backrest, node-exporter, and cAdvisor.
+It runs AdGuard Home (primary DNS), Portainer, Caddy, Tailscale, Backrest,
+node-exporter, and cAdvisor.
 
 Not running since the migration:
 
@@ -23,6 +23,9 @@ Not running since the migration:
 - **Uptime Kuma:** it moved to the Mac (second node). The Dell's copy is
   stopped, with its data kept as a fallback.
 
+- **Prometheus and Grafana:** they moved to the Mac on 2026-12-18. The Dell's
+  copies are stopped, with their data kept as a fallback. Prometheus on the
+  Mac still collects the Dell's figures.
 - **Home Assistant:** it moved to the Mac on 2026-12-18. The Dell's copy is
   stopped, with its data kept as a fallback. Caddy on the Dell still serves
   `home-assistant.home`.
@@ -110,10 +113,8 @@ permissions it needs are in
 3. Clone this repository to `/DATA/Infrastructure/homelab`.
 4. Restore `/DATA/AppData` from backup, following
    [`disaster-recovery.md`](disaster-recovery.md).
-5. Put the age key back and decrypt Grafana's secrets; see
-   [`secrets.md`](secrets.md#key-management).
-6. Start each service, following its own README.
-7. Install the auto-deploy timer.
+5. Start each service, following its own README.
+6. Install the auto-deploy timer.
 
 ## Still to Confirm After the Migration
 
