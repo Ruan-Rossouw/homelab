@@ -11,7 +11,7 @@ of usable RAM, and runs Ubuntu Server 26.04.1 LTS. It moved there from ZimaOS
 on about 2026-12-15. The old setup is kept as a historical record in
 [`zimaos.md`](zimaos.md).
 
-It runs AdGuard Home (primary DNS), Portainer, Caddy, Tailscale, Backrest,
+It runs AdGuard Home (primary DNS), Portainer, Tailscale, Backrest,
 node-exporter, and cAdvisor.
 
 Not running since the migration:
@@ -27,8 +27,9 @@ Not running since the migration:
   copies are stopped, with their data kept as a fallback. Prometheus on the
   Mac still collects the Dell's figures.
 - **Home Assistant:** it moved to the Mac on 2026-12-18. The Dell's copy is
-  stopped, with its data kept as a fallback. Caddy on the Dell still serves
-  `home-assistant.home`.
+  stopped, with its data kept as a fallback.
+- **Caddy:** it moved to the Mac on 2026-12-18, so the `.home` names keep
+  working when the Dell is down. The Dell's copy is stopped.
 
 The Dell keeps media, SMB, and Backrest.
 

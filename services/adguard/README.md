@@ -149,14 +149,12 @@ for per-device rules yet — YAGNI until there's an actual reason).
 
 ## Adding a `.home` Name
 
-1. In the Dell's AdGuard: **Filters → DNS rewrites → Add DNS rewrite**. Enter
-   the name, e.g. `example.home`, and the address `192.168.68.110`.
-2. Do the same in the Mac's AdGuard.
-3. Add the name to Caddy's certificate and Caddyfile (see
-   [`services/caddy/README.md`](../caddy/README.md#adding-another-service)).
+Nothing to do in AdGuard. Since 2026-12-18 both AdGuards have one DNS rewrite,
+`*.home → 192.168.68.114`, which sends every `.home` name to Caddy on the Mac.
+Caddy passes each request on to whichever machine runs the service.
 
-The address is the Dell's even for a service on the Mac, because Caddy runs on
-the Dell and passes the request on. `uptime.home` works this way.
+Add the name to Caddy's certificate and Caddyfile (see
+[`services/caddy/README.md`](../caddy/README.md#adding-another-service)).
 
 Check both, from any device on the network:
 

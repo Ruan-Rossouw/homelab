@@ -66,9 +66,10 @@ two-router-configs-to-keep-in-sync situation that setup implied.
   `services/tailscale/README.md` for the full ACL policy and the parked
   follow-up (tagging the Dell itself as infrastructure). No exit node is
   advertised.
-- **`.home` names are served over HTTPS by Caddy on the Dell**
-  (`services/caddy/`), whichever node the service runs on. `uptime.home`
-  already points to the Mac.
+- **`.home` names are served over HTTPS by Caddy on the Mac**
+  (`services/caddy/`, moved from the Dell on 2026-12-18), whichever node the
+  service runs on. Both AdGuards answer every `.home` name with the Mac's
+  address, through one `*.home` DNS rewrite.
 
 ## Principle: No Direct WAN Exposure
 
@@ -203,7 +204,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | Port | Service | Node | State |
 |---|---|---|---|
 | 53 | AdGuard Home (DNS) | Both | Running |
-| 443 | Caddy | Dell | Running |
+| 443 | Caddy | Mac | Running (moved from the Dell on 2026-12-18) |
 | 445 | SMB | Dell | Unknown since the move to Ubuntu |
 | 3000 | AdGuard Home (web UI) | Both | Running |
 | 3001 | Uptime Kuma | Mac | Running (the Dell's old copy is stopped) |

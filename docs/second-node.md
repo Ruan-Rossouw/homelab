@@ -8,12 +8,11 @@ do we rebuild it?** For the Dell's equivalents, see
 
 The Mac (second node) is a 2013 MacBook Pro running Ubuntu Server at
 `192.168.68.114` (a DHCP reservation on the Deco). It runs small, steady
-services only: a second AdGuard Home, Uptime Kuma, Home Assistant,
+services only: a second AdGuard Home, Caddy, Uptime Kuma, Home Assistant,
 Prometheus, Grafana, node-exporter, and cAdvisor. Uptime Kuma lives here so
 that a Dell outage is detected from outside the Dell. Home Assistant and the
 monitoring live here so that media or disk trouble there doesn't take them
-down. Caddy on the Dell still serves `home-assistant.home` and
-`grafana.home`.
+down. Caddy runs here too, so the `.home` names don't depend on the Dell.
 
 **An outside heartbeat reports the Mac going down.** Uptime Kuma and Grafana
 both run here, so they can't. See [Heartbeat](#heartbeat).

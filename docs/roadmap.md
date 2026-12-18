@@ -31,10 +31,10 @@ ZimaOS until about 2026-12-15.
 
 **Next, in order:**
 
-1. Move Caddy to the Mac, so the `.home` names survive a Dell outage. Home
-   Assistant, Prometheus and Grafana moved there on 2026-12-18, the day the
-   Mac's own backup and its outside heartbeat (healthchecks.io) started.
-2. Run Tailscale on the Mac too, as a second route into the home network.
+1. Run Tailscale on the Mac too, as a second route into the home network.
+   Home Assistant, Prometheus, Grafana and Caddy moved there on 2026-12-18,
+   the day the Mac's own backup and its outside heartbeat (healthchecks.io)
+   started.
 
 **Alongside that, on the Dell:**
 

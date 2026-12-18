@@ -1,6 +1,8 @@
 # Caddy
 
-**Runs on:** the Dell (primary node).
+**Runs on:** the Mac (second node), since 2026-12-18. It moved there from the
+Dell so that the `.home` names for the Mac's services keep working when the
+Dell is down.
 
 A single reverse proxy terminating HTTPS for `.home` services on the LAN,
 so browsers stop warning "connection is not secure" when visiting them.
@@ -91,13 +93,13 @@ Same rule already established for Prowlarr/Radarr/Decypharr
 (`services/radarr/README.md`): every service in this repo is an
 independent `docker compose` project with no shared Docker network, so
 Caddy reaches other services via a machine's LAN IP, never `localhost` or a
-container name. That is `192.168.68.110` for everything on the Dell. The one
-name that points at the Mac is `uptime.home`, which goes to
-`192.168.68.114:3001`.
+container name: `192.168.68.110` for a service on the Dell, and
+`192.168.68.114` for one on the Mac, even though Caddy runs there too.
 
-The DNS side doesn't change when a service moves: every `.home` name keeps
-resolving to the Dell, where Caddy runs. Only the address in
-`config/Caddyfile` changes.
+The DNS side doesn't change when a service moves: both AdGuards answer every
+`.home` name with the Mac's address (one `*.home` DNS rewrite each), where
+Caddy runs. Only the address in `config/Caddyfile` changes. The Dell's
+firewall lets the Mac reach Backrest on 9898, which Caddy needs.
 
 ## Port: 443, Deliberately Not 80
 
@@ -325,10 +327,10 @@ network, rather than `restart`, could in principle reassign it). If HA
 starts 400ing again after an unrelated Caddy change, re-run the same
 `docker logs` check before assuming the fix regressed some other way.
 
-**Home Assistant runs on the Mac (since 2026-12-18), and Caddy on the Dell.**
-Requests leave the Dell, so Home Assistant sees the Dell's LAN address, and
-`trusted_proxies` includes `192.168.68.110`. If Caddy moves to the Mac later,
-the address changes again.
+**Caddy and Home Assistant both run on the Mac (since 2026-12-18).** Home
+Assistant sees requests coming from Caddy's Docker network, so
+`trusted_proxies` includes `172.16.0.0/12`, which covers Docker's networks.
+It also still lists `192.168.68.110`, from when Caddy ran on the Dell.
 
 **The setting no longer lives in `configuration.yaml`.** Home Assistant moved
 its `http` settings into `config/.storage/http`, where `trusted_proxies` is a

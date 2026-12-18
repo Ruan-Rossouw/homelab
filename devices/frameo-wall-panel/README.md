@@ -133,11 +133,11 @@ frame can no longer reach the internet.
 
 The router (a TP-Link Deco) cannot restrict one device's outbound traffic, so
 the frame does it itself: `firewall.sh` (stored on the frame at
-`/data/local/wp-firewall.sh`) allows over Wi-Fi only the Dell
-(`192.168.68.110`: Caddy, Home Assistant, Jellyfin, AdGuard DNS), the router,
-DHCP and NTP, and drops everything else, IPv6 included. Moving Home Assistant
-to the Mac needs no change here, because the panel reaches it through Caddy on
-the Dell. Moving Caddy would: `192.168.68.114` must be allowed first. The rules vanish on
+`/data/local/wp-firewall.sh`) allows over Wi-Fi only the two homelab
+machines (`192.168.68.114`, the Mac: Caddy, Home Assistant, AdGuard DNS;
+`192.168.68.110`, the Dell: Jellyfin, AdGuard DNS), the router, DHCP and NTP,
+and drops everything else, IPv6 included. The Mac was added on 2026-12-18,
+when Caddy moved there. The rules vanish on
 reboot; the `wall_panel_firewall` automation in
 `services/home-assistant/packages/wall_panel_power.yaml` re-applies them when
 the frame reconnects. To change the rules, edit `firewall.sh` and push it to
