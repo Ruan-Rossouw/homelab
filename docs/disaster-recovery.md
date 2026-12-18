@@ -16,6 +16,9 @@ and on ZimaOS. Anything else that is unproven is marked below.
 | **The Dell (primary node)**, `192.168.68.110` | The Dell's own `.home` names (Portainer, Backrest, media), remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Home Assistant, Grafana and the other names on the Mac, Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
 | **The Mac (second node)**, `192.168.68.114` | Every `.home` name (Caddy), Home Assistant, Prometheus, Grafana and all alerts, Uptime Kuma, the second DNS server | Everything on the Dell, including DNS | The Mac's own Backblaze B2 bucket, up to the last 02:00 run |
 
+The VPS, once built, is a third case: nothing at home stops, but everything
+shared outside the house goes offline. See [Losing the VPS](#losing-the-vps).
+
 Go to [Losing the Dell](#losing-the-dell) or
 [Losing the Mac](#losing-the-mac). If both are gone (fire, theft, flood),
 recover the Dell first, then the Mac.
@@ -294,3 +297,16 @@ docker compose logs --tail 20
   Prometheus shows both machines' node-exporter and cAdvisor as up.
 
 Then install auto-deploy: see [`second-node.md`](second-node.md#auto-deploy).
+
+## Losing the VPS
+
+**Planned; the VPS isn't built yet.** Nothing at home stops: DNS, Home
+Assistant, monitoring and the Tailscale route in all keep working. What goes
+away is every link, share and published page for people outside the house.
+
+The steps, and what is and isn't backed up, are in
+[`vps.md`](vps.md#rebuild-order). In short: make a new VPS, apply its setup,
+clone this repo, paste `.env` back from the password manager, restore
+Pangolin's database if there is a backup (there isn't one yet; without it the
+site and resources are made again and the Mac's Newt gets a new ID and secret),
+and update the DNS records if the address changed.
