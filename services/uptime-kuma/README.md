@@ -210,8 +210,8 @@ is down (see
 the Dell's services disappear. Before the move on 2026-12-17 both were on the
 Dell, so a Dell outage was silent.
 
-**If the Mac goes down, nothing tells you at the moment.** From the morning of
-2026-12-18, a Grafana rule on the Dell did. Grafana and Prometheus moved to the
-Mac that afternoon, so they go down with it too. The planned fix is an
-*external* heartbeat (for example healthchecks.io), which would also cover
-power or internet failing for the whole house.
+**If the Mac goes down, healthchecks.io tells you.** Grafana and Prometheus
+run on the Mac too, so they go down with it. An outside heartbeat pings
+healthchecks.io every 5 minutes and stops when the Mac, the power or the
+internet does. It also reports Uptime Kuma itself not answering (see
+[`docs/second-node.md`](../../docs/second-node.md#heartbeat)).

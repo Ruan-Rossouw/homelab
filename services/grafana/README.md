@@ -176,13 +176,13 @@ data from the Dell.
 | Disk SMART Health Failed | a drive reports overall SMART status FAILED for 1min | No drive here has RAID behind it |
 | Disk SMART Reallocated/Pending Sectors Detected | either count above 0 for 1min | Early warning, before an outright SMART failure. SATA drives only, not NVMe |
 | Homelab Auto-Deploy Failed | the last auto-deploy run failed, for 1min | A merge to `main` goes live without anyone watching. Covers the Mac now, and the Dell once auto-deploy is installed there |
-| Node Unreachable | Prometheus can't reach a machine's node-exporter for 5min | Since Grafana moved to the Mac, this reports the Dell. Nothing here can report the Mac itself going down |
+| Node Unreachable | Prometheus can't reach a machine's node-exporter for 5min | Since Grafana moved to the Mac, this reports the Dell. The Mac going down is reported by the outside heartbeat (`docs/second-node.md`) |
 | Homelab Backup Failed | the last run of `homelab-backup.service` failed, for 1min | The Mac's nightly backup (`docs/backup.md`). The Dell's Backrest doesn't write this metric |
 | Homelab Backup Overdue | no successful backup run for 26h | Catches a timer that stopped running, which "failed" can't |
 
-Grafana, Prometheus and Uptime Kuma all run on the Mac, so if the Mac goes
-down, nothing reports it. An outside heartbeat (for example healthchecks.io)
-is the planned fix.
+Grafana, Prometheus and Uptime Kuma all run on the Mac, so they can't report
+the Mac going down. An outside heartbeat to healthchecks.io does (see
+[`docs/second-node.md`](../../docs/second-node.md#heartbeat)).
 
 **Contact point uses ntfy's native JSON publish API directly**
 (`url: https://ntfy.sh`, structured `payload.template` producing ntfy's

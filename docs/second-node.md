@@ -15,9 +15,8 @@ monitoring live here so that media or disk trouble there doesn't take them
 down. Caddy on the Dell still serves `home-assistant.home` and
 `grafana.home`.
 
-**Nothing reports the Mac itself going down yet.** Uptime Kuma and Grafana
-both run here. An outside check (a heartbeat to a service such as
-healthchecks.io) is the planned fix.
+**An outside heartbeat reports the Mac going down.** Uptime Kuma and Grafana
+both run here, so they can't. See [Heartbeat](#heartbeat).
 
 Each service deploys from `services/<name>/compose.yml`, the same files the
 Dell uses. The settings below live outside Git and must be recreated on a
@@ -165,6 +164,40 @@ sudo systemctl enable --now homelab-backup.timer
 
 Check it later with `systemctl list-timers homelab-backup.timer` and
 `journalctl -u homelab-backup.service`.
+
+## Heartbeat
+
+Every 5 minutes, `homelab-heartbeat.timer` checks that Prometheus, Grafana,
+Uptime Kuma, Home Assistant and AdGuard's DNS answer on this machine, then
+pings a check on [healthchecks.io](https://healthchecks.io):
+`scripts/second-node-heartbeat/`.
+
+- **Pings stop** when the Mac is off or frozen, or the house has lost power or
+  internet. healthchecks.io alerts once its grace time has passed.
+- **A failed service** is reported straight away, naming what failed, after one
+  retry 30 seconds later.
+- **During the nightly backup or an auto-deploy,** a failure isn't reported,
+  because those stop containers on purpose for a moment. The next run, 5
+  minutes later, checks again.
+
+**On healthchecks.io:** create a check with period 5 minutes and grace time 10
+minutes. Alerts go to the account's email; add the ntfy integration to get
+them on the phone too.
+
+**On the Mac:** the ping URL goes in a file only root can read, since anyone
+with it can send pings. Then install the timer:
+
+```bash
+sudo install -d -m 700 /etc/homelab-heartbeat
+sudo install -m 600 /dev/null /etc/homelab-heartbeat/heartbeat.env
+sudo nano /etc/homelab-heartbeat/heartbeat.env   # HEARTBEAT_URL=https://hc-ping.com/<uuid>
+cd /DATA/Infrastructure/homelab/scripts/second-node-heartbeat
+sudo cp homelab-heartbeat.service homelab-heartbeat.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-heartbeat.timer
+```
+
+Check it with `journalctl -u homelab-heartbeat.service`.
 
 ## Auto-Deploy
 
