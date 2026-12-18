@@ -1,0 +1,11 @@
+[Unit]
+Description=Check this node's key services and ping healthchecks.io
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ruan
+EnvironmentFile=/etc/homelab-heartbeat/heartbeat.env
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/second-node-heartbeat/heartbeat.sh
+TimeoutStartSec=3min

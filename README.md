@@ -80,7 +80,7 @@ the Dell's move from ZimaOS to Ubuntu, and the arrival of the Mac.
   the Dell once its internal disk has gone a week without a fault.
 - **Backups:** each machine backs up to its own Backblaze B2 bucket every
   night. Local backups to the Dell's USB drive are off.
-- **Next:** an outside check that reports the Mac going down, then the media
+- **Next:** move Caddy to the Mac and add Tailscale there, then bring the media
   services and file sharing back on the Dell.
 
 See [`docs/roadmap.md`](docs/roadmap.md) for the full phase breakdown.
