@@ -57,9 +57,10 @@ docker compose up -d
 The `AppData` directory is created explicitly rather than left for Docker to
 auto-create on first mount — same habit established with Portainer.
 
-**Not backed up yet.** Backrest runs on the Dell and covers only the Dell's
-data, so the Mac's copy of `/DATA/AppData/uptime-kuma` has no backup as of
-2026-12-17.
+**Backed up nightly by the Mac's own backup**, not by Backrest on the Dell.
+Uptime Kuma is stopped for the few seconds the backup takes, so its database
+is copied whole (see
+[`docs/backup.md`](../../docs/backup.md#the-mac-second-node)).
 
 ## First Run
 
@@ -209,11 +210,10 @@ is down (see
 the Dell's services disappear. Before the move on 2026-12-17 both were on the
 Dell, so a Dell outage was silent.
 
-**If the Mac goes down, nothing is set up to tell you.** Uptime Kuma goes down with it,
-and none of Grafana's alert rules on the Dell check whether the Mac is
-reachable. The same is true if only the Uptime Kuma container stops, or if
-power or internet fails for the whole house.
+**If the Mac goes down, Grafana tells you.** Uptime Kuma goes down with it,
+so a Grafana rule on the Dell, "Second Node (Mac) Unreachable", fires when
+Prometheus can't reach the Mac for 5 minutes (added 2026-12-18).
 
-Two possible fixes, neither built: a Grafana rule on the Dell that fires when
-Prometheus can't reach the Mac, or an *external* check from outside the house
-for the case where both machines are gone.
+Still not covered: only the Uptime Kuma container stopping while the Mac stays
+up, and power or internet failing for the whole house. The second needs an
+*external* check from outside the house.

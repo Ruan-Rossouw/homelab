@@ -4,23 +4,21 @@ This document answers: **what is backed up, how, and how often?** For what to
 do if a server is lost, see [`disaster-recovery.md`](disaster-recovery.md).
 For where the data physically lives, see [`storage.md`](storage.md).
 
-## Current State (2026-12-17)
+## Current State
+
+As of 2026-12-18.
 
 | Data | Backblaze B2 (offsite) | Local USB drive |
 |---|---|---|
 | The Dell's `/DATA/AppData` | Nightly at 01:00; the 2026-12-17 run succeeded | Old copy only, not updated since about 2026-12-15 |
 | The Dell's `/DATA/Media` | In the plan as of July 2026; not rechecked since the move to Ubuntu | Old copy only, not updated since about 2026-12-15 |
-| The Mac's `/DATA/AppData` (Uptime Kuma, the second AdGuard) | **None** | **None** |
+| The Mac's `/DATA/AppData` (Uptime Kuma, the second AdGuard) | Nightly at 02:00, to its own bucket, since 2026-12-18 | None |
 
 - **Local backups are off.** `/DATA/Backup` has been mounted read-only since
   the Dell (primary node) moved from ZimaOS to Ubuntu. See
   [`storage.md`](storage.md#the-usb-drives-are-read-only).
-- **The Mac (second node) has no backup yet.** The Dell still has Uptime
-  Kuma's data from before it moved on 2026-12-17, but that copy no longer
-  changes.
-- **This blocks moving Home Assistant to the Mac.** Today its data is covered
-  by the Dell's nightly run. On the Mac it would have no backup, so the Mac's
-  backup comes first.
+- **The Mac (second node) has its own backup**, separate from the Dell's.
+  See [The Mac (Second Node)](#the-mac-second-node).
 
 ### 3-2-1 Status
 
@@ -29,7 +27,7 @@ The 3-2-1 rule asks for three copies, on two kinds of media, with one offsite.
 
 - **The Dell's AppData** has two current copies: the live one and Backblaze.
   The offsite part holds; the third copy is out of date.
-- **The Mac's data** has one copy, the live one.
+- **The Mac's data** has two copies: the live one and Backblaze.
 
 It was met for the Dell from 2026-07-28 until the move to Ubuntu, apart from
 about 10 days in September when the local backup silently stopped (see the
@@ -52,7 +50,7 @@ service in this repo is deployed.
 
 ## What's Backed Up
 
-Both from the Dell only:
+From the Dell (for the Mac, see [The Mac (Second Node)](#the-mac-second-node)):
 
 - **`/DATA/AppData`** — persistent state for every service on the Dell,
   including the ones that are currently stopped.
@@ -129,6 +127,42 @@ backup drive, with headroom for restic's deduplication (unchanged files
 across snapshots cost close to nothing after the first backup, so this is
 far cheaper than 17 full copies). Revisit if data volume grows substantially,
 for example if Immich is ever deployed.
+
+## The Mac (Second Node)
+
+The Mac doesn't run Backrest. A script and a nightly systemd timer run restic
+in a container, the way the Dell did before Backrest:
+`scripts/second-node-backup/`. Nothing runs between backups, and the whole
+setup is in Git. Setup steps are in
+[`second-node.md`](second-node.md#backup).
+
+| | |
+|---|---|
+| What | The Mac's `/DATA/AppData` (stored as `/data/appdata`) |
+| Where | Its own Backblaze B2 bucket, separate from the Dell's |
+| When | Nightly at 02:00, after the Dell's 01:00 run |
+| Retention | 7 daily / 4 weekly / 6 monthly, the same as the Dell |
+| Check | `restic check` every Sunday, after the backup |
+
+- **Its own bucket, key and password.** The application key can reach only
+  the Mac's bucket, so a mistake or compromise on the Mac can't delete the
+  Dell's backups. The repository password is different from the Dell's, and
+  both are in the password manager, with the key.
+- **Consistent databases.** Uptime Kuma is stopped for the few seconds the
+  backup takes and started again straight after, even if the backup fails.
+  Home Assistant isn't stopped: its database may be caught mid-write, but its
+  own nightly backups in the same folder are consistent.
+- **Alerts.** The script writes `homelab_backup_failed` and
+  `homelab_backup_last_success_timestamp_seconds` to node-exporter's textfile
+  folder. Grafana alerts when a run fails, or when no run has succeeded for
+  26 hours.
+
+Look at the repository from the Mac, without changing anything:
+
+```bash
+cd /DATA/Infrastructure/homelab
+sudo bash scripts/second-node-backup/backup.sh restic snapshots
+```
 
 ## Verified Working (2026-07-28, B2 offsite)
 
@@ -318,7 +352,7 @@ fix scoped to alert-wording clarity. Revisit if this recurs.
   directory has been restored from it, but it hasn't had a full `--read-data`
   check or a full restore. No restore has been tested since the move to
   Ubuntu.
-- **The Mac isn't covered.** See [Current State](#current-state-2026-12-17).
+- **The Mac isn't covered.** See [Current State](#current-state).
 - **File-level backup, not application-consistent.** `AppData` includes live
   databases (Home Assistant's and Grafana's SQLite, Portainer's BoltDB,
   Tailscale's state) that restic copies as plain files while they're in use. A

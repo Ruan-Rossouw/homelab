@@ -31,10 +31,9 @@ ZimaOS until about 2026-12-15.
 
 **Next, in order:**
 
-1. Back up the Mac. It holds live data (Uptime Kuma and AdGuard) and has no
-   backup yet.
-2. Move Home Assistant to the Mac.
-3. Perhaps move Prometheus and Grafana, then Caddy.
+1. Move Home Assistant to the Mac. The Mac has had its own nightly backup since
+   2026-12-18.
+2. Perhaps move Prometheus and Grafana, then Caddy.
 
 **Alongside that, on the Dell:**
 

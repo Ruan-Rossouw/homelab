@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up this node's /DATA/AppData to Backblaze B2
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/second-node-backup/backup.sh
+TimeoutStartSec=2h

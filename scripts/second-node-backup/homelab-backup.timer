@@ -1,0 +1,10 @@
+[Unit]
+Description=Run homelab-backup.service every night at 02:00
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -114,6 +114,51 @@ git config core.sshCommand "ssh -i ~/.ssh/homelab_deploy -o IdentitiesOnly=yes"
 git remote set-url --push origin git@github.com:Ruan-Rossouw/homelab.git
 ```
 
+## Backup
+
+A nightly timer backs up `/DATA/AppData` to the Mac's own Backblaze B2 bucket.
+How it works and why: [`backup.md`](backup.md#the-mac-second-node).
+
+**In Backblaze:**
+
+1. Create a private bucket. Set its lifecycle to **Keep only the last version
+   of the file**, so files that restic deletes don't stay billed.
+2. Create an application key with access to that bucket only, read and write.
+3. Save the key ID, the application key and a new repository password in the
+   password manager. Without the repository password, the backup can't be
+   read.
+
+**On the Mac**, put them in a file only root can read. No quotes, and no
+spaces around `=`:
+
+```bash
+sudo install -d -m 700 /etc/homelab-backup
+sudo install -m 600 /dev/null /etc/homelab-backup/restic.env
+sudo nano /etc/homelab-backup/restic.env
+```
+
+```text
+RESTIC_REPOSITORY=b2:<bucket name>:/
+RESTIC_PASSWORD=<repository password>
+B2_ACCOUNT_ID=<keyID>
+B2_ACCOUNT_KEY=<applicationKey>
+```
+
+Create the repository (once, on a new bucket only), run a first backup, then
+install the timer:
+
+```bash
+cd /DATA/Infrastructure/homelab/scripts/second-node-backup
+sudo bash backup.sh restic init
+sudo bash backup.sh
+sudo cp homelab-backup.service homelab-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now homelab-backup.timer
+```
+
+Check it later with `systemctl list-timers homelab-backup.timer` and
+`journalctl -u homelab-backup.service`.
+
 ## Auto-Deploy
 
 A timer checks `main` every five minutes and redeploys what changed. Both
