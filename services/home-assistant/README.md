@@ -121,9 +121,9 @@ that media or disk trouble on the Dell doesn't take it down. The Dell's
 stopped copy and its data are kept as a fallback. Things that depend on where
 it runs:
 
-- **Caddy** stays on the Dell. `home-assistant.home` points to
-  `192.168.68.114:8123`, and Home Assistant trusts the Dell's address as a
-  proxy. That setting is in `config/.storage/http` (`trusted_proxies`), not
+- **Caddy** runs on the Mac too, since 2026-12-18. `home-assistant.home`
+  points to `192.168.68.114:8123`, and Home Assistant trusts Docker's
+  networks (`172.16.0.0/12`) as a proxy. That setting is in `config/.storage/http` (`trusted_proxies`), not
   in `configuration.yaml`, since Home Assistant moved its `http` settings
   there.
 - **Jellyfin details:** `packages/jellyfin_now_playing.yaml` reads Jellyfin at
@@ -136,8 +136,9 @@ it runs:
 - **Backups:** the Mac's nightly backup (see
   [`docs/backup.md`](../../docs/backup.md#the-mac-second-node)).
 
-The wall panel needed no change: it loads `https://home-assistant.home`,
-which still goes through Caddy on the Dell.
+The wall panel loads `https://home-assistant.home`, through Caddy on the Mac.
+Its own firewall allows both machines (see
+[`devices/frameo-wall-panel/README.md`](../../devices/frameo-wall-panel/README.md)).
 
 ## Stage 1: Platform Proven Working (2026-07-28)
 
