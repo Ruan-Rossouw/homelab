@@ -346,6 +346,8 @@ fix scoped to alert-wording clarity. Revisit if this recurs.
 
 ## Known Limitations
 
+- **The VPS isn't backed up.** It isn't built yet either. Pangolin's database
+  would be the thing to protect; see [`vps.md`](vps.md#backup).
 - **The offsite copy is the only current backup, and it's only partially
   verified.** See "Verified Working (2026-07-28, B2 offsite)" above for what
   was and wasn't checked, and why. It's structurally sound and one real

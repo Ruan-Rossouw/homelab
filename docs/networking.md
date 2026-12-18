@@ -44,9 +44,12 @@ two-router-configs-to-keep-in-sync situation that setup implied.
 
 - No inbound WAN access is configured — nothing on this network is
   port-forwarded from the internet today, and that's a deliberate default,
-  not just an unconfigured gap. One service was deliberately given a public
-  address another way: Jellyfin, through Tailscale Funnel (2026-08-01, see
-  `services/tailscale/README.md`). Jellyfin isn't running at the moment.
+  not just an unconfigured gap. The connection is also behind CGNAT, so
+  there's no public address to forward from. One service was deliberately
+  given a public address another way: Jellyfin, through Tailscale Funnel
+  (2026-08-01, see `services/tailscale/README.md`). Jellyfin isn't running at
+  the moment. **Planned:** a public web address for sharing files and media,
+  through a VPS. See [Public Access](#public-access-planned) below.
 - **Remote access is live via Tailscale** (`services/tailscale/`), which runs
   on the Dell only, with `network_mode: host`, so every service on the Dell —
   not just Tailscale itself — is reachable at its tailnet address. Verified
@@ -82,6 +85,37 @@ authenticated devices rather than a port being open. This is a standing
 security decision, not an implementation detail — future services should
 assume they'll be reached over Tailscale, not by forwarding a port on the
 Deco.
+
+## Public Access (Planned)
+
+Decided on 2026-12-18; not built yet. The home connection is behind CGNAT, so
+nothing on the internet can start a connection to the house. Public access
+therefore runs the other way: the Mac makes an outbound WireGuard tunnel to a
+VPS, and the VPS is the public face.
+
+```text
+friend's browser ──HTTPS──▶ VPS (Pangolin: Traefik + login)
+                               ▲
+                               │ WireGuard tunnel, started from home
+                               │
+                          Newt on the Mac ──LAN──▶ File Browser, Jellyfin (the Dell)
+```
+
+- **What changes at home:** one container (`services/newt/`) on the Mac, making
+  outbound connections only. Still nothing is port-forwarded.
+- **What is public:** only what's defined as a resource in Pangolin. Today that
+  would be File Browser (`services/file-browser/`, Dell port 8097), and later
+  Jellyfin. Home Assistant and SMB are deliberately left out.
+- **Names:** a separate domain, with DNS on Cloudflare in DNS-only mode.
+  Resources are subdomains pointing at the VPS. The `.home` names and the
+  mkcert certificates are for the LAN and don't change.
+- **Tailscale is unchanged.** It stays the way in for the household's own
+  devices. The VPS joins the tailnet only so it can be administered, with a tag
+  and no grants outward, so it can't reach the house over Tailscale.
+
+Setup, hardening and the order to do it in are in [`vps.md`](vps.md). The
+services are in `services/pangolin/`, `services/newt/` and
+`services/file-browser/`.
 
 ## Second Node Network Buildout
 
@@ -215,6 +249,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | 7889 | Trailarr | Dell | Stopped |
 | 8080 | cAdvisor | Both | Running |
 | 8096 | Jellyfin | Dell | Stopped |
+| 8097 | File Browser | Dell | Not deployed yet (planned, see Public Access) |
 | 8099 | Jellyfin versions (webhook) | Dell | Running |
 | 8123 | Home Assistant | Mac | Running (moved from the Dell on 2026-12-18) |
 | 8192 | Byparr | Dell | Stopped |

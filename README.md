@@ -14,12 +14,14 @@ documentation.
 ## The Machines
 
 Two old laptops, both running Ubuntu Server 26.04 LTS and plain Docker
-Compose:
+Compose, plus (planned) a small rented VPS that is the only thing exposed to
+the internet:
 
 | Machine | Address | Runs |
 |---|---|---|
 | **The Dell** (primary node), Inspiron 3580 | `192.168.68.110` | AdGuard Home (primary DNS), Portainer, Tailscale, Backrest, node-exporter, cAdvisor |
 | **The Mac** (second node), 2013 MacBook Pro | `192.168.68.114` | AdGuard Home (secondary DNS), Caddy, Home Assistant, Prometheus, Grafana, Uptime Kuma, node-exporter, cAdvisor |
+| **The VPS** (planned), Vultr Johannesburg | Public; not recorded here | Pangolin, the public edge. See [`docs/vps.md`](docs/vps.md) |
 
 The Dell ran ZimaOS until about 2026-12-15. The media services haven't been
 started again since that move; see [Status](#status).
@@ -66,6 +68,7 @@ homelab/
 | [`secrets.md`](docs/secrets.md) | How are secrets stored, and how do they reach a container? |
 | [`primary-node.md`](docs/primary-node.md) | What's set up by hand on the Dell, and how do we rebuild it? |
 | [`second-node.md`](docs/second-node.md) | What's set up by hand on the Mac, and how do we rebuild it? |
+| [`vps.md`](docs/vps.md) | What's set up by hand on the VPS, and how do we rebuild it? |
 | [`zimaos.md`](docs/zimaos.md) | Historical: how did the Dell work when it ran ZimaOS? |
 
 ## Status
@@ -80,6 +83,10 @@ the Dell's move from ZimaOS to Ubuntu, and the arrival of the Mac.
   the Dell once its internal disk has gone a week without a fault.
 - **Backups:** each machine backs up to its own Backblaze B2 bucket every
   night. Local backups to the Dell's USB drive are off.
+- **In progress:** sharing files and media with people outside the house
+  through Pangolin on a VPS, because the home connection is behind CGNAT. The
+  service files and the setup guide are written, and none of it has been built
+  yet. See [`docs/vps.md`](docs/vps.md).
 - **Next:** add Tailscale on the Mac, then bring the media
   services and file sharing back on the Dell.
 
