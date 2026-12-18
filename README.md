@@ -18,8 +18,8 @@ Compose:
 
 | Machine | Address | Runs |
 |---|---|---|
-| **The Dell** (primary node), Inspiron 3580 | `192.168.68.110` | AdGuard Home (primary DNS), Home Assistant, Prometheus, Grafana, Portainer, Caddy, Tailscale, Backrest, node-exporter, cAdvisor |
-| **The Mac** (second node), 2013 MacBook Pro | `192.168.68.114` | AdGuard Home (secondary DNS), Uptime Kuma, node-exporter, cAdvisor |
+| **The Dell** (primary node), Inspiron 3580 | `192.168.68.110` | AdGuard Home (primary DNS), Prometheus, Grafana, Portainer, Caddy, Tailscale, Backrest, node-exporter, cAdvisor |
+| **The Mac** (second node), 2013 MacBook Pro | `192.168.68.114` | AdGuard Home (secondary DNS), Home Assistant, Uptime Kuma, node-exporter, cAdvisor |
 
 The Dell ran ZimaOS until about 2026-12-15. The media services haven't been
 started again since that move; see [Status](#status).
@@ -80,6 +80,6 @@ the Dell's move from ZimaOS to Ubuntu, and the arrival of the Mac.
   the Dell once its internal disk has gone a week without a fault.
 - **Backups:** each machine backs up to its own Backblaze B2 bucket every
   night. Local backups to the Dell's USB drive are off.
-- **Next:** move Home Assistant to the Mac.
+- **Next:** perhaps move Prometheus and Grafana to the Mac, then Caddy.
 
 See [`docs/roadmap.md`](docs/roadmap.md) for the full phase breakdown.
