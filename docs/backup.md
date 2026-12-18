@@ -12,7 +12,7 @@ As of 2026-12-18.
 |---|---|---|
 | The Dell's `/DATA/AppData` | Nightly at 01:00; the 2026-12-17 run succeeded | Old copy only, not updated since about 2026-12-15 |
 | The Dell's `/DATA/Media` | In the plan as of July 2026; not rechecked since the move to Ubuntu | Old copy only, not updated since about 2026-12-15 |
-| The Mac's `/DATA/AppData` (Uptime Kuma, the second AdGuard) | Nightly at 02:00, to its own bucket, since 2026-12-18 | None |
+| The Mac's `/DATA/AppData` (Home Assistant, Uptime Kuma, the second AdGuard) | Nightly at 02:00, to its own bucket, since 2026-12-18 | None |
 
 - **Local backups are off.** `/DATA/Backup` has been mounted read-only since
   the Dell (primary node) moved from ZimaOS to Ubuntu. See

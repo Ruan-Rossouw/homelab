@@ -13,8 +13,8 @@ and on ZimaOS. Anything else that is unproven is marked below.
 
 | | What stops | What keeps working | Where its data is |
 |---|---|---|---|
-| **The Dell (primary node)**, `192.168.68.110` | Home Assistant, all `.home` names, Prometheus and Grafana, remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
-| **The Mac (second node)**, `192.168.68.114` | Uptime Kuma, the second DNS server | Everything on the Dell, including DNS and Grafana alerts | The Mac's own Backblaze B2 bucket, up to the last 02:00 run |
+| **The Dell (primary node)**, `192.168.68.110` | All `.home` names (Home Assistant itself keeps running on the Mac), Prometheus and Grafana, remote access through Tailscale, the nightly backup | Internet and DNS (through the Mac), Uptime Kuma and its alerts | Backblaze B2, up to the last 01:00 run |
+| **The Mac (second node)**, `192.168.68.114` | Home Assistant, Uptime Kuma, the second DNS server | Everything on the Dell, including DNS and Grafana alerts | The Mac's own Backblaze B2 bucket, up to the last 02:00 run |
 
 Go to [Losing the Dell](#losing-the-dell) or
 [Losing the Mac](#losing-the-mac). If both are gone (fire, theft, flood),
@@ -170,8 +170,7 @@ This step can wait. Nothing in step 6 needs the media library except Backrest.
    scripts/secrets-decrypt.sh grafana
    ```
 
-2. Start the services in this order: AdGuard, Caddy, Home Assistant,
-   Tailscale, node-exporter, cAdvisor, Prometheus, Grafana, Portainer. For
+2. Start the services in this order: AdGuard, Caddy, Tailscale, node-exporter, cAdvisor, Prometheus, Grafana, Portainer. For
    each one:
 
    ```bash
@@ -184,16 +183,14 @@ This step can wait. Nothing in step 6 needs the media library except Backrest.
    error usually means wrong ownership; see
    [`storage.md`](storage.md#appdata-permissions-non-root-containers-need-an-explicit-chown).
 
-**Leave Uptime Kuma off on the Dell.** Its restored data is an old copy; the
-live one is on the Mac. Leave off anything else that wasn't running before
+**Leave Uptime Kuma and Home Assistant off on the Dell.** Their restored data
+is an old copy; the live ones are on the Mac. Leave off anything else that wasn't running before
 the failure: its data is restored too, but it doesn't need to start.
 
 ### 7. Check the Result
 
 - A device on the network can open a website and a `.home` name.
-- Home Assistant opens with its history, devices and automations. Databases
-  are copied while in use, so one may come back damaged. If Home Assistant's
-  does, try an older snapshot or a backup from its own backups folder.
+- `https://home-assistant.home` opens Home Assistant on the Mac again.
 - Grafana opens with its dashboards, and its alerts aren't firing.
 - Uptime Kuma on the Mac shows the Dell's services as up.
 
@@ -275,7 +272,8 @@ configuration (`/DATA/AppData/adguard/conf`). Copy them from the Dell with
 
 ### 4. Start the Services
 
-For each of `adguard`, `uptime-kuma`, `node-exporter` and `cadvisor`:
+For each of `adguard`, `uptime-kuma`, `home-assistant`, `node-exporter` and
+`cadvisor`:
 
 ```bash
 cd /DATA/Infrastructure/homelab/services/<name>
@@ -289,6 +287,10 @@ docker compose logs --tail 20
   device.
 - Uptime Kuma opens at `http://192.168.68.114:3001`, its monitors are up, and
   a test notification arrives.
+- Home Assistant opens at `http://192.168.68.114:8123` with its history,
+  devices and automations. Its database is copied while in use, so it may
+  come back damaged. If it does, restore from a backup in its own `backups`
+  folder, which is in the same snapshot.
 - Prometheus on the Dell shows the Mac's node-exporter and cAdvisor as up.
 
 Then install auto-deploy: see [`second-node.md`](second-node.md#auto-deploy).

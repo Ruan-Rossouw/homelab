@@ -48,9 +48,8 @@ The split follows from what each machine is:
 | The Dell | Media, file sharing, backups | The external drives are attached to it |
 | The Mac | Small, steady services that should outlive a Dell fault | It has an SSD, but only 228 GB of it, and half the CPU threads |
 
-Home Assistant is planned to move to the Mac next, then perhaps Prometheus and
-Grafana, then Caddy. The Mac needs a backup first. None of that has happened
-yet; see [`roadmap.md`](roadmap.md) for the order and
+Home Assistant moved to the Mac on 2026-12-18, once the Mac had its own
+backup. Prometheus and Grafana, then Caddy, may follow; see [`roadmap.md`](roadmap.md) for the order and
 [`networking.md`](networking.md#port-map) for what runs where today.
 
 **The nodes are deliberately independent.** This is two Docker Compose hosts,

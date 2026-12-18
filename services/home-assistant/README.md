@@ -114,26 +114,29 @@ Remote access works the same way it does for every other service here:
 reachable over Tailscale at the server's tailnet address, no extra
 configuration needed (`docs/networking.md`).
 
-## Planned: Move to the Mac
+## Runs on the Mac (Since 2026-12-18)
 
-Not done as of 2026-12-17. The Mac needs its own backups first. These depend
-on which machine Home Assistant runs on, and must change in the same step:
+Home Assistant moved from the Dell to the Mac (second node) on 2026-12-18, so
+that media or disk trouble on the Dell doesn't take it down. The Dell's
+stopped copy and its data are kept as a fallback. Things that depend on where
+it runs:
 
-- **Caddy:** `home-assistant.home` must point to `192.168.68.114`, and
-  `trusted_proxies` in `configuration.yaml` must list the Dell's address (see
-  [`services/caddy/README.md`](../caddy/README.md#known-issue-home-assistant-400s-on-its-own-trusted-proxy-check)).
+- **Caddy** stays on the Dell. `home-assistant.home` points to
+  `192.168.68.114:8123`, and Home Assistant trusts the Dell's address as a
+  proxy. That setting is in `config/.storage/http` (`trusted_proxies`), not
+  in `configuration.yaml`, since Home Assistant moved its `http` settings
+  there.
 - **Jellyfin details:** `packages/jellyfin_now_playing.yaml` reads Jellyfin at
-  `localhost:8096`. Jellyfin stays on the Dell, so that must become
-  `192.168.68.110:8096`.
-- **Printer report:** `printer-keepalive/report.py` reads Prometheus at
-  `localhost:9090`, which must become `192.168.68.110:9090` unless Prometheus
-  moves too. The Dell's firewall already lets the Mac through.
-- **Auto-deploy:** move `home-assistant` from the Dell's list to the Mac's in
-  `scripts/second-node-deploy/deploy.sh`.
-- **Uptime Kuma:** change the monitor's target.
+  `192.168.68.110:8096`. It is turned off (`.yaml.off`) while Jellyfin is
+  stopped. The Dell's firewall must let the Mac reach port 8096 when Jellyfin
+  returns.
+- **Printer report:** `printer-keepalive/report.py` reads Prometheus on the
+  Dell, at `192.168.68.110:9090`.
+- **Backups:** the Mac's nightly backup (see
+  [`docs/backup.md`](../../docs/backup.md#the-mac-second-node)).
 
-The wall panel needs no change: it loads `https://home-assistant.home`, which
-still goes to Caddy on the Dell.
+The wall panel needed no change: it loads `https://home-assistant.home`,
+which still goes through Caddy on the Dell.
 
 ## Stage 1: Platform Proven Working (2026-07-28)
 
@@ -627,9 +630,8 @@ After copying a changed package, `template.reload` (Developer Tools → YAML →
 ### Deploying cards and packages
 
 Both machines share one auto-deploy script (see
-[`docs/second-node.md`](../../docs/second-node.md#auto-deploy)). **It isn't
-installed on the Dell yet (2026-12-17)**, so for now a merge to `main` doesn't
-reach Home Assistant by itself. On the Dell, run:
+[`docs/second-node.md`](../../docs/second-node.md#auto-deploy)). It is installed on the Mac, so a merge to `main` reaches Home Assistant by
+itself within five minutes. To copy the files by hand, run this on the Mac:
 
 ```bash
 cd /DATA/Infrastructure/homelab

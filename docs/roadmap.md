@@ -31,9 +31,8 @@ ZimaOS until about 2026-12-15.
 
 **Next, in order:**
 
-1. Move Home Assistant to the Mac. The Mac has had its own nightly backup since
-   2026-12-18.
-2. Perhaps move Prometheus and Grafana, then Caddy.
+1. Perhaps move Prometheus and Grafana to the Mac, then Caddy. Home Assistant
+   moved there on 2026-12-18, the day the Mac's own backup started.
 
 **Alongside that, on the Dell:**
 

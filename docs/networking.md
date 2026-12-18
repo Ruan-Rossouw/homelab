@@ -213,7 +213,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | 7889 | Trailarr | Dell | Stopped |
 | 8080 | cAdvisor | Both | Running |
 | 8096 | Jellyfin | Dell | Stopped |
-| 8123 | Home Assistant | Dell | Running (planned to move to the Mac) |
+| 8123 | Home Assistant | Mac | Running (moved from the Dell on 2026-12-18) |
 | 8192 | Byparr | Dell | Stopped |
 | 8282 | Decypharr | Dell | Stopped |
 | 8989 | Sonarr | Dell | Stopped |
