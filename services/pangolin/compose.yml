@@ -1,0 +1,84 @@
+# Pangolin: the public edge. Runs on the VPS, not on either home machine.
+# See README.md. Config is rendered from config/*.tpl by render-config.sh into
+# /DATA/AppData/pangolin/config before the first start.
+services:
+  pangolin:
+    image: docker.io/fosrl/pangolin:1.28.3
+    container_name: pangolin
+    restart: unless-stopped
+    mem_limit: 1g
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - SERVER_SECRET=${SERVER_SECRET:?set SERVER_SECRET in .env}
+    volumes:
+      - /DATA/AppData/pangolin/config:/app/config
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/api/v1/"]
+      interval: "10s"
+      timeout: "10s"
+      retries: 15
+
+  gerbil:
+    image: docker.io/fosrl/gerbil:1.6.1
+    container_name: gerbil
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      pangolin:
+        condition: service_healthy
+    command:
+      - --reachableAt=http://gerbil:3004
+      - --generateAndSaveKeyTo=/var/config/key
+      - --remoteConfig=http://pangolin:3001/api/v1/
+    volumes:
+      - /DATA/AppData/pangolin/config:/var/config
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    # Traefik shares this container's network (see below), so its ports are
+    # published here.
+    ports:
+      - "51820:51820/udp"
+      - "21820:21820/udp"
+      - "443:443"
+      - "443:443/udp"
+      - "80:80"
+
+  traefik:
+    image: docker.io/traefik:v3.7.23
+    container_name: traefik
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    network_mode: service:gerbil
+    depends_on:
+      pangolin:
+        condition: service_healthy
+    command:
+      - --configFile=/etc/traefik/traefik_config.yml
+    volumes:
+      - /DATA/AppData/pangolin/config/traefik:/etc/traefik:ro
+      - /DATA/AppData/pangolin/config/letsencrypt:/letsencrypt
+      - /DATA/AppData/pangolin/config/traefik/logs:/var/log/traefik

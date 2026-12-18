@@ -1,0 +1,31 @@
+# Stage 2: CrowdSec, as an overlay. Not started until the bouncer key exists.
+#   docker compose -f compose.yml -f compose.crowdsec.yml up -d
+# See README.md, "Stage 2: CrowdSec".
+services:
+  crowdsec:
+    image: docker.io/crowdsecurity/crowdsec:v1.8.3
+    container_name: crowdsec
+    restart: unless-stopped
+    mem_limit: 512m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - GID=1000
+      - COLLECTIONS=crowdsecurity/traefik crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
+      - PARSERS=crowdsecurity/whitelists
+    healthcheck:
+      test: ["CMD", "cscli", "lapi", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - /DATA/AppData/pangolin/config/crowdsec:/etc/crowdsec
+      - /DATA/AppData/pangolin/config/crowdsec/db:/var/lib/crowdsec/data
+      - /DATA/AppData/pangolin/config/traefik/logs:/var/log/traefik:ro
