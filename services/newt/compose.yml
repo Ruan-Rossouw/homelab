@@ -13,8 +13,21 @@ services:
         max-file: "3"
     security_opt:
       - no-new-privileges:true
+    # A fixed network, so the Mac's firewall rule can recognise Newt's traffic
+    # (scripts/second-node-firewall/). Change the subnet or name there too.
+    networks:
+      - newt
     environment:
       - PANGOLIN_ENDPOINT=${PANGOLIN_ENDPOINT:?set PANGOLIN_ENDPOINT in .env}
       - NEWT_ID=${NEWT_ID:?set NEWT_ID in .env}
       - NEWT_SECRET=${NEWT_SECRET:?set NEWT_SECRET in .env}
       - TZ=${TZ:-Africa/Johannesburg}
+
+networks:
+  newt:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-newt
+    ipam:
+      config:
+        - subnet: 172.30.30.0/24

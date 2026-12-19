@@ -17,8 +17,9 @@ Newt reaches the targets that resources in Pangolin point to, by LAN address:
 | Jellyfin (later) | `192.168.68.110:8096` | The Dell |
 
 It follows the same rule as Caddy: reach other services by the host's LAN IP
-and published port, never by container name. Newt itself runs on the Mac's
-Docker bridge network, which can reach the LAN through NAT.
+and published port, never by container name. Newt itself runs on its own
+Docker bridge network (`newt_newt`), which can reach the LAN through NAT, subject
+to the firewall rule below.
 
 **Home Assistant is not published through this**, by choice. SMB is not
 either: see [`docs/vps.md`](../../docs/vps.md#what-is-deliberately-not-published).
@@ -32,11 +33,16 @@ shrink that, in order of effort:
 
 1. **Keep the VPS small and locked down** (see `docs/vps.md`). This is the main
    defence.
-2. **Limit what the Mac lets Newt reach.** A firewall rule on the Mac for the
-   Newt container's traffic, allowing only `192.168.68.110` on ports 8096 and
-   8097 and dropping the rest of the LAN, turns "anything on the LAN" into "two
-   ports". The rule has not been written or tested. It is listed in the
-   [follow-ups](../../docs/vps.md#follow-ups).
+2. **Limit what the Mac lets Newt reach.** Newt runs on its own fixed Docker
+   network (`br-newt`, `172.30.30.0/24`, in `compose.yml`). The script in
+   [`scripts/second-node-firewall/`](../../scripts/second-node-firewall/homelab-newt-firewall)
+   puts rules on that network's traffic: only `192.168.68.110` on ports 8096
+   and 8097 and the public internet, with every other private address and the
+   Mac itself dropped. That turns "anything on the LAN" into "two ports". It is
+   installed by hand (step 7 in [`docs/vps.md`](../../docs/vps.md)) and has to
+   be in place **before Newt is started**. It was tested in a throwaway
+   container, not yet on the live Mac. On the Dell, port 8097 is closed to
+   everything but the Mac in the same step.
 
 ## Container Privileges
 
