@@ -1,6 +1,6 @@
 services:
   prefetcharr:
-    image: phueber/prefetcharr:1.6.2
+    image: phueber/prefetcharr:1.7.1
     container_name: prefetcharr
     restart: unless-stopped
     mem_limit: 128m
