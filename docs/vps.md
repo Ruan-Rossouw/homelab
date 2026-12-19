@@ -62,7 +62,7 @@ is in rand, converted the other way.
 | Domain, `.co.za` (already registered) | 0.56 | 9.92 | R119 a year to renew, VAT included, domains.co.za |
 | Cloudflare DNS | 0 | 0 | Free plan, DNS only |
 | Let's Encrypt certificates | 0 | 0 | |
-| Pangolin Enterprise licence | 0 | 0 | Free for personal use with a key. Whether single sign-on is included is unchecked: see check A. |
+| Pangolin (Community edition) | 0 | 0 | Free and open source. No licence key needed, see check A. |
 | Tailscale | 0 | 0 | Free personal plan, moving to the Mac |
 | **Total** | **about 12.06** | **about 214** | |
 
@@ -476,39 +476,23 @@ never published: they are admin pages and stay on the LAN and Tailscale.
 
 ## Checks to Do Before Ordering
 
-Two things only you can check, because they need your accounts. Neither costs
-anything. Do them first: the answers can change the plan.
+One thing is still to check, because it needs your account (check B). It costs
+nothing. Do it first: the answer can change the plan.
 
-### A. Does the free Pangolin licence include single sign-on?
+### A. Single sign-on and the Pangolin licence: answered
 
-What the docs say (docs.pangolin.net and pangolin.net/pricing, read on
-2026-12-19): the self-hosted Enterprise Edition is **free for personal,
-non-commercial use**, but needs a licence key, and the key is requested through
-a free Pangolin Cloud account. The docs say the "Self-Hosted pricing
-comparison" is the source of truth for which features each plan includes, and
-that table could not be read, so **whether single sign-on (external identity
-providers) is in the free personal licence is not confirmed.** Multiple roles
-per user (RBAC) is listed as Enterprise Edition only.
+Checked by Ruan on 2026-12-19 in Pangolin's own feature table: the
+**Community edition already supports** server-level identity providers
+(OAuth2/OIDC), and automatic provisioning of their users. What it lacks is
+**several roles per user**, which this plan doesn't need.
 
-Do this:
-
-1. Open <https://pangolin.net/pricing>, switch to the **Self-hosted** tab, and
-   read the table. Look for "External identity providers (SSO)" and "Multiple
-   roles (RBAC)" on the free or personal column.
-2. Create a free account at <https://app.pangolin.net>, create an organization,
-   and find **Billing & Licenses**. Complete the licence application for
-   personal use. A key can take a little time to arrive.
-3. If the pricing table is unclear, write the sales contact form a one-line
-   question: "Does the free personal self-hosted licence include external
-   identity providers (SSO)?"
-
-**What each answer means for this plan:** nothing in the first build needs SSO.
-File Browser's own accounts and share links do the work. If SSO is **not**
-included, carry on as planned and revisit it only if you want it. If it is,
-note it in this file. The key is bound to one server: the VPS. Activate it
-there (step 6), at `/admin/license` in Pangolin's Server Admin panel. After a
-rebuild, free the key with **Reset Server Association** on the Licenses page of
-your Pangolin account.
+So **the plan runs on the Community image** (`fosrl/pangolin:1.28.3`, as in the
+compose file) and **needs no licence key**. A free personal Enterprise key was
+obtained, and stays unused in the password manager. Enterprise is the same
+database, so moving to it later is a change of image tag (`ee-<version>`) plus
+entering the key at `/admin/license` in the Server Admin panel. Do that only if
+a feature you actually want turns out to need it. The key is bound to one
+server the first time it is activated.
 
 ### B. What will Vultr really charge?
 
@@ -574,7 +558,6 @@ Not done yet: no part of this has been run.
 
 ## Still Open
 
-1. **Single sign-on in the free Pangolin licence**: check A above.
-2. **The exact price at checkout**: check B above.
-3. **Which accounts and folders**: you decide who gets what when File Browser is
+1. **The exact price at checkout**: check B above.
+2. **Which accounts and folders**: you decide who gets what when File Browser is
    set up (step 11).
