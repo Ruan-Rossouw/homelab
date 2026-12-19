@@ -15,9 +15,9 @@ original project, `filebrowser/filebrowser`.
 ## What It Sees
 
 One folder, mounted **read-only**. `SHARE_DIR` in `.env` names it, and it has
-no default on purpose: the exact folder isn't chosen yet. Pick a subfolder of
-`/DATA/Media`, never the drive itself. Anything above that folder is
-invisible, and nothing can be changed or deleted through the page. Both USB
+no default on purpose. It is `/DATA/Media` (see "Choosing the Folder to Share"
+below), and each account is limited to a subfolder. Anything above the shared
+folder is invisible, and nothing can be changed or deleted through the page. Both USB
 drives are read-only on the Dell anyway (see
 [`docs/storage.md`](../../docs/storage.md)), but the `:ro` here doesn't depend
 on that.
@@ -28,29 +28,46 @@ and keep it a different folder from the read-only share.
 
 ### Choosing the Folder to Share
 
-**Proposal: a new, dedicated folder on the Dell's internal drive, `/DATA/Share`,
-and nothing from the media drive.** Reasons:
+**Decided 2026-12-19: `SHARE_DIR=/DATA/Media`, read-only, with each person's
+account limited to the folders they may see.** The container sees the whole
+media drive, so the safety is in how the accounts are set up. The rules:
 
-- `/DATA/Media` holds private family photos (its top-level folders include
-  "Master file with all photo's", "photos-and-videos" and "M&R"). Pointing a
-  public page at any of them, even read-only behind a login, is one wrong click
-  from sharing the wrong album. A folder that only ever holds what you meant to
-  share can't leak anything else.
-- The Media drive is read-only and protected on the Dell, so a folder there
-  can't be created or tidied up without breaking that rule. The internal drive
-  has 850 GB free.
-- You copy in only what the friend needs. When they're done, empty the folder.
+- **Nobody but you gets the admin account.** Its login page is on the internet.
+  Use a long password from the password manager, and never use it to share.
+- **Every other account has a scope**, a folder it is locked into (see below).
+  It can't browse above it. Never leave a user's scope empty or `/`: that is the
+  whole drive, including "Master file with all photo's", "M&R" and
+  "photos-and-videos".
+- **Turn off every write permission** for every account (create, rename, edit,
+  delete). The mount is read-only anyway, but the accounts shouldn't ask.
+- **After creating an account, log in as it** and check, in a private window,
+  that you see only its folder and can't move up.
+- Prefer **share links** (password and expiry) over giving someone an account
+  when they need one file or one folder for a short while.
+
+Creating an account, in File Browser as `admin`, under Settings, User
+Management (labels vary a little between versions):
+
+1. **New**: username, a generated password (send it by a different route than
+   the link).
+2. **Scope**: the folder, relative to the share, for example `/Movies`. Only
+   that folder and below.
+3. **Permissions**: keep only what it needs, normally just download. Leave every
+   change permission off.
+4. Save, then test as above.
+
+The folders there today: "Master file with all photo's", "M&R", "Movies",
+"Music", "photos-and-videos", "TV Shows" (and Windows' "System Volume
+Information", which nobody should see). Write down in the password manager who
+has which scope, so it can be checked later.
 
 ```bash
-sudo mkdir -p /DATA/Share && sudo chown 1000:1000 /DATA/Share
-# then in .env:  SHARE_DIR=/DATA/Share
+# .env on the Dell:
+SHARE_DIR=/DATA/Media
 ```
 
-The catch: files have to be copied there, and the copies take disk space. If you
-would rather share something already on the media drive, choose **one specific
-subfolder** (never "Master file with all photo's" as a whole) and say which. For
-the first test (step 9 in [`docs/vps.md`](../../docs/vps.md)) use
-`/DATA/Share` with one dummy file regardless. **The final choice is Ruan's.**
+The first test (step 9 in [`docs/vps.md`](../../docs/vps.md)) still uses a dummy
+folder with one file, `/DATA/Share`, before the media folder is attached.
 
 ## Container User
 
