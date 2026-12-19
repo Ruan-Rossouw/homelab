@@ -1,0 +1,43 @@
+#!/bin/sh
+# Limit what the Newt container on the Mac can reach (see services/newt/README.md).
+# Newt takes its orders from the VPS, so if the VPS were taken over, Newt could be
+# pointed at anything on the home network. This leaves it two targets on the Dell
+# plus the internet (to reach the VPS) and drops everything else private.
+#   Allowed from Newt's network: replies, the Dell's 8096 and 8097, public addresses.
+#   Dropped: every other private/LAN/tailnet address, and the Mac itself.
+# "stop" removes every rule this script added. IPv4 only: Newt's network has no IPv6.
+set -eu
+NET=172.30.30.0/24    # must match the subnet of the network in services/newt/compose.yml
+BRIDGE=br-newt        # must match its bridge name
+DELL=192.168.68.110
+PORTS=8096,8097
+PRIVATE="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16"
+
+fresh() { iptables -w -N "$1" 2>/dev/null || iptables -w -F "$1"; }
+
+case "${1:-start}" in
+  start)
+    # Traffic from Newt to other machines and containers (Docker's own chain).
+    fresh HOMELAB-NEWT-FWD
+    iptables -w -A HOMELAB-NEWT-FWD -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+    iptables -w -A HOMELAB-NEWT-FWD -d "$DELL" -p tcp -m multiport --dports "$PORTS" -j RETURN
+    iptables -w -A HOMELAB-NEWT-FWD -d "$PRIVATE" -j DROP
+    iptables -w -A HOMELAB-NEWT-FWD -j RETURN
+    # Only traffic that comes from Newt's own bridge goes through the chain above.
+    iptables -w -C DOCKER-USER -i "$BRIDGE" -s "$NET" -j HOMELAB-NEWT-FWD 2>/dev/null ||
+      iptables -w -I DOCKER-USER 1 -i "$BRIDGE" -s "$NET" -j HOMELAB-NEWT-FWD
+    # Traffic from Newt to the Mac itself (Home Assistant, Prometheus, SSH and so on).
+    fresh HOMELAB-NEWT-IN
+    iptables -w -A HOMELAB-NEWT-IN -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+    iptables -w -A HOMELAB-NEWT-IN -j DROP
+    iptables -w -C INPUT -i "$BRIDGE" -j HOMELAB-NEWT-IN 2>/dev/null ||
+      iptables -w -I INPUT 1 -i "$BRIDGE" -j HOMELAB-NEWT-IN
+    ;;
+  stop)
+    while iptables -w -D DOCKER-USER -i "$BRIDGE" -s "$NET" -j HOMELAB-NEWT-FWD 2>/dev/null; do :; done
+    while iptables -w -D INPUT -i "$BRIDGE" -j HOMELAB-NEWT-IN 2>/dev/null; do :; done
+    iptables -w -F HOMELAB-NEWT-FWD 2>/dev/null || true; iptables -w -X HOMELAB-NEWT-FWD 2>/dev/null || true
+    iptables -w -F HOMELAB-NEWT-IN 2>/dev/null || true;  iptables -w -X HOMELAB-NEWT-IN 2>/dev/null || true
+    ;;
+  *) echo "usage: $0 start|stop" >&2; exit 2 ;;
+esac
