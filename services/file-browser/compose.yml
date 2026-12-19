@@ -20,8 +20,9 @@ services:
     environment:
       - TZ=${TZ:-Africa/Johannesburg}
     volumes:
-      # Only this folder is visible, and read-only. Set SHARE_DIR in .env to the
-      # exact folder to share. It must be a folder, never a whole drive.
+      # Only this folder is visible, and read-only. SHARE_DIR in .env is
+      # /DATA/Media, and each File Browser account is scoped to one subfolder
+      # (see README), so the scoping is what keeps private folders private.
       - ${SHARE_DIR:?set SHARE_DIR in .env}:/srv:ro
       - /DATA/AppData/file-browser/config:/config
       - /DATA/AppData/file-browser/database:/database

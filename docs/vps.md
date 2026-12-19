@@ -21,15 +21,16 @@ what comes later.
 
 What you need before starting:
 
-- A card for Vultr (about US$10 a month, see [Cost](#monthly-cost)).
-- The domain, at domains.co.za, and its login. If you don't have one yet,
-  register it first (a `.co.za` is R99 the first year, R119 to renew).
+- A card for Vultr (US$11.50 a month with VAT, see [Cost](#monthly-cost)), and
+  the two checks in [Checks to Do Before Ordering](#checks-to-do-before-ordering).
+- The domain (already registered), and its login at domains.co.za.
 - A free Cloudflare account, and a free Vultr account, both with two-factor
   authentication.
 - Your SSH public key (`~/.ssh/id_ed25519.pub` on the workstation).
 - The password manager open, to store: the VPS's address, the Pangolin admin
   login, `NEWT_ID` and `NEWT_SECRET`, and the `.env` values.
-- Tailscale's admin console open in a browser (step 4).
+- Tailscale's admin console open in a browser (step 4). The Tailscale plan is in
+  [Tailscale on the Mac](#tailscale-on-the-mac-instead-of-the-dell).
 
 The order, and what you end with:
 
@@ -57,37 +58,31 @@ is in rand, converted the other way.
 
 | Item | US$ / month | R / month | Source and notes |
 |---|---|---|---|
-| Vultr Cloud Compute 2 GB, Johannesburg | 10.00 | 177.50 | Vultr's plan list. 2 TB of transfer included. Tax may be added at checkout (see below). |
-| Domain, `.co.za` | 0.56 | 9.92 | R119 a year to renew (R99 the first year), VAT included, domains.co.za |
+| Vultr Cloud Compute 2 GB, Johannesburg | 11.50 | 204.13 | US$10 plus Vultr's 15% South African VAT (confirmed in Vultr's docs). 2 TB of transfer included. Invoiced in US dollars, so your bank may add a foreign-currency fee. |
+| Domain, `.co.za` (already registered) | 0.56 | 9.92 | R119 a year to renew, VAT included, domains.co.za |
 | Cloudflare DNS | 0 | 0 | Free plan, DNS only |
 | Let's Encrypt certificates | 0 | 0 | |
-| Pangolin Enterprise licence | 0 | 0 | Free for personal use. Whether its single sign-on part is included is still unchecked, see below. |
-| Tailscale | 0 | 0 | Already in use, free personal plan |
-| **Total with a `.co.za`** | **about 10.60** | **about 187** | |
+| Pangolin Enterprise licence | 0 | 0 | Free for personal use with a key. Whether single sign-on is included is unchecked: see check A. |
+| Tailscale | 0 | 0 | Free personal plan, moving to the Mac |
+| **Total** | **about 12.06** | **about 214** | |
 
-Cheaper or dearer than that:
+Other things that move it:
 
-- **If Vultr adds South African VAT (15%)** to the server: about US$11.50, or
-  R204, plus the domain: **R214 a month**. That is the realistic ceiling. The
-  plan list doesn't say whether tax is added, so look at the total on the order
-  page *before paying*.
-- **A `.com` instead of `.co.za`**: R319 a year, R26.60 a month, so about
-  R204 (R231 with VAT on the server).
+- **A `.com` instead of `.co.za`** would add about R17 a month, but the domain is
+  already registered, so this is only for reference.
 - **Vultr's automatic backups**: optional, about a fifth of the plan price
   (roughly US$2, R35). Not counted. The nightly copy of Pangolin's database
   to its own Backblaze bucket (see [Backup](#backup)) costs a few cents.
-- **Transfer past 2 TB** is billed per GB by Vultr (check the rate in the
-  console). Only traffic leaving the VPS counts. File Browser use is
+- **Transfer past 2 TB** costs US$0.01 per GB (about R0.18, plus VAT). Only
+  traffic leaving the VPS counts. File Browser use is
   tiny. Jellyfin is the one that could matter: a 1080p stream is 2 to 4 GB an
   hour, so 2 TB is roughly 500 to 1,000 hours of viewing a month, and the home
   upload link (100 Mbps) limits you first.
 - **Regular vs High Frequency**: High Frequency 2 GB (faster CPU and disk) is
   US$12 with the same 2 TB. Not needed here.
-- **A free trial or credit** from Vultr, if offered, would cover the first
-  months. Not counted.
 
-The whole thing, about **R190 to R215 a month (US$10.60 to US$12)**, is the
-only new running cost: nothing at home changes.
+The whole thing, about **R214 a month (US$12.06)**, is the only new running
+cost: nothing at home changes.
 
 ## Role
 
@@ -126,7 +121,7 @@ File Browser, and later Jellyfin.
 | Choice | Decision | Why |
 |---|---|---|
 | Provider and place | Vultr, Johannesburg | A South African region with hourly billing, so it can be tested and thrown away. Most visitors are expected to be in South Africa, so traffic shouldn't detour through Europe. |
-| Size | Cloud Compute "Regular", 1 vCPU, 2 GB RAM, 55 GB disk: **US$10/month, 2 TB transfer/month** | Pangolin, Gerbil, Traefik and CrowdSec. **Vultr doesn't offer its 1 GB plan in Johannesburg** (it is US$5 elsewhere), so 2 GB is the smallest choice there. Prices read from Vultr's own plan list (their public API) on 2026-12-19. Vultr's pricing page refused automated access, so confirm the same price at checkout. |
+| Size | Cloud Compute "Regular", 1 vCPU, 2 GB RAM, 55 GB disk: **US$10/month (US$11.50 with South African VAT), 2 TB transfer/month** | Pangolin, Gerbil, Traefik and CrowdSec. **Vultr doesn't offer its 1 GB plan in Johannesburg** (it is US$5 elsewhere), so 2 GB is the smallest choice there. Prices read from Vultr's own plan list (their public API) on 2026-12-19. Vultr's pricing page refused automated access, so confirm the same price at checkout. |
 | System | Ubuntu LTS, the newest Vultr offers | Same family as the home machines |
 | Cloudflare | **DNS only**, no proxy | The free plan's terms restrict streaming media through the proxy, it caps uploads at 100 MB, and it puts a third party in the path. It can be switched on per hostname later. |
 | Certificates | Let's Encrypt, HTTP challenge, per hostname | No DNS API token on the VPS |
@@ -134,10 +129,16 @@ File Browser, and later Jellyfin.
 
 ## Domain and DNS
 
-A separate domain from the business email domain. It stays registered at
-domains.co.za. Only its **nameservers** move to a free Cloudflare account, so
-the registrar doesn't need to support anything special. Do this right after
+A separate domain from the business email domain, **already registered** at
+domains.co.za. What is left is to say where it points. Do this right after
 step 1, once Vultr shows the server's address, and before step 6.
+
+**Simpler option:** if domains.co.za's DNS editor can add a wildcard `A` record
+(`*`) and a `CAA` record, add the three records below there and skip Cloudflare.
+The steps that follow are then just step 3 (and step 5 for the registrar login).
+The cost is no DNSSEC and one fewer account to protect, which is fine for
+tonight and can change later. If it can't, use Cloudflare as follows: only the
+domain's **nameservers** move to a free Cloudflare account.
 
 1. Add the domain to Cloudflare and note its two nameservers.
 2. At domains.co.za, replace the nameservers with Cloudflare's.
@@ -334,10 +335,12 @@ blocks every request.
 
 ### 11. Point File Browser at the real folder
 
-Set `SHARE_DIR` in `services/file-browser/.env` to the exact folder, recreate
-the container, and check it can read it (see its README). Then create the first
-share link or account. **The folder is Ruan's choice**; the proposal and why
-are in [`services/file-browser/README.md`](../services/file-browser/README.md#choosing-the-folder-to-share).
+Set `SHARE_DIR=/DATA/Media` in `services/file-browser/.env`, recreate the
+container, and check it can read it (see its README). Then create each person's
+account with its own folder as the scope, and **log in as each to check that
+they see only that folder**. The rules are in
+[`services/file-browser/README.md`](../services/file-browser/README.md#choosing-the-folder-to-share).
+Do this only after the dummy-folder test (step 9) has passed.
 
 ### 12. Retire Funnel for Jellyfin, later
 
@@ -460,20 +463,118 @@ gone a week without a fault (see
 Pangolin only after that. Sonarr, Radarr, Prowlarr, Seerr and the rest are
 never published: they are admin pages and stay on the LAN and Tailscale.
 
-## Decisions Still Open
+## Decisions Made on 2026-12-19
 
-1. **Tailscale: keep or drop?** Recommended: keep it on the Dell only, for your
-   own devices, and drop the plan to add the Mac as a second route.
-   Pangolin replaces the Jellyfin Funnel, not private remote access: without
-   Tailscale the VPS's SSH needs the internet or Vultr's web console, and Home
-   Assistant, Grafana, Portainer and SMB are unreachable away from home. This
-   guide assumes Tailscale stays (step 4). Dropping it means changing step 4
-   first.
-2. **`SHARE_DIR`**, the folder File Browser shows. See its README.
-3. **Does the free Pangolin licence include single sign-on?** Check at
-   app.pangolin.net before relying on it. Share links and File Browser's own
-   logins don't need it.
-4. **Does Vultr add VAT**, and what is the overage rate per GB? Both only show
-   at checkout or in the console.
-5. **Is the domain already registered?** This guide assumes it is (R119 a year).
-   If not, add R99 now and then R119 a year.
+1. **What File Browser shows:** the media drive (`/DATA/Media`, read-only), with
+   **each person's account limited to the folders they may see**. See
+   [File Browser's README](../services/file-browser/README.md#choosing-the-folder-to-share)
+   for the exact setup and the rules that keep it safe.
+2. **Tailscale moves to the Mac, not the Dell.** Reasons and steps are in
+   [Tailscale on the Mac](#tailscale-on-the-mac-instead-of-the-dell) below.
+3. **The domain is already registered.** Nothing to buy: only the nameserver and
+   DNS changes in [Domain and DNS](#domain-and-dns).
+
+## Checks to Do Before Ordering
+
+Two things only you can check, because they need your accounts. Neither costs
+anything. Do them first: the answers can change the plan.
+
+### A. Does the free Pangolin licence include single sign-on?
+
+What the docs say (docs.pangolin.net and pangolin.net/pricing, read on
+2026-12-19): the self-hosted Enterprise Edition is **free for personal,
+non-commercial use**, but needs a licence key, and the key is requested through
+a free Pangolin Cloud account. The docs say the "Self-Hosted pricing
+comparison" is the source of truth for which features each plan includes, and
+that table could not be read, so **whether single sign-on (external identity
+providers) is in the free personal licence is not confirmed.** Multiple roles
+per user (RBAC) is listed as Enterprise Edition only.
+
+Do this:
+
+1. Open <https://pangolin.net/pricing>, switch to the **Self-hosted** tab, and
+   read the table. Look for "External identity providers (SSO)" and "Multiple
+   roles (RBAC)" on the free or personal column.
+2. Create a free account at <https://app.pangolin.net>, create an organization,
+   and find **Billing & Licenses**. Complete the licence application for
+   personal use. A key can take a little time to arrive.
+3. If the pricing table is unclear, write the sales contact form a one-line
+   question: "Does the free personal self-hosted licence include external
+   identity providers (SSO)?"
+
+**What each answer means for this plan:** nothing in the first build needs SSO.
+File Browser's own accounts and share links do the work. If SSO is **not**
+included, carry on as planned and revisit it only if you want it. If it is,
+note it in this file. The key is bound to one server: the VPS. Activate it
+there (step 6), at `/admin/license` in Pangolin's Server Admin panel. After a
+rebuild, free the key with **Reset Server Association** on the Licenses page of
+your Pangolin account.
+
+### B. What will Vultr really charge?
+
+Found out on 2026-12-19 from Vultr's own documentation:
+
+- **VAT is charged.** Vultr charges 15% VAT to customers whose tax location is
+  South Africa. Invoices are in US dollars only. So the server is
+  **US$11.50 a month**, not US$10, and your bank may add a foreign-currency fee.
+- **Extra transfer costs US$0.01 per GB** past the plan's allowance, and only
+  traffic **leaving** the server counts. The 2 TB allowance for the 2 GB plan
+  is Vultr's own plan list.
+
+Do this, before you put in any money:
+
+1. Create the Vultr account (free), turn on two-factor authentication, and set
+   your billing address to South Africa under **Billing**.
+2. On the billing page, check the **tax location and rate** Vultr shows. It
+   should say South Africa, 15%. If it doesn't, fix the address or open a
+   support ticket.
+3. Start the deploy page (**Deploy**, Cloud Compute, **Regular Performance**,
+   Johannesburg, 2 GB) and read the order summary: the monthly price shown
+   there is the one that counts. Don't press Deploy yet if it differs from
+   US$10, and stop there if so.
+4. Vultr bills by the hour up to the monthly price, so a server destroyed after
+   a test costs cents. After the first month, open **Billing, History** and
+   compare the invoice with this file.
+
+## Tailscale on the Mac Instead of the Dell
+
+Your decision: Tailscale runs on the Mac only. This also matches the roadmap's
+earlier plan for a second route, and it is a good fit:
+
+- The Mac is the stable node: it already runs Home Assistant, Grafana,
+  Prometheus, Caddy and Newt, so the things you reach remotely are on it. The
+  Dell is the one that froze on 2026-12-16, so a route through the Dell would
+  go down with it.
+- A subnet route on the Mac reaches the whole home LAN, the Dell and SMB
+  included, so nothing is lost by moving it.
+- The cost is a single point of failure: **if the Mac is down, there is no
+  private way in** and the VPS's SSH is reachable only through Vultr's web
+  console. Keep the Dell's Tailscale running until the Mac's works, and decide
+  then whether a second route is worth it.
+
+Steps (a separate piece of work, not part of tonight's order):
+
+1. In the Tailscale admin console create an auth key for the Mac, and add a
+   tag (for example `tag:home`) for it in `tagOwners`.
+2. On the Mac run the existing `services/tailscale` setup with
+   `--advertise-routes=192.168.68.0/24`, then approve the route in the admin
+   console. Add the Mac to its deploy list only after the first run works.
+3. Test from the phone off the Wi-Fi: Home Assistant, Grafana, and a file on the
+   Dell over SMB.
+4. Only then stop and remove the Tailscale container on the Dell, and remove
+   `tailscale` from the Dell's list in `scripts/second-node-deploy/deploy.sh`.
+   Its key (which expires on 2027-01-19) then no longer matters.
+5. **The Jellyfin Funnel runs on the Dell's Tailscale.** Keep the Dell's
+   Tailscale until Jellyfin is published through Pangolin (step 12), then retire
+   both together.
+6. Update the access policy so `tag:vps` still reaches nothing (see step 4 above)
+   and `autogroup:member` can reach the Mac's advertised routes.
+
+Not done yet: no part of this has been run.
+
+## Still Open
+
+1. **Single sign-on in the free Pangolin licence**: check A above.
+2. **The exact price at checkout**: check B above.
+3. **Which accounts and folders**: you decide who gets what when File Browser is
+   set up (step 11).
