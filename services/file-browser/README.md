@@ -26,6 +26,32 @@ Letting people **upload** would need a second, writable folder on the internal
 drive. That is deliberately not set up. Add it when someone actually needs it,
 and keep it a different folder from the read-only share.
 
+### Choosing the Folder to Share
+
+**Proposal: a new, dedicated folder on the Dell's internal drive, `/DATA/Share`,
+and nothing from the media drive.** Reasons:
+
+- `/DATA/Media` holds private family photos (its top-level folders include
+  "Master file with all photo's", "photos-and-videos" and "M&R"). Pointing a
+  public page at any of them, even read-only behind a login, is one wrong click
+  from sharing the wrong album. A folder that only ever holds what you meant to
+  share can't leak anything else.
+- The Media drive is read-only and protected on the Dell, so a folder there
+  can't be created or tidied up without breaking that rule. The internal drive
+  has 850 GB free.
+- You copy in only what the friend needs. When they're done, empty the folder.
+
+```bash
+sudo mkdir -p /DATA/Share && sudo chown 1000:1000 /DATA/Share
+# then in .env:  SHARE_DIR=/DATA/Share
+```
+
+The catch: files have to be copied there, and the copies take disk space. If you
+would rather share something already on the media drive, choose **one specific
+subfolder** (never "Master file with all photo's" as a whole) and say which. For
+the first test (step 9 in [`docs/vps.md`](../../docs/vps.md)) use
+`/DATA/Share` with one dummy file regardless. **The final choice is Ruan's.**
+
 ## Container User
 
 Runs as UID/GID 1000, the image's default, not root. It must be able to read
