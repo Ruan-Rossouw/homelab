@@ -1,0 +1,580 @@
+# The VPS
+
+This document answers: **what's set up by hand on the VPS, and how do we
+rebuild it?** For the services that run on it, see
+[`services/pangolin/README.md`](../services/pangolin/README.md). For the home
+machines, see [`primary-node.md`](primary-node.md) and
+[`second-node.md`](second-node.md).
+
+**Status: planned, not built.** This describes the setup agreed on 2026-12-18,
+updated on 2026-12-19 with real prices, the Mac firewall rule and a
+step-by-step order. Nothing here has been run yet. Each step is written so it can be checked off,
+and anything that turns out different should be corrected here.
+
+## Tonight: the Short Version
+
+Everything below is written to be followed in order, on your own. **Nothing
+is ordered until step 1, and nothing but Pangolin's own login page is public
+until step 9.** Plan on two
+to three hours the first time. Stop at any step: nothing earlier depends on
+what comes later.
+
+What you need before starting:
+
+- A card for Vultr (US$11.50 a month with VAT, see [Cost](#monthly-cost)), and
+  the two checks in [Checks to Do Before Ordering](#checks-to-do-before-ordering).
+- The domain (already registered), and its login at domains.co.za.
+- A free Cloudflare account, and a free Vultr account, both with two-factor
+  authentication.
+- Your SSH public key (`~/.ssh/id_ed25519.pub` on the workstation).
+- The password manager open, to store: the VPS's address, the Pangolin admin
+  login, `NEWT_ID` and `NEWT_SECRET`, and the `.env` values.
+- Tailscale's admin console open in a browser (step 4). The Tailscale plan is in
+  [Tailscale on the Mac](#tailscale-on-the-mac-instead-of-the-dell).
+
+The order, and what you end with:
+
+| Step | What | You end with |
+|---|---|---|
+| 1 to 2 | Order the VPS, set the Vultr firewall | A server that only answers on 80, 443, 51820, 21820 and SSH |
+| 3 | Lock down the host | Key-only login as your own user, Docker installed |
+| DNS | Cloudflare and domains.co.za | `pangolin.<domain>` and `*.<domain>` pointing at the VPS |
+| 4 | Tailscale on the VPS, close SSH | SSH only over the tailnet |
+| 5 to 6 | Secrets, Pangolin stage 1 | The dashboard, with two-factor on |
+| 7 | **Home firewall rules** (Dell and Mac) | Newt can reach only the Dell's ports 8096 and 8097 |
+| 8 | Newt on the Mac | The site shows online |
+| 9 | Test with a dummy folder | A checked list, from a phone off the Wi-Fi |
+| 10 to 11 | CrowdSec, the real folder | The finished setup |
+| 12 | Later: Jellyfin, retire Funnel | Not tonight |
+
+**Do the DNS section before step 6**, because the installer needs the name to
+resolve to the VPS to get certificates.
+
+## Monthly Cost
+
+Prices checked on 2026-12-19. Rand figures use US$1 = R17.75 (the day's rate,
+from open.er-api.com), so they move with the exchange rate. The domain's price
+is in rand, converted the other way.
+
+| Item | US$ / month | R / month | Source and notes |
+|---|---|---|---|
+| Vultr Cloud Compute 2 GB, Johannesburg | 11.50 | 204.13 | US$10 plus Vultr's 15% South African VAT (confirmed in Vultr's docs). 2 TB of transfer included. Invoiced in US dollars, so your bank may add a foreign-currency fee. |
+| Domain, `.co.za` (already registered) | 0.56 | 9.92 | R119 a year to renew, VAT included, domains.co.za |
+| Cloudflare DNS | 0 | 0 | Free plan, DNS only |
+| Let's Encrypt certificates | 0 | 0 | |
+| Pangolin Enterprise licence | 0 | 0 | Free for personal use with a key. Whether single sign-on is included is unchecked: see check A. |
+| Tailscale | 0 | 0 | Free personal plan, moving to the Mac |
+| **Total** | **about 12.06** | **about 214** | |
+
+Other things that move it:
+
+- **A `.com` instead of `.co.za`** would add about R17 a month, but the domain is
+  already registered, so this is only for reference.
+- **Vultr's automatic backups**: optional, about a fifth of the plan price
+  (roughly US$2, R35). Not counted. The nightly copy of Pangolin's database
+  to its own Backblaze bucket (see [Backup](#backup)) costs a few cents.
+- **Transfer past 2 TB** costs US$0.01 per GB (about R0.18, plus VAT). Only
+  traffic leaving the VPS counts. File Browser use is
+  tiny. Jellyfin is the one that could matter: a 1080p stream is 2 to 4 GB an
+  hour, so 2 TB is roughly 500 to 1,000 hours of viewing a month, and the home
+  upload link (100 Mbps) limits you first.
+- **Regular vs High Frequency**: High Frequency 2 GB (faster CPU and disk) is
+  US$12 with the same 2 TB. Not needed here.
+
+The whole thing, about **R214 a month (US$12.06)**, is the only new running
+cost: nothing at home changes.
+
+## Role
+
+A small rented server in Johannesburg (Vultr, Cloud Compute). It exists
+because the home connection is behind CGNAT: nothing on the internet can reach
+the house, so something with a public address has to sit in the middle. It runs
+[Pangolin](../services/pangolin/README.md) and nothing else, and it is the only
+machine in this setup that is reachable from the internet.
+
+It is **the third machine, but not a third node.** It has no part in the home
+machines' recovery, DNS or monitoring, and nothing runs on it that the home
+network depends on. A rented machine behind a tunnel can't share a quiet local
+network with the other two, so it doesn't help the case for Kubernetes or
+Proxmox in [`roadmap.md`](roadmap.md).
+
+**The VPS's address and the real domain name aren't written in this repo.** It
+is public. They live in the password manager and in the VPS's own `.env`.
+Examples here use `example.com`.
+
+### What Is Deliberately Not Published
+
+- **Home Assistant.** It has its own remote access, and a login page on the
+  internet is the riskiest thing this could carry.
+- **SMB.** SMB over the internet is heavily attacked, many ISPs block it, and
+  Pangolin's raw TCP resources are switched off (`allow_raw_resources`). Outside
+  the house, files go through File Browser; inside, SMB stays on the LAN and
+  Tailscale.
+- **Every admin page**: Portainer, Grafana, Backrest, Uptime Kuma, AdGuard. They
+  stay on the LAN and Tailscale.
+
+Published, once built: Pangolin's own dashboard (it has to be, to log in to),
+File Browser, and later Jellyfin.
+
+## Choices
+
+| Choice | Decision | Why |
+|---|---|---|
+| Provider and place | Vultr, Johannesburg | A South African region with hourly billing, so it can be tested and thrown away. Most visitors are expected to be in South Africa, so traffic shouldn't detour through Europe. |
+| Size | Cloud Compute "Regular", 1 vCPU, 2 GB RAM, 55 GB disk: **US$10/month (US$11.50 with South African VAT), 2 TB transfer/month** | Pangolin, Gerbil, Traefik and CrowdSec. **Vultr doesn't offer its 1 GB plan in Johannesburg** (it is US$5 elsewhere), so 2 GB is the smallest choice there. Prices read from Vultr's own plan list (their public API) on 2026-12-19. Vultr's pricing page refused automated access, so confirm the same price at checkout. |
+| System | Ubuntu LTS, the newest Vultr offers | Same family as the home machines |
+| Cloudflare | **DNS only**, no proxy | The free plan's terms restrict streaming media through the proxy, it caps uploads at 100 MB, and it puts a third party in the path. It can be switched on per hostname later. |
+| Certificates | Let's Encrypt, HTTP challenge, per hostname | No DNS API token on the VPS |
+| Hosting | Self-hosted Pangolin, not Pangolin Cloud | Own the path and the data. Pangolin Cloud remains a fallback. |
+
+## Domain and DNS
+
+A separate domain from the business email domain, **already registered** at
+domains.co.za. What is left is to say where it points. Do this right after
+step 1, once Vultr shows the server's address, and before step 6.
+
+**Simpler option:** if domains.co.za's DNS editor can add a wildcard `A` record
+(`*`) and a `CAA` record, add the three records below there and skip Cloudflare.
+The steps that follow are then just step 3 (and step 5 for the registrar login).
+The cost is no DNSSEC and one fewer account to protect, which is fine for
+tonight and can change later. If it can't, use Cloudflare as follows: only the
+domain's **nameservers** move to a free Cloudflare account.
+
+1. Add the domain to Cloudflare and note its two nameservers.
+2. At domains.co.za, replace the nameservers with Cloudflare's.
+3. In Cloudflare, with the proxy **off** (grey cloud) on every record:
+   - `A  pangolin  →  <VPS IPv4>`
+   - `A  *  →  <VPS IPv4>`, so every resource name resolves without a record
+     each. An unknown name gets a 404 from Traefik.
+   - `CAA  0 issue "letsencrypt.org"`, so no other authority may issue
+     certificates for the domain.
+4. Turn on **DNSSEC** in Cloudflare and add the DS record at domains.co.za.
+5. Two-factor authentication on the Cloudflare account and on Vultr.
+
+No Cloudflare API token ever goes on the VPS.
+
+## Building the VPS
+
+Do these in order. Each step ends with something that can be checked.
+
+### 1. Create it
+
+- Vultr: Cloud Compute, Johannesburg, the 2 GB plan, IPv4 on, no IPv6 for now.
+- Add the SSH public key at creation. No password login.
+- Optional: Vultr's automatic backups. They cost extra and are not a
+  substitute for the backup below.
+
+### 2. Firewall
+
+Create a **Vultr firewall group** and attach it. This is the real gate:
+Docker publishes ports around the host firewall, so `ufw` alone would not stop
+access to a published container port.
+
+| Protocol | Port | From | For |
+|---|---|---|---|
+| TCP | 80 | Anywhere | Certificate challenge, redirect to HTTPS |
+| TCP and UDP | 443 | Anywhere | HTTPS (UDP for HTTP/3) |
+| UDP | 51820 | Anywhere | WireGuard from Newt |
+| UDP | 21820 | Anywhere | Hole-punching |
+| TCP | 22 | Anywhere, **temporarily** | Until Tailscale works. Then removed |
+
+Nothing else. The Vultr firewall also has to be told about IPv6 if it's on.
+
+### 3. The host
+
+```bash
+# As root on first login, create your own user and lock root and passwords out.
+adduser ruan && usermod -aG sudo ruan
+# copy your authorised key to /home/ruan/.ssh/authorized_keys, then:
+sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+systemctl restart ssh
+
+apt-get update && apt-get -y upgrade
+apt-get -y install unattended-upgrades git curl
+dpkg-reconfigure -plow unattended-upgrades
+```
+
+Check by logging in as `ruan` with the key from a **second terminal** before
+closing the first. Then install Docker from Docker's own apt repository (the
+Ubuntu package is older), and:
+
+```bash
+sudo mkdir -p /DATA/Infrastructure /DATA/AppData
+sudo chown ruan: /DATA/Infrastructure
+cd /DATA/Infrastructure && git clone https://github.com/Ruan-Rossouw/homelab.git
+```
+
+The repo is public, so the clone needs no credentials.
+
+### 4. Tailscale, and close SSH
+
+SSH is reachable only over the tailnet, because the home connection has no
+stable public address to allow-list.
+
+1. In the admin console, add `tag:vps` to `tagOwners` and create an auth key
+   for that tag.
+2. On the VPS: install Tailscale from its apt repository, then
+   `sudo tailscale up --authkey=<key> --hostname=homelab-vps`.
+   **Do not** accept subnet routes or advertise any.
+3. Add the policy below, then check that you can reach the VPS over
+   Tailscale from the workstation and phone.
+4. **Only then** remove the SSH rule from the Vultr firewall group. Vultr's web
+   console is the way back in if this goes wrong.
+
+The policy is edited only in the admin console (see
+[`services/tailscale/README.md`](../services/tailscale/README.md#acl-policy-scoped-2026-07-26)).
+Compare against the current policy, don't paste this over it:
+
+```json
+"tagOwners": { "tag:vps": ["<tailnet-owner-email>"] },
+"grants": [
+  { "src": ["autogroup:member"], "dst": ["tag:vps"], "ip": ["tcp:22"] }
+]
+```
+
+The point is the **absence** of anything the other way: `tag:vps` is the
+source of no grant, so a compromised VPS can't open connections to the Dell,
+the Mac, or the home LAN subnet route over Tailscale. Check this in the admin
+console's access-rules preview for `tag:vps` after adding it.
+
+### 5. Secrets on the VPS
+
+**Decision: keep `.env` on the VPS by hand, with the values in the password
+manager, and don't put the age key on this machine.** The VPS is the one
+machine exposed to the internet. The age private key decrypts every secret in
+the repo, so it stays on the workstation. The cost is that
+`services/pangolin/secrets.enc.env` isn't created, and a rebuild means
+pasting two values back in from the password manager.
+
+### 6. Pangolin, stage 1
+
+Follow [`services/pangolin/README.md`](../services/pangolin/README.md#stage-1-pangolin-without-crowdsec).
+Turn on two-factor authentication on the admin account before anything else.
+
+### 7. Home firewall rules (before Newt connects)
+
+Two small rules at home, so that a compromised VPS can't use Newt to reach the
+rest of the house. They are the reason Newt may be connected at all, so do them
+**before step 8**. Both are firewall changes: read them, then run them.
+
+**On the Dell: File Browser's port reachable from the Mac only.** The Dell's
+`/usr/local/sbin/homelab-restrict-ports` blocks the monitoring ports from the
+LAN, but doesn't know about 8097. In its `start)` branch, after the three
+`add` lines, add:
+
+```sh
+    # File Browser (8097): only the Mac, where Newt runs, may reach it.
+    # Docker rewrites the port to 80 before this chain sees it, so match the original.
+    iptables  -w -A HOMELAB-FWD -p tcp -m conntrack --ctorigdstport 8097 ! -s "$MONITOR_IP" -j DROP
+    iptables  -w -A HOMELAB-IN  -p tcp --dport 8097 ! -s "$MONITOR_IP" -j DROP
+    ip6tables -w -A HOMELAB-IN  -p tcp --dport 8097 -j DROP
+```
+
+Then `sudo systemctl restart homelab-restrict-ports`. Check from the workstation
+(not the Mac) that `curl -m 5 http://192.168.68.110:8097` **times out**, and
+from the Mac that it answers once File Browser is running. Port 8096 (Jellyfin)
+stays open to the LAN on purpose: TVs and phones use it.
+
+**On the Mac: Newt can reach only the Dell's 8096 and 8097.** The rule is in
+[`scripts/second-node-firewall/`](../scripts/second-node-firewall/homelab-newt-firewall)
+and works on Newt's own fixed network (`172.30.30.0/24`, bridge `br-newt`, set
+in `services/newt/compose.yml`). It allows replies, the Dell's two ports and
+the public internet (the way to the VPS), and drops every other private
+address (the rest of the LAN, the tailnet, other containers) and the Mac
+itself. It was tested in a throwaway container: it installs twice without
+duplicating anything, and `stop` removes it completely. It has not yet run
+against the live Mac.
+
+```bash
+cd /DATA/Infrastructure/homelab
+sudo install -m 755 scripts/second-node-firewall/homelab-newt-firewall /usr/local/sbin/
+sudo install -m 644 scripts/second-node-firewall/homelab-newt-firewall.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now homelab-newt-firewall
+sudo iptables -S HOMELAB-NEWT-FWD     # should list the rules
+```
+
+The proof comes in step 8, once Newt runs:
+
+```bash
+# A throwaway container on Newt's own network, so it is treated exactly like Newt:
+T="docker run --rm --network newt_newt alpine:3 wget -qO- -T 3"
+$T http://192.168.68.1 ; echo "router exit: $?"        # must fail
+$T http://192.168.68.114:8123 ; echo "HA exit: $?"     # must fail
+$T http://192.168.68.110:8097 | head -c 100            # must answer
+```
+
+If the last one fails with File Browser running, the rule is too tight:
+`sudo systemctl stop homelab-newt-firewall` undoes it, and nothing else changes.
+
+### 8. Newt on the Mac
+
+Follow [`services/newt/README.md`](../services/newt/README.md#deploy). The site
+should show online in Pangolin's dashboard. Then run the three checks at the end
+of step 7.
+
+### 9. Test before real use
+
+Publish something harmless first: File Browser on a **test folder** with one
+dummy file, not the media folder. Check, from a phone **off the home Wi-Fi**:
+
+- [ ] The HTTPS page loads with a valid certificate
+- [ ] A wrong password fails, and repeated failures do not lock out the
+      dashboard for you
+- [ ] A share link with a password and an expiry works, and stops working after
+      the expiry
+- [ ] Stopping Newt on the Mac takes the page down, and starting it brings it
+      back
+- [ ] `docker compose ps` on the VPS shows everything healthy
+
+### 10. CrowdSec
+
+Follow [`services/pangolin/README.md`](../services/pangolin/README.md#stage-2-crowdsec).
+Repeat the checks above, and check that the dashboard still loads: a wrong key
+blocks every request.
+
+### 11. Point File Browser at the real folder
+
+Set `SHARE_DIR=/DATA/Media` in `services/file-browser/.env`, recreate the
+container, and check it can read it (see its README). Then create each person's
+account with its own folder as the scope, and **log in as each to check that
+they see only that folder**. The rules are in
+[`services/file-browser/README.md`](../services/file-browser/README.md#choosing-the-folder-to-share).
+Do this only after the dummy-folder test (step 9) has passed.
+
+### 12. Retire Funnel for Jellyfin, later
+
+When Jellyfin is back on the Dell and published through Pangolin, remove the
+Tailscale Funnel setup (see
+[`services/tailscale/README.md`](../services/tailscale/README.md#funnel-scoped-public-access-for-jellyfin-added-2026-08-01))
+so there is one public path, not two. Streaming video through the tunnel
+uses the VPS's monthly transfer allowance.
+
+## Publishing a Resource
+
+In Pangolin's dashboard: Resources, add a resource, choose the site (the Mac's
+Newt), give it a name under the base domain, and set the target to the LAN
+address and port. Then:
+
+- **File Browser**: `192.168.68.110:8097`. Leave Pangolin's own login **off**
+  for this resource, so a non-technical person sees only File Browser's login or
+  the share-link page.
+- **Jellyfin** (later): `192.168.68.110:8096`, and also without Pangolin's
+  login, since the mobile and TV apps can't do it. Jellyfin's own login is then
+  the only gate, as it was with Funnel.
+- Anything with no login of its own **must** keep Pangolin's login on.
+
+Turning a resource off in the dashboard, or stopping Newt on the Mac, takes it
+offline at once. That is the kill switch.
+
+## Firewall
+
+Two layers, and the outer one is the one that counts:
+
+1. **The Vultr firewall group**, in front of the machine. It sees traffic
+   before Docker does.
+2. **The host's `ufw`**, as a second line: default deny incoming, allow SSH
+   only on `tailscale0`. It does **not** govern Docker-published ports (80,
+   443, 51820, 21820), so don't rely on it for those.
+
+## Monitoring
+
+- **Uptime Kuma on the Mac**: HTTPS checks for the dashboard and every published
+  resource, with certificate-expiry warnings. A resource going down is how Newt
+  or the tunnel failing shows up.
+- **Limit:** Uptime Kuma runs at home, so a failure of the home internet takes
+  the checks down with it. A check that runs outside the house would fix that,
+  as the second node's heartbeat does for the Mac. Not built.
+- **On the VPS:** Traefik's JSON access log is at
+  `/DATA/AppData/pangolin/config/traefik/logs/`, and after stage 2
+  `docker exec crowdsec cscli decisions list` shows who is blocked.
+- **Not yet built:** metrics from the VPS in Prometheus. That needs the Mac on
+  Tailscale first.
+
+## Updates
+
+- **The operating system** patches itself (`unattended-upgrades`). Reboot when
+  `/var/run/reboot-required` appears.
+- **Pangolin, Gerbil, Traefik, CrowdSec, Newt, File Browser**: Renovate opens
+  a PR for each version bump. Read the release notes, merge, then on the VPS
+  `git pull` and `docker compose up -d`.
+- **The two Traefik plugins (Badger, the CrowdSec bouncer)** are versioned in
+  `config/traefik/*.tpl`, not in Compose, so Renovate does not see them. Check
+  them when Pangolin is upgraded.
+- **The auto-deploy script doesn't run here.** It only knows the home machines
+  and it requires a clean, pre-arranged `.env`. Deploying to the VPS is a
+  deliberate manual step, which is acceptable for the one machine exposed to
+  the internet.
+
+## Backup
+
+**Not built.** What would be lost and how bad it is:
+
+| What | Where | If lost |
+|---|---|---|
+| Users, sites, resources, Newt credentials | `/DATA/AppData/pangolin/config/db/` | Recreate the admin account, site and resources in the dashboard, and give the Mac's Newt the new ID and secret. About half an hour. Every issued share link is separate and lives in File Browser, so they survive. |
+| Gerbil's WireGuard key | `config/key` | Regenerated. Newt reconnects |
+| Certificates | `config/letsencrypt/acme.json` | Re-issued. Mind Let's Encrypt's rate limits if rebuilt repeatedly |
+| `.env` | `/DATA/Infrastructure/homelab/services/pangolin/.env` | Paste back from the password manager |
+
+The plan, once the setup works: a nightly restic copy of
+`/DATA/AppData/pangolin/config/db/` to its own Backblaze bucket, matching how
+the Dell and the Mac back up (see [`backup.md`](backup.md)). Vultr's
+automatic backups are the cheaper stopgap.
+
+## Rebuild Order
+
+If the VPS is gone, or has to be replaced (a new address means updating the
+`A` records):
+
+1. Create a new VPS and apply steps 1 to 4 above.
+2. Clone the repo, put `.env` back from the password manager, run
+   `render-config.sh`, and start stage 1.
+3. Restore `config/db/` from backup if one exists. If not, create the admin
+   account and the site again, and give Newt on the Mac the new ID and secret.
+4. Re-create the resources, then stage 2.
+5. Update the DNS records if the address changed, and wait for the old
+   record's TTL.
+
+See [`disaster-recovery.md`](disaster-recovery.md#losing-the-vps).
+
+## Follow-ups
+
+Things worth doing that aren't done:
+
+- **Back up Pangolin's database** to its own B2 bucket.
+- **Keep Pangolin's resources in Git.** Pangolin supports YAML blueprints
+  that define resources as code, which would make the setup recoverable
+  from this repo alone. Look into it once the first resources exist.
+- **Metrics and an outside check** for the VPS.
+- **Watch the VPS's monthly transfer** before putting Jellyfin through it.
+- **Put the Newt firewall rule under version control on the Mac** by having
+  the deploy script install it. For now it is installed by hand (step 7).
+
+## Media Apps and This Plan
+
+The media apps (Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, Decypharr, Byparr,
+Trailarr, Prefetcharr) stay on the Dell, next to the drives. Only **Jellyfin**
+ever touches this plan, and only as a later resource (`192.168.68.110:8096`,
+step 12). Nothing here needs them: File Browser works without them. They also
+must not be a reason to hurry: they start once the Dell's internal disk has
+gone a week without a fault (see
+[`roadmap.md`](roadmap.md)), and Jellyfin is published through
+Pangolin only after that. Sonarr, Radarr, Prowlarr, Seerr and the rest are
+never published: they are admin pages and stay on the LAN and Tailscale.
+
+## Decisions Made on 2026-12-19
+
+1. **What File Browser shows:** the media drive (`/DATA/Media`, read-only), with
+   **each person's account limited to the folders they may see**. See
+   [File Browser's README](../services/file-browser/README.md#choosing-the-folder-to-share)
+   for the exact setup and the rules that keep it safe.
+2. **Tailscale moves to the Mac, not the Dell.** Reasons and steps are in
+   [Tailscale on the Mac](#tailscale-on-the-mac-instead-of-the-dell) below.
+3. **The domain is already registered.** Nothing to buy: only the nameserver and
+   DNS changes in [Domain and DNS](#domain-and-dns).
+
+## Checks to Do Before Ordering
+
+Two things only you can check, because they need your accounts. Neither costs
+anything. Do them first: the answers can change the plan.
+
+### A. Does the free Pangolin licence include single sign-on?
+
+What the docs say (docs.pangolin.net and pangolin.net/pricing, read on
+2026-12-19): the self-hosted Enterprise Edition is **free for personal,
+non-commercial use**, but needs a licence key, and the key is requested through
+a free Pangolin Cloud account. The docs say the "Self-Hosted pricing
+comparison" is the source of truth for which features each plan includes, and
+that table could not be read, so **whether single sign-on (external identity
+providers) is in the free personal licence is not confirmed.** Multiple roles
+per user (RBAC) is listed as Enterprise Edition only.
+
+Do this:
+
+1. Open <https://pangolin.net/pricing>, switch to the **Self-hosted** tab, and
+   read the table. Look for "External identity providers (SSO)" and "Multiple
+   roles (RBAC)" on the free or personal column.
+2. Create a free account at <https://app.pangolin.net>, create an organization,
+   and find **Billing & Licenses**. Complete the licence application for
+   personal use. A key can take a little time to arrive.
+3. If the pricing table is unclear, write the sales contact form a one-line
+   question: "Does the free personal self-hosted licence include external
+   identity providers (SSO)?"
+
+**What each answer means for this plan:** nothing in the first build needs SSO.
+File Browser's own accounts and share links do the work. If SSO is **not**
+included, carry on as planned and revisit it only if you want it. If it is,
+note it in this file. The key is bound to one server: the VPS. Activate it
+there (step 6), at `/admin/license` in Pangolin's Server Admin panel. After a
+rebuild, free the key with **Reset Server Association** on the Licenses page of
+your Pangolin account.
+
+### B. What will Vultr really charge?
+
+Found out on 2026-12-19 from Vultr's own documentation:
+
+- **VAT is charged.** Vultr charges 15% VAT to customers whose tax location is
+  South Africa. Invoices are in US dollars only. So the server is
+  **US$11.50 a month**, not US$10, and your bank may add a foreign-currency fee.
+- **Extra transfer costs US$0.01 per GB** past the plan's allowance, and only
+  traffic **leaving** the server counts. The 2 TB allowance for the 2 GB plan
+  is Vultr's own plan list.
+
+Do this, before you put in any money:
+
+1. Create the Vultr account (free), turn on two-factor authentication, and set
+   your billing address to South Africa under **Billing**.
+2. On the billing page, check the **tax location and rate** Vultr shows. It
+   should say South Africa, 15%. If it doesn't, fix the address or open a
+   support ticket.
+3. Start the deploy page (**Deploy**, Cloud Compute, **Regular Performance**,
+   Johannesburg, 2 GB) and read the order summary: the monthly price shown
+   there is the one that counts. Don't press Deploy yet if it differs from
+   US$10, and stop there if so.
+4. Vultr bills by the hour up to the monthly price, so a server destroyed after
+   a test costs cents. After the first month, open **Billing, History** and
+   compare the invoice with this file.
+
+## Tailscale on the Mac Instead of the Dell
+
+Your decision: Tailscale runs on the Mac only. This also matches the roadmap's
+earlier plan for a second route, and it is a good fit:
+
+- The Mac is the stable node: it already runs Home Assistant, Grafana,
+  Prometheus, Caddy and Newt, so the things you reach remotely are on it. The
+  Dell is the one that froze on 2026-12-16, so a route through the Dell would
+  go down with it.
+- A subnet route on the Mac reaches the whole home LAN, the Dell and SMB
+  included, so nothing is lost by moving it.
+- The cost is a single point of failure: **if the Mac is down, there is no
+  private way in** and the VPS's SSH is reachable only through Vultr's web
+  console. Keep the Dell's Tailscale running until the Mac's works, and decide
+  then whether a second route is worth it.
+
+Steps (a separate piece of work, not part of tonight's order):
+
+1. In the Tailscale admin console create an auth key for the Mac, and add a
+   tag (for example `tag:home`) for it in `tagOwners`.
+2. On the Mac run the existing `services/tailscale` setup with
+   `--advertise-routes=192.168.68.0/24`, then approve the route in the admin
+   console. Add the Mac to its deploy list only after the first run works.
+3. Test from the phone off the Wi-Fi: Home Assistant, Grafana, and a file on the
+   Dell over SMB.
+4. Only then stop and remove the Tailscale container on the Dell, and remove
+   `tailscale` from the Dell's list in `scripts/second-node-deploy/deploy.sh`.
+   Its key (which expires on 2027-01-19) then no longer matters.
+5. **The Jellyfin Funnel runs on the Dell's Tailscale.** Keep the Dell's
+   Tailscale until Jellyfin is published through Pangolin (step 12), then retire
+   both together.
+6. Update the access policy so `tag:vps` still reaches nothing (see step 4 above)
+   and `autogroup:member` can reach the Mac's advertised routes.
+
+Not done yet: no part of this has been run.
+
+## Still Open
+
+1. **Single sign-on in the free Pangolin licence**: check A above.
+2. **The exact price at checkout**: check B above.
+3. **Which accounts and folders**: you decide who gets what when File Browser is
+   set up (step 11).

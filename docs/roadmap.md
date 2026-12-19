@@ -31,7 +31,8 @@ ZimaOS until about 2026-12-15.
 
 **Next, in order:**
 
-1. Run Tailscale on the Mac too, as a second route into the home network.
+1. Move Tailscale to the Mac, as the one route into the home network (decided
+   2026-12-19, see [`vps.md`](vps.md#tailscale-on-the-mac-instead-of-the-dell)).
    Home Assistant, Prometheus, Grafana and Caddy moved there on 2026-12-18,
    the day the Mac's own backup and its outside heartbeat (healthchecks.io)
    started.
@@ -298,7 +299,8 @@ likely relevance: Kubernetes, Terraform, Ansible, GitOps, publicly trusted
 certificates, identity provider / SSO, object storage, local AI workloads,
 additional monitoring, VLANs, high availability. A LAN-only reverse proxy with
 HTTPS (Caddy) was pulled forward on 2026-08-01; see
-`services/caddy/README.md`.
+`services/caddy/README.md`. Publicly trusted certificates arrive with the VPS
+(see below).
 
 ### Auto-deploy (2026-09-03, shared by both nodes since 2026-12-17)
 
@@ -341,6 +343,39 @@ This is **not** the Kubernetes cluster that earlier plans tied to a second
 machine. See
 [`architecture.md`](architecture.md#two-nodes-and-how-the-work-is-split) for
 why it runs Compose.
+
+### Public Access Through a VPS (planned 2026-12-18)
+
+**Goal:** give people outside the house a plain web address, and a username and
+password or a link, with nothing to install. This came from a real case:
+someone who wasn't technical was asked to install Tailscale to get a few files,
+and gave up halfway.
+
+**Decision:** self-hosted [Pangolin](../services/pangolin/README.md) on a
+small Vultr VPS in Johannesburg, with
+[Newt](../services/newt/README.md) on the Mac as the tunnel's home end, and
+[File Browser](../services/file-browser/README.md) as the first thing
+published. The home connection is behind CGNAT, so nothing can reach the house
+directly, and a tunnel that dials out is the only way in. The machine and its
+setup are in [`vps.md`](vps.md).
+
+**Considered and left out:**
+
+- **Cloudflare Tunnel or Cloudflare's proxy.** It would avoid the VPS, but the
+  free plan restricts streaming media through the proxy, caps uploads at
+  100 MB, and puts a third party in the path. Cloudflare is used for DNS only.
+- **Pangolin Cloud.** A free tier exists. Kept as a fallback if running the VPS
+  proves a burden.
+- **Home Assistant and SMB.** Not published. See
+  [`vps.md`](vps.md#what-is-deliberately-not-published).
+
+The "No Direct WAN Exposure" principle in
+[`networking.md`](networking.md#principle-no-direct-wan-exposure) still holds
+for the house. The exposure moved to a machine that can be thrown away.
+
+**Not built yet:** all of it. The service files exist and have been checked for
+syntax only. Jellyfin is published after its own disk check, and Tailscale
+Funnel is removed once it is.
 
 ### Immich and Kubernetes (ideas for later)
 

@@ -1,0 +1,32 @@
+# Rendered by render-config.sh into /DATA/AppData/pangolin/config/config.yml.
+# The server secret is not here: it comes from SERVER_SECRET in .env.
+# Options: https://docs.pangolin.net/
+
+gerbil:
+  start_port: 51820
+  base_endpoint: "__DASHBOARD_DOMAIN__"
+
+app:
+  dashboard_url: "https://__DASHBOARD_DOMAIN__"
+  log_level: "info"
+  telemetry:
+    anonymous_usage: false
+
+domains:
+  domain1:
+    base_domain: "__BASE_DOMAIN__"
+
+server:
+  cors:
+    origins: ["https://__DASHBOARD_DOMAIN__"]
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+    allowed_headers: ["X-CSRF-Token", "Content-Type"]
+    credentials: false
+
+flags:
+  require_email_verification: false
+  # Nobody can register without an invite from an existing user.
+  disable_signup_without_invite: true
+  disable_user_create_org: false
+  # Raw TCP/UDP resources would publish arbitrary ports on the VPS. Not needed.
+  allow_raw_resources: false

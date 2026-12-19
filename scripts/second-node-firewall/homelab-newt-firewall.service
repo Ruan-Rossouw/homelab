@@ -1,0 +1,14 @@
+[Unit]
+Description=Limit what the Newt container can reach on the home network
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/homelab-newt-firewall start
+ExecStop=/usr/local/sbin/homelab-newt-firewall stop
+
+[Install]
+WantedBy=multi-user.target docker.service
