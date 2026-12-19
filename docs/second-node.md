@@ -211,8 +211,8 @@ script stops with an error if it isn't set:
 
 | `HOMELAB_NODE` | Unit file | Services |
 |---|---|---|
-| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, uptime-kuma, home-assistant, adguard |
-| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, prometheus, grafana, portainer, backrest, tailscale, caddy, adguard |
+| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, prometheus, grafana, uptime-kuma, home-assistant, caddy, adguard |
+| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, portainer, backrest, tailscale, the media services (decypharr, byparr, prowlarr, sonarr, radarr, jellyfin, seerr, trailarr, prefetcharr), adguard |
 
 The one exception: a machine named `home-lab-mac` counts as `mac` without the
 setting, because its unit was installed before the setting existed. Once that
@@ -226,6 +226,11 @@ How it behaves:
   straight away, so a bad release can't break DNS on both at once. Until the
   Dell's timer is installed, update the Dell by hand within those 24 hours, or
   the Mac gets the new version first.
+- **The media services deploy in dependency order**, Decypharr first. Their
+  `.env` files stay on the Dell by hand (they aren't decrypted by the deploy).
+  If Decypharr is ever recreated, check that Jellyfin, Sonarr and Radarr can
+  still see `/mnt`: the FUSE mount is made inside Decypharr's container, and the
+  others only share it. Restart them if not. This is untested on the Dell.
 - **A service stopped by hand stays stopped.** The log says why it was
   skipped, and the change deploys on the next run after you start it.
 - **A change under a service's `config/` recreates its container,** since

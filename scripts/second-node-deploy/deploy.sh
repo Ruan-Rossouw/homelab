@@ -28,8 +28,10 @@ select_node() {
   case $node in
     mac) SERVICES=(node-exporter cadvisor prometheus grafana uptime-kuma home-assistant caddy adguard) ;;
     dell)
-      # AdGuard goes last: a failure there affects everything else.
-      SERVICES=(node-exporter cadvisor portainer backrest tailscale adguard)
+      # Decypharr comes first among the media services: the others mount its
+      # folder. AdGuard goes last: a failure there affects everything else.
+      SERVICES=(node-exporter cadvisor portainer backrest tailscale
+        decypharr byparr prowlarr sonarr radarr jellyfin seerr trailarr prefetcharr adguard)
       ;;
     "")
       log "HOMELAB_NODE is not set. Set it to mac or dell in homelab-deploy.service" >&2

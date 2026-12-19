@@ -98,10 +98,9 @@ those three monitors report down.
 **Backrest** accepts connections only from the Dell itself at the moment, so
 the Mac can't check it. Its old target was `http://192.168.68.110:9898`.
 
-**For when the media services come back** (not running as of 2026-12-17; SMB
-is listed here too, because it isn't confirmed to be set up on Ubuntu).
-These monitors exist but are paused, as is Backrest's. Resume each one when its
-service starts:
+**The media services** came back on 2026-12-19, and their monitors were
+resumed then (Trailarr's added). SMB is listed here too, but isn't confirmed to
+be set up on Ubuntu, so its monitor and Backrest's stay paused:
 
 | Service | Monitor type | Target |
 |---|---|---|
@@ -113,6 +112,7 @@ service starts:
 | Decypharr | HTTP(S) | `http://192.168.68.110:8282` |
 | Byparr | HTTP(S) | `http://192.168.68.110:8192/health`, every 900 seconds (see [`services/byparr/README.md`](../byparr/README.md)) |
 | Seerr | HTTP(S) | `http://192.168.68.110:5055` |
+| Trailarr | HTTP(S) | `http://192.168.68.110:7889` |
 
 Prefetcharr and Tailscale are deliberately **not** monitored here — see
 "Known Limitation: Tailscale Isn't Monitored" and "Known Limitation:
