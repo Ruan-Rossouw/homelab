@@ -31,7 +31,8 @@ ZimaOS until about 2026-12-15.
 
 **Next, in order:**
 
-1. Run Tailscale on the Mac too, as a second route into the home network.
+1. Move Tailscale to the Mac, as the one route into the home network (decided
+   2026-12-19, see [`vps.md`](vps.md#tailscale-on-the-mac-instead-of-the-dell)).
    Home Assistant, Prometheus, Grafana and Caddy moved there on 2026-12-18,
    the day the Mac's own backup and its outside heartbeat (healthchecks.io)
    started.
