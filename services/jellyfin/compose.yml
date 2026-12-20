@@ -22,6 +22,8 @@ services:
       - /DATA/AppData/jellyfin/test-media:/testmedia:ro
       - /DATA/AppData/media-library/movies:/movies:ro
       - /DATA/AppData/media-library/tv:/tv:ro
+      - /DATA/AppData/media-library/movies-1080p:/movies-1080p:ro
+      - /DATA/AppData/media-library/tv-1080p:/tv-1080p:ro
       - /DATA/AppData/decypharr/mnt:/mnt:ro,rshared
     devices:
       - /dev/dri:/dev/dri

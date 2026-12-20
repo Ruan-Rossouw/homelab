@@ -210,14 +210,16 @@ Ubuntu; the media services are expected back on the Dell (see
 | 3001 | Uptime Kuma | Mac | Running (the Dell's old copy is stopped) |
 | 3002 | Grafana | Mac | Running (moved from the Dell on 2026-12-18) |
 | 5055 | Seerr | Dell | Stopped |
-| 7878 | Radarr | Dell | Stopped |
+| 7878 | Radarr (the 4K copy) | Dell | Running |
+| 7879 | Radarr 1080p | Dell | Running |
 | 7889 | Trailarr | Dell | Stopped |
 | 8080 | cAdvisor | Both | Running |
 | 8096 | Jellyfin | Dell | Stopped |
 | 8123 | Home Assistant | Mac | Running (moved from the Dell on 2026-12-18) |
 | 8192 | Byparr | Dell | Stopped |
 | 8282 | Decypharr | Dell | Stopped |
-| 8989 | Sonarr | Dell | Stopped |
+| 8989 | Sonarr (the 4K copy) | Dell | Running |
+| 8990 | Sonarr 1080p | Dell | Running |
 | 9090 | Prometheus | Mac | Running (moved from the Dell on 2026-12-18) |
 | 9100 | node-exporter | Both | Running |
 | 9443 | Portainer | Dell | Running |

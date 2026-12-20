@@ -212,7 +212,7 @@ script stops with an error if it isn't set:
 | `HOMELAB_NODE` | Unit file | Services |
 |---|---|---|
 | `mac` | `homelab-deploy.service` | node-exporter, cadvisor, prometheus, grafana, uptime-kuma, home-assistant, caddy, adguard |
-| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, portainer, backrest, tailscale, the media services (decypharr, byparr, prowlarr, sonarr, radarr, jellyfin, seerr, trailarr, prefetcharr), adguard |
+| `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, portainer, backrest, tailscale, the media services (decypharr, byparr, prowlarr, sonarr, radarr, sonarr-1080p, radarr-1080p, jellyfin, seerr, trailarr, prefetcharr), adguard |
 
 The one exception: a machine named `home-lab-mac` counts as `mac` without the
 setting, because its unit was installed before the setting existed. Once that
