@@ -1,0 +1,25 @@
+services:
+  radarr-1080p:
+    image: lscr.io/linuxserver/radarr:6.3.0.10514-ls312
+    container_name: radarr-1080p
+    restart: unless-stopped
+    mem_limit: 512m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ:-Africa/Johannesburg}
+    volumes:
+      - /DATA/AppData/radarr-1080p/config:/config
+      - /DATA/AppData/decypharr/downloads:/downloads
+      - /DATA/AppData/decypharr/mnt:/mnt:rshared
+      - /DATA/AppData/media-library/movies-1080p:/movies-1080p
+    ports:
+      - "${RADARR_1080P_PORT:-7879}:7878"
