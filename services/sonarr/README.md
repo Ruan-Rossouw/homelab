@@ -99,3 +99,10 @@ Jellyfin and both libraries scan and play correctly. The Stage 1 scanner
 bug did not recur against real content — see
 `services/jellyfin/README.md`'s "Stage 2c" section for the confirmed
 result. Nothing outstanding for this service.
+
+## The 4K copy (2026-12-20)
+
+This instance now keeps the **4K** version of everything, using the
+"4K only (2160p)" quality profile. A second copy, [Sonarr 1080p](../sonarr-1080p/README.md),
+mirrors its library at 1080p through an import list. Seerr still talks only to this
+one.

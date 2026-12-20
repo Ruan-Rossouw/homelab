@@ -115,3 +115,10 @@ policy, not something to debug in our containers if it happens again.
 Sonarr (the TV-show equivalent) and Stage 2c (Jellyfin libraries) are
 both done — see `services/sonarr/README.md` and
 `services/jellyfin/README.md`. Nothing outstanding for this service.
+
+## The 4K copy (2026-12-20)
+
+This instance now keeps the **4K** version of everything, using the
+"4K only (2160p)" quality profile. A second copy, [Radarr 1080p](../radarr-1080p/README.md),
+mirrors its library at 1080p through an import list. Seerr still talks only to this
+one.

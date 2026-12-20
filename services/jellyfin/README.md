@@ -94,6 +94,12 @@ icon, not just software `h264`.
   Radarr's organized output (see `services/radarr/README.md`).
 - `/DATA/AppData/media-library/tv` → `/tv`, **read-only** — Sonarr's
   organized output (see `services/sonarr/README.md`).
+- `/DATA/AppData/media-library/movies-1080p` → `/movies-1080p` and
+  `/DATA/AppData/media-library/tv-1080p` → `/tv-1080p`, **read-only** — the
+  1080p copies kept by `services/radarr-1080p` and `services/sonarr-1080p`
+  (added 2026-12-20). Create two more libraries, "Movies 1080p" (content type
+  Movies) and "TV Shows 1080p" (content type Shows), and use those on the
+  Apple TV, which can't transcode the 4K AV1 files fast enough.
 - `/DATA/AppData/decypharr/mnt` → `/mnt`, **read-only**, mounted
   `rshared` — required for the same reason it was required in Radarr and
   Sonarr: the symlinks Radarr/Sonarr create in `/movies`/`/tv` use
