@@ -1,0 +1,51 @@
+// What each audience may do. Kept in one small file so it is easy to review.
+// "public" = the listener Pangolin reaches. "lan" = the home network.
+
+// Services the wall tablet (LAN, no login) may call, as "domain.service".
+// Everything the wall-panel card calls today, and nothing else.
+export const TABLET_SERVICES = new Set([
+  "media_player.media_play", "media_player.media_pause", "media_player.media_play_pause",
+  "media_player.media_stop", "media_player.media_next_track", "media_player.media_previous_track",
+  "media_player.volume_set", "media_player.volume_up", "media_player.volume_down",
+  "media_player.volume_mute", "media_player.turn_on", "media_player.turn_off",
+  "media_player.select_source", "media_player.join", "media_player.unjoin",
+  "media_player.play_media", "music_assistant.play_media",
+  "remote.send_command", "script.turn_on", "script.music_play_where_it_was",
+  "switch.turn_on", "switch.turn_off", "timer.start", "timer.cancel", "timer.finish",
+  "todo.update_item", "todo.add_item", "todo.remove_item", "todo.get_items",
+  "input_text.set_value", "calendar.get_events", "weather.get_forecasts",
+  "logbook.log",
+]);
+
+// Raw websocket message types the card sends through callWS.
+export const TABLET_WS_TYPES = new Set([
+  "call_service", "recorder/statistics_during_period", "fire_event", "todo/item/list",
+]);
+
+export const TABLET_EVENTS = new Set(["wall_panel_loaded"]);
+
+// URL paths on Home Assistant the tablet may fetch through the hub (artwork).
+export const TABLET_PROXY = /^\/(api\/(media_player_proxy|image_proxy)\/|local\/|api\/jellyfin\/|api\/image\/serve\/)/;
+
+// Route table: which listeners reach which route, and whether the admin
+// token is needed. Anything not listed is a 404 on both.
+export const ROUTES = [
+  { method: "GET",  path: /^\/api\/glance$/,                       on: ["public", "lan"], admin: false },
+  { method: "GET",  path: /^\/api\/health$/,                       on: ["public", "lan"], admin: false },
+  { method: "GET",  path: /^\/api\/hass\/stream$/,                 on: ["lan"],           admin: false },
+  { method: "POST", path: /^\/api\/hass\/(service|ws)$/,           on: ["lan"],           admin: false },
+  { method: "GET",  path: /^\/api\/hass\/proxy\//,                 on: ["lan"],           admin: false },
+  { method: "GET",  path: /^\/api\/house$/,                        on: ["lan"],           admin: true },
+  { method: "GET",  path: /^\/api\/machines$/,                     on: ["lan"],           admin: true },
+  { method: "POST", path: /^\/api\/containers\/[\w.-]+\/[\w.-]+\/(start|stop|restart)$/, on: ["lan"], admin: true },
+];
+
+export function matchRoute(method, pathname, listener) {
+  const r = ROUTES.find((x) => x.method === method && x.path.test(pathname));
+  if (!r || !r.on.includes(listener)) return null;
+  return r;
+}
+
+// Containers that must never be stopped from the app, because the app (or
+// the way back to it) depends on them.
+export const PROTECTED_CONTAINERS = new Set(["hub", "docker-proxy", "newt", "caddy", "tailscale", "adguard"]);

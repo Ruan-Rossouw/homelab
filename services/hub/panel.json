@@ -1,0 +1,59 @@
+{
+  "type": "custom:wall-panel-card",
+  "tv": "media_player.living_room_4_living_room_4",
+  "music": [
+    "media_player.kitchen_homepod"
+  ],
+  "people": [
+    "person.ruan",
+    "person.mieks"
+  ],
+  "weather": "weather.forecast_home",
+  "battery": "sensor.luxpower_inverter_battery_battery_soc",
+  "grid": "binary_sensor.luxpower_inverter_grid_grid_connected",
+  "geyser": "sensor.geyser_power",
+  "sleep": {
+    "start": "22:30",
+    "end": "06:00"
+  },
+  "morning": {
+    "start": "06:00",
+    "end": "10:00"
+  },
+  "jellyfin": "sensor.jellyfin_now_playing",
+  "jellyfin_library": "sensor.jellyfin_library",
+  "battery_power": "sensor.energy_battery_luxpower_inverter_battery_battery_discharge_power_luxpower_inverter_battery_battery_charge_power_net_power",
+  "geyser_switch": "switch.geyser_switch_1",
+  "geyser_timer": "timer.geyser_timer",
+  "mini_style": "tile",
+  "load_power": "sensor.luxpower_inverter_eps_eps_power",
+  "battery_ah": "sensor.luxpower_inverter_battery_battery_capacity",
+  "battery_volts": "sensor.luxpower_inverter_battery_battery_voltage",
+  "grid_cost": "sensor.luxpower_inverter_grid_energy_from_grid_today_cost",
+  "grid_from": "sensor.luxpower_inverter_grid_power_from_grid",
+  "grid_to": "sensor.luxpower_inverter_grid_power_to_grid",
+  "pv_power": "sensor.luxpower_inverter_pv_pv_power",
+  "grid_today_kwh": "sensor.luxpower_inverter_grid_energy_from_grid_today",
+  "grid_export_today_kwh": "sensor.luxpower_inverter_grid_energy_to_grid_today",
+  "pv_today_kwh": "sensor.luxpower_inverter_pv_pv_energy_today",
+  "battery_temp": "sensor.luxpower_inverter_battery_battery_temperature",
+  "grid_volts": "sensor.luxpower_inverter_grid_grid_voltage",
+  "battery_charge_today": "sensor.luxpower_inverter_charge_energy_today",
+  "battery_discharge_today": "sensor.luxpower_inverter_discharge_energy_today",
+  "tariff_block": "sensor.tshwane_tariff_block",
+  "battery_kwh": 3.6,
+  "todo": "todo.todo",
+  "shopping": "todo.shopping_list",
+  "outputs": [
+    {
+      "entity": "media_player.kitchen_kitchen",
+      "name": "HomePod"
+    },
+    {
+      "entity": "media_player.entertainment_room_living_room_4",
+      "name": "Apple TV"
+    }
+  ],
+  "resume_script": "script.music_play_where_it_was",
+  "memory": "input_text.music_last_outputs"
+}

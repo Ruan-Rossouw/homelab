@@ -1,0 +1,85 @@
+name: Hub
+
+# Builds the house web app and runs it on a matrix of phones, tablets and
+# desktops (see services/hub/playwright.config.js). Every run uploads a
+# gallery of screenshots, one per device, view and state.
+on:
+  pull_request:
+    paths:
+      - "services/hub/**"
+      - "services/home-assistant/custom-cards/src/**"
+      - ".github/workflows/hub.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/hub/**"
+      - "services/home-assistant/custom-cards/src/**"
+
+jobs:
+  unit:
+    name: Hub unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: services/hub
+      - run: npm test
+        working-directory: services/hub
+
+  devices:
+    name: Hub on ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    # Same image the baselines are made in, so screenshots match.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: phones
+            projects: "--project=iphone-se --project=iphone-15 --project=iphone-15-pro-max --project=pixel-7 --project=small-android"
+          - group: tablets and wall panel
+            projects: "--project=ipad-portrait --project=ipad-landscape --project=android-tablet --project=wall-panel"
+          - group: desktops
+            projects: "--project=macbook-air --project=desktop-chrome --project=desktop-firefox"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: services/hub
+      - run: npm run build
+        working-directory: services/hub
+      - name: Run the device matrix
+        working-directory: services/hub
+        env:
+          CI: "true"
+          HOME: /root
+        run: npx playwright test ${{ matrix.projects }} --trace off
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gallery-${{ strategy.job-index }}
+          path: |
+            services/hub/gallery
+            services/hub/test-results
+            services/hub/playwright-report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  image:
+    name: Hub image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f services/hub/Dockerfile -t hub-ci .
+      - name: Starts and answers its health check
+        run: |
+          docker run -d --name hub-ci -e HUB_FIXTURES=1 -p 8180:8180 hub-ci
+          for i in $(seq 1 20); do curl -fs localhost:8180/api/health && exit 0; sleep 1; done
+          docker logs hub-ci; exit 1

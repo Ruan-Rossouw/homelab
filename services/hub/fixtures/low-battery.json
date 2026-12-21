@@ -1,0 +1,229 @@
+{
+ "states": {
+  "binary_sensor.luxpower_inverter_grid_grid_connected": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Grid connected"
+   },
+   "ago_min": 190
+  },
+  "sensor.luxpower_inverter_battery_battery_soc": {
+   "state": "14",
+   "attributes": {
+    "unit_of_measurement": "%"
+   }
+  },
+  "sensor.energy_battery_luxpower_inverter_battery_battery_discharge_power_luxpower_inverter_battery_battery_charge_power_net_power": {
+   "state": "1500",
+   "attributes": {
+    "unit_of_measurement": "W"
+   }
+  },
+  "sensor.luxpower_inverter_eps_eps_power": {
+   "state": "1100",
+   "attributes": {
+    "unit_of_measurement": "W"
+   }
+  },
+  "sensor.luxpower_inverter_pv_pv_power": {
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "W"
+   }
+  },
+  "sensor.luxpower_inverter_battery_battery_capacity": {
+   "state": "72",
+   "attributes": {
+    "unit_of_measurement": "Ah"
+   }
+  },
+  "sensor.luxpower_inverter_battery_battery_voltage": {
+   "state": "51.8",
+   "attributes": {
+    "unit_of_measurement": "V"
+   }
+  },
+  "sensor.luxpower_inverter_grid_grid_voltage": {
+   "state": "0",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_grid_power_from_grid": {
+   "state": "0",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_grid_power_to_grid": {
+   "state": "0",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_grid_energy_from_grid_today_cost": {
+   "state": "R 18.40",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_grid_energy_from_grid_today": {
+   "state": "9.6",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_grid_energy_to_grid_today": {
+   "state": "0.2",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_pv_pv_energy_today": {
+   "state": "7.4",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_battery_battery_temperature": {
+   "state": "27",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_charge_energy_today": {
+   "state": "3.1",
+   "attributes": {}
+  },
+  "sensor.luxpower_inverter_discharge_energy_today": {
+   "state": "4.0",
+   "attributes": {}
+  },
+  "sensor.geyser_power": {
+   "state": "0",
+   "attributes": {
+    "unit_of_measurement": "W"
+   }
+  },
+  "switch.geyser_switch_1": {
+   "state": "off",
+   "attributes": {}
+  },
+  "sensor.tshwane_tariff_block": {
+   "state": "block_2",
+   "attributes": {}
+  },
+  "person.ruan": {
+   "state": "home",
+   "attributes": {
+    "friendly_name": "Ruan"
+   }
+  },
+  "person.mieks": {
+   "state": "home",
+   "attributes": {
+    "friendly_name": "Mieke"
+   }
+  },
+  "weather.forecast_home": {
+   "state": "sunny",
+   "attributes": {
+    "temperature": 27,
+    "friendly_name": "Home"
+   }
+  },
+  "media_player.living_room_4_living_room_4": {
+   "state": "off",
+   "attributes": {
+    "friendly_name": "Living room TV"
+   }
+  },
+  "media_player.kitchen_homepod": {
+   "state": "idle",
+   "attributes": {
+    "friendly_name": "Kitchen HomePod",
+    "volume_level": 0.3
+   }
+  }
+ },
+ "machines": {
+  "machines": [
+   {
+    "name": "mac",
+    "ip": "192.168.68.114",
+    "up": true,
+    "cpuPct": 14.2,
+    "load1": 0.8,
+    "memUsedPct": 62.5,
+    "memTotalGb": 8.0,
+    "diskUsedPct": 41.0,
+    "diskFreeGb": 210,
+    "tempC": 58,
+    "uptimeS": 201600
+   },
+   {
+    "name": "dell",
+    "ip": "192.168.68.110",
+    "up": true,
+    "cpuPct": 6.0,
+    "load1": 0.3,
+    "memUsedPct": 48.1,
+    "memTotalGb": 16.0,
+    "diskUsedPct": 72.3,
+    "diskFreeGb": 640,
+    "tempC": 51,
+    "uptimeS": 990000
+   }
+  ],
+  "containers": [
+   {
+    "host": "mac",
+    "name": "home-assistant",
+    "image": "ghcr.io/home-assistant/home-assistant:2026.12",
+    "state": "running",
+    "status": "Up 3 hours (healthy)",
+    "health": "healthy",
+    "protected": false,
+    "cpuPct": 3.1,
+    "memMb": 612
+   },
+   {
+    "host": "mac",
+    "name": "prometheus",
+    "image": "prom/prometheus",
+    "state": "running",
+    "status": "Up 3 hours",
+    "health": null,
+    "protected": false,
+    "cpuPct": 1.2,
+    "memMb": 240
+   },
+   {
+    "host": "mac",
+    "name": "caddy",
+    "image": "caddy:2",
+    "state": "running",
+    "status": "Up 3 hours",
+    "health": null,
+    "protected": true,
+    "cpuPct": 0.1,
+    "memMb": 30
+   },
+   {
+    "host": "mac",
+    "name": "music-assistant",
+    "image": "ghcr.io/music-assistant/server",
+    "state": "exited",
+    "status": "Exited (1) 5 minutes ago",
+    "health": null,
+    "protected": false
+   },
+   {
+    "host": "dell",
+    "name": "jellyfin",
+    "image": "jellyfin/jellyfin",
+    "state": "running",
+    "status": "Up 9 days (unhealthy)",
+    "health": "unhealthy",
+    "protected": false,
+    "cpuPct": 9.8,
+    "memMb": 1480
+   },
+   {
+    "host": "dell",
+    "name": "radarr",
+    "image": "radarr",
+    "state": "running",
+    "status": "Up 9 days",
+    "health": null,
+    "protected": false,
+    "cpuPct": 0.4,
+    "memMb": 310
+   }
+  ]
+ }
+}

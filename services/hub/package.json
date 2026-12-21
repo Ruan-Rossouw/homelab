@@ -1,0 +1,17 @@
+{
+  "name": "hub",
+  "private": true,
+  "type": "module",
+  "description": "The house web app: glance, tablet, admin. See README.md.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server/index.js",
+    "test": "node --no-warnings --test test/*.test.js",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "^1.60.0",
+    "esbuild": "^0.28.2"
+  }
+}
