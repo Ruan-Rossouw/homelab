@@ -63,3 +63,26 @@ export function outputCall(outputs, states, target) {
   if (row.on) return ["media_player", "unjoin", { entity_id: target }];
   return ["media_player", "join", { entity_id: leader.entity_id, group_members: [target] }];
 }
+
+// "Transfer to Music Assistant": a speaker that is playing from outside Music
+// Assistant (AirPlay from a phone) cannot be taken over, because Music
+// Assistant cannot read the stream. The nearest thing is to look the current
+// track up by name and artist in Music Assistant and start it on the same
+// speaker: a short gap, and it starts from the beginning.
+// `sources` are the players that report the title (the HomePod's own entity
+// and the Music Assistant players); returns [call, label] or null.
+export function transferCall(outputs, sources, states) {
+  const src = sources.map((id) => states[id])
+    .find((e) => e && e.state === "playing" && String(e.attributes?.media_title || "").trim());
+  if (!src) return null;
+  const outs = outputs.map((o) => states[o.entity]).filter((e) => e && e.state !== "unavailable");
+  const target = outs.find((e) => e.state === "playing") || outs[0];
+  if (!target) return null;
+  const a = src.attributes;
+  const title = String(a.media_title).trim();
+  const artist = String(a.media_artist || "").trim();
+  const data = { entity_id: target.entity_id, media_id: title, media_type: "track", enqueue: "replace" };
+  if (artist) data.artist = artist;
+  if (a.media_album_name) data.album = String(a.media_album_name).trim();
+  return [["music_assistant", "play_media", data], artist ? `${title} \u2013 ${artist}` : title];
+}

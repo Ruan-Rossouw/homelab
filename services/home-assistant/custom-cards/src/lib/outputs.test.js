@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaderOf, outputRows, outputCall, playingElsewhere } from "./outputs.js";
+import { leaderOf, outputRows, outputCall, playingElsewhere, transferCall } from "./outputs.js";
 
 const OUT = [{ entity: "media_player.kitchen", name: "HomePod" }, { entity: "media_player.tv", name: "Apple TV" }];
 const mp = (id, state, group = [], queue = id) => ({ entity_id: id, state, attributes: { group_members: group, active_queue: queue } });
@@ -37,4 +37,19 @@ test("playing from outside Music Assistant (no queue) is not a leader", () => {
   assert.equal(leaderOf(Object.values(s)), null);
   assert.equal(outputCall(OUT, s, "media_player.tv"), null);
   assert.equal(playingElsewhere(OUT, s), true);
+});
+
+test("transfer: restarts the playing track by name and artist on the playing output", () => {
+  const s = {
+    "media_player.kitchen": { entity_id: "media_player.kitchen", state: "playing", attributes: { group_members: [], active_queue: null, media_title: "Harder", media_artist: "Spoegwolf", media_album_name: "Kleiner" } },
+    "media_player.tv": mp("media_player.tv", "off", [], null),
+  };
+  const [call, label] = transferCall(OUT, ["media_player.kitchen"], s);
+  assert.deepEqual(call, ["music_assistant", "play_media", { entity_id: "media_player.kitchen", media_id: "Harder", media_type: "track", enqueue: "replace", artist: "Spoegwolf", album: "Kleiner" }]);
+  assert.equal(label, "Harder \u2013 Spoegwolf");
+});
+
+test("transfer: nothing to transfer without a playing title", () => {
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "idle", [], null), "media_player.tv": mp("media_player.tv", "off", [], null) };
+  assert.equal(transferCall(OUT, ["media_player.kitchen"], s), null);
 });

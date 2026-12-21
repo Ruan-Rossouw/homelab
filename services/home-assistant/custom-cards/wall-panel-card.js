@@ -321,6 +321,20 @@
     if (row.on) return ["media_player", "unjoin", { entity_id: target }];
     return ["media_player", "join", { entity_id: leader.entity_id, group_members: [target] }];
   }
+  function transferCall(outputs, sources, states) {
+    const src = sources.map((id) => states[id]).find((e) => e && e.state === "playing" && String(e.attributes?.media_title || "").trim());
+    if (!src) return null;
+    const outs = outputs.map((o) => states[o.entity]).filter((e) => e && e.state !== "unavailable");
+    const target = outs.find((e) => e.state === "playing") || outs[0];
+    if (!target) return null;
+    const a = src.attributes;
+    const title = String(a.media_title).trim();
+    const artist = String(a.media_artist || "").trim();
+    const data = { entity_id: target.entity_id, media_id: title, media_type: "track", enqueue: "replace" };
+    if (artist) data.artist = artist;
+    if (a.media_album_name) data.album = String(a.media_album_name).trim();
+    return [["music_assistant", "play_media", data], artist ? `${title} \u2013 ${artist}` : title];
+  }
 
   // src/lib/fit.js
   var LAND_W = 1280;
@@ -3152,13 +3166,21 @@
     _outputs() {
       return (this._config.outputs || []).map((o) => typeof o === "string" ? { entity: o } : o).filter((o) => o && o.entity);
     }
+    // What "Move to Music Assistant" would play: the track the speaker reports now.
+    _transfer() {
+      const c = this._config;
+      const src = [...this._outputs().map((o) => o.entity), ...c.music || []];
+      return transferCall(this._outputs(), src, this._hass.states);
+    }
     _outputsHtml() {
       const outs = this._outputs();
       if (!outs.length) return "";
       const rows2 = outputRows(outs, this._hass.states);
       const any = rows2.some((r) => r.canToggle);
       const btns = rows2.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
-      return `<div class="sstate">Play on</div><div class="srow">${btns}</div>
+      const xfer = !any && playingElsewhere(outs, this._hass.states) ? this._transfer() : null;
+      const xbtn = xfer ? `<div class="srow"><button class="sbtn on" data-act="sp_xfer" data-ent="x">Move to Music Assistant</button></div><div class="sstate">${esc(xfer[1])}: restarts from the start with a short gap</div>` : "";
+      return `<div class="sstate">Play on</div><div class="srow">${btns}</div>${xbtn}${this._xfer ? `<div class="sstate">${esc(this._xfer)}</div>` : ""}
       ${any ? "" : `<div class="sstate">${playingElsewhere(outs, this._hass.states) ? "This is playing from another app, not Music Assistant, so speakers can't be added. Start it from Music Assistant instead." : "Start music in Music Assistant, then pick where it plays"}</div>`}`;
     }
     // Tap the music badge: one row per player with its own play/pause and volume.
@@ -3425,6 +3447,20 @@
       }
     }
     _speakerAction(act, entity) {
+      if (act === "sp_xfer") {
+        const t = this._transfer();
+        this._armSheet(6e4);
+        if (!t) return;
+        this._xfer = `Moving ${t[1]} over\u2026`;
+        this._call(t[0]);
+        clearTimeout(this._xferTimer);
+        this._xferTimer = setTimeout(() => {
+          this._xfer = null;
+          this._syncSheet();
+        }, 8e3);
+        setTimeout(() => this._syncSheet(), 300);
+        return;
+      }
       if (act === "sp_out") {
         const call2 = outputCall(this._outputs(), this._hass.states, entity?.entity_id);
         this._armSheet(6e4);
