@@ -16,7 +16,7 @@ combined/tv/1883/Season 01/1883 - S01E01 - 2160p.mkv
 combined/tv/1883/Season 01/1883 - S01E01 - 1080p.mkv
 ```
 
-Jellyfin groups files like these by itself (the ` - 2160p` part is the version
+Jellyfin groups files like these by itself (the "2160p" after the dash is the version
 name), for movies and, from version 12, for episodes. Jellyfin 12.4 only groups
 episodes when it can read the season and episode number from the path, so keep
 the `Show - S01E01 - label` pattern.
