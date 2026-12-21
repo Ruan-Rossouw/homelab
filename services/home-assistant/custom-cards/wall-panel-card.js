@@ -348,6 +348,9 @@
     if (entity && entity.state === "playing") return entity;
     return players.find((p) => p.attributes?.active_queue) || entity;
   }
+  function leaderOfStates(outputs, states) {
+    return leaderOf(outputs.map((o) => states[o.entity]).filter(Boolean));
+  }
 
   // src/lib/fit.js
   var LAND_W = 1280;
@@ -3194,6 +3197,14 @@
     _outputs() {
       return (this._config.outputs || []).map((o) => typeof o === "string" ? { entity: o } : o).filter((o) => o && o.entity);
     }
+    // Taking a speaker out of the group on the panel is deliberate, so remember the smaller group (`memory`).
+    _rememberLeave(call, target) {
+      const mem = this._config.memory;
+      if (!mem || call[1] !== "unjoin") return;
+      const lead = leaderOfStates(this._outputs(), this._hass.states);
+      const rest = (lead?.attributes?.group_members || []).filter((m) => m !== target);
+      this._call(["input_text", "set_value", { entity_id: mem, value: rest.length > 1 ? rest.join(",") : "" }]);
+    }
     // What "Move to Music Assistant" would play: the track the speaker reports now.
     _transfer() {
       const c = this._config;
@@ -3478,10 +3489,18 @@
         return this._tick();
       }
       const entity = this._hass.states[el.dataset.ent];
-      const call = controlCall(act, entity);
+      const call = this._playCall(act, entity) || controlCall(act, entity);
       if (!call) return;
       this._press(el);
       this._call(call);
+    }
+    // Play on a Music Assistant player that isn't playing: run the resume script,
+    // which also puts the speakers back as they were last time (`resume_script`).
+    _playCall(act, entity) {
+      const script = this._config.resume_script;
+      if (!script || act !== "playpause" || !entity || entity.state === "playing") return null;
+      if (!this._outputs().some((o) => o.entity === entity.entity_id)) return null;
+      return ["script", "turn_on", { entity_id: script }];
     }
     // Brief press feedback. The button may be rebuilt before the timer fires; removing the class from a detached node is harmless.
     _press(el) {
@@ -3517,11 +3536,12 @@
         this._armSheet(6e4);
         if (call2) {
           this._call(call2);
+          this._rememberLeave(call2, entity?.entity_id);
           setTimeout(() => this._syncSheet(), 900);
         }
         return;
       }
-      const call = act === "sp_pp" ? controlCall("playpause", entity) : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
+      const call = act === "sp_pp" ? this._playCall("playpause", entity) || controlCall("playpause", entity) : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
       this._armSheet(6e4);
       if (!call) return;
       this._call(call);

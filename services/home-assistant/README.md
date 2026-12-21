@@ -507,6 +507,15 @@ whenever it is playing, paused on something, or has a queue to resume. Only a
 speaker playing from outside Music Assistant is controlled directly, so
 pausing that still works.
 
+Two more optional keys keep the speakers as they were. `resume_script`
+(a script) is run instead of a plain play when a Music Assistant player isn't
+playing, and `memory` (an `input_text`) holds the last group; taking a speaker
+out on the Speakers sheet updates it. The script and a "remember" automation
+that fills the helper are set up in Home Assistant itself, not in this
+repository: `script.music_play_where_it_was` resumes the leader and joins the
+rest of the remembered group, and `input_text.music_last_outputs` holds it
+as a comma-separated list. The arrival automation calls the same script.
+
 When a speaker is playing from outside Music Assistant, the sheet offers
 **Move to Music Assistant**. Music Assistant can't read an AirPlay stream, so
 this looks the current track up by title and artist
