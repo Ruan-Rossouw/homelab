@@ -26,7 +26,7 @@ select_node() {
     node=mac
   fi
   case $node in
-    mac) SERVICES=(node-exporter cadvisor prometheus grafana uptime-kuma home-assistant caddy adguard) ;;
+    mac) SERVICES=(node-exporter cadvisor prometheus grafana uptime-kuma home-assistant music-assistant caddy adguard) ;;
     dell)
       # Decypharr comes first among the media services: the others mount its
       # folder. AdGuard goes last: a failure there affects everything else.

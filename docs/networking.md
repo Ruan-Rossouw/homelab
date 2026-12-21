@@ -248,6 +248,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | 7879 | Radarr 1080p | Dell | Running |
 | 7889 | Trailarr | Dell | Stopped |
 | 8080 | cAdvisor | Both | Running |
+| 8095 | Music Assistant (web UI) | Mac | New (2026-12-21) |
 | 8096 | Jellyfin | Dell | Stopped |
 | 8097 | SFTPGo (public web client, via Newt) | Dell | Running |
 | 8098 | SFTPGo admin and API | Dell | Running, `127.0.0.1` only (SSH tunnel) |
