@@ -92,9 +92,10 @@ if [ "$MODE" = crowdsec ]; then
   done
   # Our own scenarios. Unlike the seeded files above, these are ours, so they
   # are kept in step with Git on every run.
-  mkdir -p "$DATA_DIR/config/crowdsec/scenarios"
+  # CrowdSec's container creates this folder as root, so fall back to sudo.
   for f in "$SERVICE_DIR"/config/crowdsec/scenarios/*.yaml; do
-    cp "$f" "$DATA_DIR/config/crowdsec/scenarios/$(basename "$f")"
+    dest="$DATA_DIR/config/crowdsec/scenarios/$(basename "$f")"
+    cp "$f" "$dest" 2>/dev/null || sudo -n cp "$f" "$dest"
   done
 else
   render "$SERVICE_DIR/config/traefik/traefik_config.yml.tpl" \
