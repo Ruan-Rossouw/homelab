@@ -68,10 +68,10 @@ export function outputCall(outputs, states, target) {
 // Assistant (AirPlay from a phone) cannot be taken over, because Music
 // Assistant cannot read the stream. The nearest thing is to look the current
 // track up by name and artist in Music Assistant and start it on the same
-// speaker: a short gap, and it starts from the beginning.
+// speaker, then seek to where it had got to: a short gap.
 // `sources` are the players that report the title (the HomePod's own entity
 // and the Music Assistant players); returns [call, label] or null.
-export function transferCall(outputs, sources, states) {
+export function transferCall(outputs, sources, states, nowMs = Date.now()) {
   const src = sources.map((id) => states[id])
     .find((e) => e && e.state === "playing" && String(e.attributes?.media_title || "").trim());
   if (!src) return null;
@@ -84,5 +84,11 @@ export function transferCall(outputs, sources, states) {
   const data = { entity_id: target.entity_id, media_id: title, media_type: "track", enqueue: "replace" };
   if (artist) data.artist = artist;
   if (a.media_album_name) data.album = String(a.media_album_name).trim();
-  return [["music_assistant", "play_media", data], artist ? `${title} \u2013 ${artist}` : title];
+  // Where the track had got to, so it can be resumed rather than restarted.
+  let position = Number(a.media_position);
+  if (Number.isFinite(position) && a.media_position_updated_at && src.state === "playing") {
+    position += Math.max(0, (nowMs - new Date(a.media_position_updated_at).getTime()) / 1000);
+  }
+  const info = { source: src.entity_id, target: target.entity_id, position: Number.isFinite(position) ? Math.round(position) : 0 };
+  return [["music_assistant", "play_media", data], artist ? `${title} \u2013 ${artist}` : title, info];
 }

@@ -266,6 +266,15 @@ const STYLES = `
                  background: rgba(255,255,255,0.12); touch-action: manipulation; }
   .sheet .sbtn.on { background: #e8833a; }
   .sheet .sbtn.sel { background: rgba(127,214,194,0.35); }
+  /* Speakers: more rows than the other sheets, so tighter, and it scrolls rather than overflowing the frame. */
+  .sheet.spk { max-height: 92%; overflow-y: auto; padding: 26px 34px; box-sizing: border-box; }
+  .sheet.spk h2 { margin: 0; }
+  .sheet.spk .srow { margin-top: 12px; gap: 12px; }
+  .sheet.spk .sbtn { height: 64px; font-size: 26px; border-radius: 22px; }
+  .sheet.spk .sstate { font-size: 21px; margin-top: 8px; }
+  .sheet.spk .sprow { margin-top: 14px; padding-top: 14px; }
+  .sheet.spk .spname { font-size: 26px; }
+  .sheet.spk .sclose { margin-top: 14px; }
   .sheet.wide { width: 1080px; padding: 36px 44px; }
   .sheet.wide .phead { display: flex; justify-content: space-between; align-items: baseline; }
   .sheet.wide .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 26px; }
@@ -2105,8 +2114,31 @@ class WallPanelCard extends HTMLElement {
   // What "Move to Music Assistant" would play: the track the speaker reports now.
   _transfer() {
     const c = this._config;
-    const src = [...this._outputs().map((o) => o.entity), ...(c.music || [])];
+    const src = [...(c.music || []), ...this._outputs().map((o) => o.entity)];
     return transferCall(this._outputs(), src, this._hass.states);
+  }
+
+  // Pause the speaker's own session first (otherwise it carries on with its next
+  // song when Music Assistant lets go), start the track in Music Assistant, then
+  // seek to where it had got to once Music Assistant is really playing.
+  _runTransfer([call, , info]) {
+    const t0 = Date.now();
+    if (info.source) this._call(["media_player", "media_pause", { entity_id: info.source }]);
+    setTimeout(() => {
+      this._call(call);
+      let tries = 0;
+      const wait = () => {
+        const e = this._hass.states[info.target];
+        if (e && e.state === "playing" && e.attributes?.active_queue) {
+          if (info.position > 3) {
+            this._call(["media_player", "media_seek", { entity_id: info.target, seek_position: info.position + (Date.now() - t0) / 1000 }]);
+          }
+          return;
+        }
+        if (++tries < 25) setTimeout(wait, 1000);
+      };
+      setTimeout(wait, 2000);
+    }, 800);
   }
 
   _outputsHtml() {
@@ -2116,9 +2148,9 @@ class WallPanelCard extends HTMLElement {
     const any = rows.some((r) => r.canToggle);
     const btns = rows.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
     const xfer = !any && playingElsewhere(outs, this._hass.states) ? this._transfer() : null;
-    const xbtn = xfer ? `<div class="srow"><button class="sbtn on" data-act="sp_xfer" data-ent="x">Move to Music Assistant</button></div><div class="sstate">${esc(xfer[1])}: restarts from the start with a short gap</div>` : "";
+    const xbtn = xfer ? `<div class="srow"><button class="sbtn on" data-act="sp_xfer" data-ent="x">Move to Music Assistant</button></div><div class="sstate">${esc(xfer[1])}: resumes where it is, after a short gap</div>` : "";
     return `<div class="sstate">Play on</div><div class="srow">${btns}</div>${xbtn}${this._xfer ? `<div class="sstate">${esc(this._xfer)}</div>` : ""}
-      ${any ? "" : `<div class="sstate">${playingElsewhere(outs, this._hass.states) ? "This is playing from another app, not Music Assistant, so speakers can't be added. Start it from Music Assistant instead." : "Start music in Music Assistant, then pick where it plays"}</div>`}`;
+      ${any ? "" : `<div class="sstate">${playingElsewhere(outs, this._hass.states) ? "Playing from another app, so speakers can't be added" : "Start music in Music Assistant first"}</div>`}`;
   }
 
   // Tap the music badge: one row per player with its own play/pause and volume.
@@ -2138,8 +2170,8 @@ class WallPanelCard extends HTMLElement {
         ${ctl.volume ? `<div class="spvol">${b("sp_vol_down", minus, "small")}<span>${Number.isFinite(vol) ? Math.round(vol * 100) + "%" : ""}</span>${b("sp_vol_up", plus, "small")}</div>` : ""}
         ${ctl.playPause ? b("sp_pp", playing ? pause : play, playing ? "on" : "") : ""}</div>`;
     }).join("");
-    return `<div class="sheet-bg" data-act="g_close"><div class="sheet" data-act="noop">
-      <h2>Speakers</h2>${this._outputsHtml()}<div class="sstate" style="margin-top:26px">Volume and play/pause for each player</div>
+    return `<div class="sheet-bg" data-act="g_close"><div class="sheet spk" data-act="noop">
+      <h2>Speakers</h2>${this._outputsHtml()}<div class="sstate" style="margin-top:16px">Volume and play/pause</div>
       ${rows}
       <div class="sclose">tap outside to close</div></div></div>`;
   }
@@ -2406,9 +2438,9 @@ class WallPanelCard extends HTMLElement {
       this._armSheet(60000);
       if (!t) return;
       this._xfer = `Moving ${t[1]} over\u2026`;
-      this._call(t[0]);
+      this._runTransfer(t);
       clearTimeout(this._xferTimer);
-      this._xferTimer = setTimeout(() => { this._xfer = null; this._syncSheet(); }, 8000);
+      this._xferTimer = setTimeout(() => { this._xfer = null; this._syncSheet(); }, 30000);
       setTimeout(() => this._syncSheet(), 300);
       return;
     }
