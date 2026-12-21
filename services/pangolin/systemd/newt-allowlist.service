@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep the home address on CrowdSec's allowlist
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/services/pangolin/newt-allowlist.sh
