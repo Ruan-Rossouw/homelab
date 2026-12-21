@@ -1,0 +1,50 @@
+name: Image Scan
+
+# Weekly look at the software inside the public-facing container images, for
+# known flaws. Fails (and so emails the repo owner) only for a CRITICAL flaw
+# that has a fix available. Everything else goes in the run's summary.
+# See docs/security.md.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Scan public-facing images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan
+        run: |
+          set -u
+          images=$(grep -h '^\s*image:' \
+            services/pangolin/compose.yml services/pangolin/compose.crowdsec.yml \
+            services/newt/compose.yml services/sftpgo/compose.yml services/jellyfin/compose.yml \
+            | sed 's/^\s*image:\s*//' | sort -u)
+          failed=0
+          {
+            echo "### Image scan"
+            echo
+            echo "| Image | Critical | High |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p trivy-cache
+          for img in $images; do
+            rm -f trivy-cache/out.json
+            docker run --rm -v "$PWD/trivy-cache:/root/.cache/" aquasec/trivy:latest image \
+              --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --quiet \
+              --format json -o /root/.cache/out.json "$img" || true
+            count() {
+              python3 -c "import json,sys;d=json.load(open('trivy-cache/out.json'));print(sum(1 for r in d.get('Results') or [] for v in r.get('Vulnerabilities') or [] if v['Severity']==sys.argv[1]))" "$1"
+            }
+            crit=$(count CRITICAL)
+            high=$(count HIGH)
+            echo "| \`$img\` | $crit | $high |" >> "$GITHUB_STEP_SUMMARY"
+            [ "$crit" -gt 0 ] && failed=1
+          done
+          exit "$failed"
