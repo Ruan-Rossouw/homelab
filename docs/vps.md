@@ -291,13 +291,15 @@ Then `sudo systemctl restart homelab-restrict-ports`. Check from the workstation
 from the Mac that it answers once SFTPGo is running. Port 8096 (Jellyfin)
 stays open to the LAN on purpose: TVs and phones use it.
 
-**On the Mac: Newt can reach only the Dell's 8096 and 8097.** The rule is in
+**On the Mac: Newt can reach only the Dell's 8096 and 8097, and the Mac's 8181
+(the Hub's public glance page, added 2026-12-21).** The rule is in
 [`scripts/second-node-firewall/`](../scripts/second-node-firewall/homelab-newt-firewall)
 and works on Newt's own fixed network (`172.30.30.0/24`, bridge `br-newt`, set
-in `services/newt/compose.yml`). It allows replies, the Dell's two ports and
-the public internet (the way to the VPS), and drops every other private
-address (the rest of the LAN, the tailnet, other containers) and the Mac
-itself. It was tested in a throwaway container: it installs twice without
+in `services/newt/compose.yml`). It allows replies, the Dell's two ports, the
+Mac's port 8181 and the public internet (the way to the VPS), and drops every
+other private address (the rest of the LAN, the tailnet, other containers)
+and the rest of the Mac. Port 8180, the Hub's LAN side with the tablet and
+admin pages, stays out of reach of Newt. It was tested in a throwaway container: it installs twice without
 duplicating anything, and `stop` removes it completely. It has not yet run
 against the live Mac.
 
@@ -317,6 +319,15 @@ T="docker run --rm --network newt_newt alpine:3 wget -qO- -T 3"
 $T http://192.168.68.1 ; echo "router exit: $?"        # must fail
 $T http://192.168.68.114:8123 ; echo "HA exit: $?"     # must fail
 $T http://192.168.68.110:8097 | head -c 100            # must answer
+```
+
+After the Hub's port was added, also check that only the glance side answers
+(run from a throwaway container on Newt's network, as above):
+
+```bash
+$T http://192.168.68.114:8181/api/health ; echo "hub public exit: $?"   # must answer
+$T http://192.168.68.114:8180/api/health ; echo "hub LAN exit: $?"      # must fail
+$T http://192.168.68.114:8123 ; echo "HA exit: $?"                      # must fail
 ```
 
 If the last one fails with SFTPGo running, the rule is too tight:
