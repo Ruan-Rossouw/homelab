@@ -63,6 +63,13 @@ check("homelab_vps_restart_required", lambda v: v > 0, "the VPS needs a restart 
 check("homelab_vps_failed_units + homelab_vps_containers_not_running", lambda v: v > 0, "the VPS has a unit or container down")
 check("homelab_vps_disk_used_percent", lambda v: v > 80, "the VPS disk is {v:.0f}% full")
 check("homelab_backup_failed + homelab_deploy_failed", lambda v: v > 0, "{n}: a backup or deploy failed")
+check("homelab_audit_new_login_sources", lambda v: v > 0, "{v:.0f} login(s) from a new address on the public services")
+check("homelab_audit_suspicious_success", lambda v: v > 0, "{v:.0f} probe(s) of admin or secret paths got a 2xx")
+check("homelab_audit_unexpected_ssh", lambda v: v > 0, "SSH login from an unfamiliar address")
+check("homelab_scan_critical_fixable", lambda v: v > 0, "{v:.0f} critical image flaw(s) with a fix")
+check("homelab_scan_exposure_failures", lambda v: v > 0, "the weekly exposure check failed")
+check("time() - homelab_audit_last_run_timestamp_seconds", lambda v: v > 129600, "the access audit did not run")
+check("changes(homelab_autoheal_restarts_total[24h])", lambda v: v > 0, "{n}: a container was auto-restarted")
 check("homelab_restore_test_failed", lambda v: v > 0, "the monthly backup restore test failed")
 check("homelab_restart_required", lambda v: v > 0, "{n} needs a restart (updates installed)")
 check("homelab_apt_upgradable_packages", lambda v: v > 0, "{n} has {v:.0f} updates waiting")
@@ -86,6 +93,11 @@ for m, v in q("time() - homelab_backrest_last_success_timestamp_seconds") or []:
     facts.append(f"Dell offsite backup {v / 3600:.0f}h ago")
 for m, v in q("time() - homelab_vps_pull_backup_last_success_timestamp_seconds") or []:
     facts.append(f"VPS snapshot {v / 3600:.0f}h ago")
+
+for m, v in q("homelab_audit_requests_24h") or []:
+    blocked = (q("homelab_audit_blocked_4xx_24h") or [({}, 0)])[0][1]
+    logins = (q("homelab_audit_logins_24h") or [({}, 0)])[0][1]
+    facts.append(f"public: {v:.0f} requests, {blocked:.0f} refused, {logins:.0f} logins, all known")
 
 print(json.dumps({"problems": problems, "facts": facts}))
 PY

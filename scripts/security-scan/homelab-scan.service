@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly security scan (exposure check and image flaws)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ruan
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/security-scan/scan.sh
+TimeoutStartSec=3h
+Nice=10

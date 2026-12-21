@@ -1,0 +1,8 @@
+[Unit]
+Description=Restart containers that stay unhealthy (narrow, rate-limited)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/auto-remediate/remediate.sh
+TimeoutStartSec=5min
