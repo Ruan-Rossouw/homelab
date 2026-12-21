@@ -16,6 +16,17 @@
 # Entities used: the LuxPower inverter integration, switch.geyser_switch_1,
 # schedule.geyser_schedule, timer.geyser_timer and media_player.wall_panel_adb.
 
+template:
+  - binary_sensor:
+      # A sensor rather than a `for:` on the alert's trigger: it is worked out
+      # again after a Home Assistant restart, so a tablet that is already
+      # unreachable then still raises the alert.
+      - name: Wall Panel Unreachable
+        unique_id: wall_panel_unreachable
+        device_class: problem
+        delay_on: "00:10:00"
+        state: "{{ is_state('media_player.wall_panel_adb', 'unavailable') }}"
+
 automation:
   # ---- Battery ---------------------------------------------------------------
   - id: alert_battery_morning_topup
@@ -218,9 +229,8 @@ automation:
     mode: single
     triggers:
       - trigger: state
-        entity_id: media_player.wall_panel_adb
-        to: unavailable
-        for: "00:10:00"
+        entity_id: binary_sensor.wall_panel_unreachable
+        to: "on"
     actions:
       - action: script.alert_notify
         data:
