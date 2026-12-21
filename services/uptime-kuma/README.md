@@ -90,6 +90,7 @@ for a while after their own phases shipped and were only backfilled on
 | node-exporter | HTTP(S) | `http://192.168.68.110:9100/metrics` |
 | Home Assistant | HTTP(S) | `http://192.168.68.114:8123` |
 | Caddy | TCP Port | `192.168.68.114:443` |
+| Music Assistant | HTTP(S) | `http://192.168.68.114:8095` |
 
 The Dell's firewall blocks other machines from Prometheus, cAdvisor and
 node-exporter, with an exception for `192.168.68.114`. Without that exception

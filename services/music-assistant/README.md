@@ -1,6 +1,6 @@
 # Music Assistant
 
-**Runs on:** the Mac (second node), web UI on `http://192.168.68.114:8095`.
+**Runs on:** the Mac (second node), web UI on `http://192.168.68.114:8095` and `https://music.home` (Caddy; the `*.home` DNS rewrite already covers the name, but the shared certificate must list `music.home`, see the Caddy README). Monitored in Uptime Kuma.
 
 Music Assistant plays music from a library (Jellyfin, files, radio) to several
 speakers at once, in sync. Here it exists for one reason: the wall panel's
