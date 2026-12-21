@@ -530,7 +530,7 @@ wrong film's description under the right poster. If Jellyfin is down or
 nothing matches, the card falls back to what the Apple TV provides.
 
 The Jellyfin API key lives only in HA's own `secrets.yaml` on the server
-(`!secret jellyfin_api_key`), never in the dashboard, the card or on the
+(`!secret jellyfin_auth_header`, sent as the `Authorization` header, which Jellyfin 12 requires), never in the dashboard, the card or on the
 panel. Jellyfin API keys cannot be scoped: this one has full access to
 Jellyfin, so label it `ha-wall-panel` and revoke it in Jellyfin if the
 panel is ever lost. Poster images are fetched by the panel from
@@ -577,7 +577,7 @@ After copying a changed package, `template.reload` (Developer Tools → YAML →
 2. Add the key to HA's secrets, typed at a hidden prompt:
 
    ```bash
-   printf "Jellyfin key: "; stty -echo; read K; stty echo; echo; printf '\njellyfin_api_key: %s\n' "$K" >> /DATA/AppData/home-assistant/config/secrets.yaml; unset K
+   printf "Jellyfin key: "; stty -echo; read K; stty echo; echo; printf "\njellyfin_auth_header: 'MediaBrowser Token=\"%s\"'\n" "$K" >> /DATA/AppData/home-assistant/config/secrets.yaml; unset K
    ```
 
 3. Enable packages once, by adding this to `configuration.yaml`:
