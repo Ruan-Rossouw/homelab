@@ -125,6 +125,11 @@ Run end to end on 2026-12-21 with no changes needed.
   publish arbitrary ports on the VPS, such as SMB. Nothing here needs that, so
   the setting is off. File sharing goes over HTTPS only.
 - **Telemetry is off.**
+- **The Integration API is on but not published.** It lets an API key (made
+  in the dashboard, scoped, revocable) create and edit resources, so Claude on
+  the Mac can manage them without the dashboard login. Port 3003 has no
+  Traefik route and no published port. Use it from the VPS itself over
+  Tailscale SSH, with the key only in the VPS's `.env`.
 - **Traefik's own dashboard is not published.** `api.insecure` is on, but port
   8080 is not in the compose file's `ports`, and it must stay that way.
 - **No proxy is trusted for `X-Forwarded-For`.** Nothing sits in front of

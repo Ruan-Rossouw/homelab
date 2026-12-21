@@ -30,3 +30,8 @@ flags:
   disable_user_create_org: false
   # Raw TCP/UDP resources would publish arbitrary ports on the VPS. Not needed.
   allow_raw_resources: false
+  # The Integration API lets an API key manage resources (created in the
+  # dashboard, scoped, revocable). It listens on port 3003 inside the Docker
+  # network only. It is NOT published and has no Traefik route: reach it from
+  # the VPS itself, over Tailscale SSH.
+  enable_integration_api: true
