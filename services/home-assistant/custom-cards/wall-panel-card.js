@@ -340,6 +340,14 @@
     const info = { source: src.entity_id, target: target.entity_id, position: Number.isFinite(position) ? Math.round(position) : 0 };
     return [["music_assistant", "play_media", data], artist ? `${title} \u2013 ${artist}` : title, info];
   }
+  function routeMusic(entity, outputs, states) {
+    const players = outputs.map((o) => states[o.entity]).filter((e) => e && e.state !== "unavailable");
+    if (!players.length) return entity;
+    const leader = leaderOf(players);
+    if (leader) return leader;
+    if (entity && entity.state === "playing") return entity;
+    return players.find((p) => p.attributes?.active_queue) || entity;
+  }
 
   // src/lib/fit.js
   var LAND_W = 1280;
@@ -2307,7 +2315,13 @@
     }
     _musicSource() {
       const players = (this._config.music || []).map((id) => this._entity(id)).filter(Boolean);
-      return players.find((e) => e.state === "playing") || players.find((e) => e.state === "paused") || players[0] || null;
+      const own = players.find((e) => e.state === "playing") || players.find((e) => e.state === "paused") || players[0] || null;
+      return this._viaMa(own);
+    }
+    // Music buttons talk to Music Assistant whenever it can carry the music (see routeMusic).
+    _viaMa(entity) {
+      const outs = this._outputs();
+      return outs.length ? routeMusic(entity, outs, this._hass.states) || entity : entity;
     }
     // Swipes arrive as touch events on the kiosk's old WebView (a horizontal drag
     // is otherwise taken over by the browser and the pointer stream is cancelled)
@@ -3483,6 +3497,7 @@
       }
     }
     _speakerAction(act, entity) {
+      if (entity && (act === "sp_pp" || act.indexOf("sp_vol") === 0) && (this._config.music || []).includes(entity.entity_id)) entity = this._viaMa(entity);
       if (act === "sp_xfer") {
         const t = this._transfer();
         this._armSheet(6e4);
