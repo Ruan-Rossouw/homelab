@@ -38,15 +38,38 @@ internet, so a stolen public login cannot touch Docker.
 
 ## Safety around Docker
 
-The hub never sees the Docker socket. `docker-proxy`
-(`lscr.io/linuxserver/socket-proxy`) mounts it read-only and only answers
-list, start, stop and restart; create, exec, pull, delete, images, volumes
-and networks are refused by the proxy itself. It sits on an internal network
-that only the hub can reach. On top of that the hub only acts on containers
-that exist in the list, never stops `hub`, `docker-proxy`, `newt`, `caddy`,
-`tailscale` or `adguard` (restart only), asks for confirmation in the UI,
-logs every action with the caller's address, and locks an address out for
-five minutes after five wrong admin tokens.
+The hub never sees the Docker socket. `docker-proxy` is `guard/guard.js`, a
+small gate (same image as the hub) that is the only thing mounting the
+socket. It forwards exactly three request shapes: list containers, start,
+stop or restart a named container, and a health ping. Everything else,
+including create, exec, kill, delete, copying files, images, volumes,
+networks and host info, gets a `403` from the guard itself, and request
+bodies are never forwarded. It sits on an internal network that only the hub
+can reach.
+
+This replaced an off-the-shelf socket proxy that was tested on 2026-12-21 and
+found to pass exec, create, kill and delete through despite its settings.
+`test/guard.test.js` pins the allowed shapes and a long list of refused ones,
+and it is worth re-running the refusal check against the live guard after any
+change (see "Checking the guard" below).
+
+On top of that the hub only acts on containers that exist in the list, never
+stops `hub`, `docker-proxy`, `newt`, `caddy`, `tailscale` or `adguard`
+(restart only), asks for confirmation in the UI, logs every action with the
+caller's address, and locks an address out for five minutes after five wrong
+admin tokens.
+
+### Checking the guard
+
+Only use names that do not exist, so a mistake cannot harm anything; a
+refusal is `403`, a pass-through is `400` or `404`:
+
+```bash
+docker run --rm --network hub_docker-api node:24-slim node -e "
+for (const [m,p] of [['POST','/containers/no-such-xyz/exec'],['POST','/containers/create?name=no-such-xyz'],
+  ['DELETE','/containers/no-such-xyz'],['POST','/containers/no-such-xyz/kill'],['GET','/images/json']])
+  fetch('http://docker-proxy:2375'+p,{method:m,body:m==='POST'?'{}':undefined}).then(r=>console.log(m,p,r.status))"
+```
 
 ## Tablet: what Home Assistant lets through
 
@@ -100,7 +123,7 @@ attack surface:
 
 ```bash
 npm ci
-npm test                    # unit tests: policy, glance maths, Docker safety
+npm test                    # unit tests: policy, glance maths, Docker guard
 npm run build && npm run e2e   # the device matrix
 ```
 
