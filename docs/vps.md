@@ -74,7 +74,7 @@ Other things that move it:
   (roughly US$2, R35). Not counted. The nightly copy of Pangolin's database
   to its own Backblaze bucket (see [Backup](#backup)) costs a few cents.
 - **Transfer past 2 TB** costs US$0.01 per GB (about R0.18, plus VAT). Only
-  traffic leaving the VPS counts. File Browser use is
+  traffic leaving the VPS counts. SFTPGo use is
   tiny. Jellyfin is the one that could matter: a 1080p stream is 2 to 4 GB an
   hour, so 2 TB is roughly 500 to 1,000 hours of viewing a month, and the home
   upload link (100 Mbps) limits you first.
@@ -110,13 +110,13 @@ Examples here use `example.com`.
   internet is the riskiest thing this could carry.
 - **SMB.** SMB over the internet is heavily attacked, many ISPs block it, and
   Pangolin's raw TCP resources are switched off (`allow_raw_resources`). Outside
-  the house, files go through File Browser; inside, SMB stays on the LAN and
+  the house, files go through SFTPGo; inside, SMB stays on the LAN and
   Tailscale.
 - **Every admin page**: Portainer, Grafana, Backrest, Uptime Kuma, AdGuard. They
   stay on the LAN and Tailscale.
 
 Published, once built: Pangolin's own dashboard (it has to be, to log in to),
-File Browser, and later Jellyfin.
+SFTPGo, and later Jellyfin.
 
 ## Choices
 
@@ -273,13 +273,13 @@ Two small rules at home, so that a compromised VPS can't use Newt to reach the
 rest of the house. They are the reason Newt may be connected at all, so do them
 **before step 8**. Both are firewall changes: read them, then run them.
 
-**On the Dell: File Browser's port reachable from the Mac only.** The Dell's
+**On the Dell: SFTPGo's port reachable from the Mac only.** The Dell's
 `/usr/local/sbin/homelab-restrict-ports` blocks the monitoring ports from the
 LAN, but doesn't know about 8097. In its `start)` branch, after the three
 `add` lines, add:
 
 ```sh
-    # File Browser (8097): only the Mac, where Newt runs, may reach it.
+    # SFTPGo (8097): only the Mac, where Newt runs, may reach it.
     # Docker rewrites the port to 80 before this chain sees it, so match the original.
     iptables  -w -A HOMELAB-FWD -p tcp -m conntrack --ctorigdstport 8097 ! -s "$MONITOR_IP" -j DROP
     iptables  -w -A HOMELAB-IN  -p tcp --dport 8097 ! -s "$MONITOR_IP" -j DROP
@@ -288,7 +288,7 @@ LAN, but doesn't know about 8097. In its `start)` branch, after the three
 
 Then `sudo systemctl restart homelab-restrict-ports`. Check from the workstation
 (not the Mac) that `curl -m 5 http://192.168.68.110:8097` **times out**, and
-from the Mac that it answers once File Browser is running. Port 8096 (Jellyfin)
+from the Mac that it answers once SFTPGo is running. Port 8096 (Jellyfin)
 stays open to the LAN on purpose: TVs and phones use it.
 
 **On the Mac: Newt can reach only the Dell's 8096 and 8097.** The rule is in
@@ -319,7 +319,7 @@ $T http://192.168.68.114:8123 ; echo "HA exit: $?"     # must fail
 $T http://192.168.68.110:8097 | head -c 100            # must answer
 ```
 
-If the last one fails with File Browser running, the rule is too tight:
+If the last one fails with SFTPGo running, the rule is too tight:
 `sudo systemctl stop homelab-newt-firewall` undoes it, and nothing else changes.
 
 ### 8. Newt on the Mac
@@ -330,7 +330,11 @@ of step 7.
 
 ### 9. Test before real use
 
-Publish something harmless first: File Browser on a **test folder** with one
+(The first app was File Browser. It was replaced by SFTPGo on 2026-12-21 after
+File Browser's repository was archived with ten advisories left unpatched. See
+[`services/sftpgo/README.md`](../services/sftpgo/README.md#why-sftpgo).)
+
+Publish something harmless first: SFTPGo on a **test folder** with one
 dummy file, not the media folder. Check, from a phone **off the home Wi-Fi**:
 
 - [ ] The HTTPS page loads with a valid certificate
@@ -354,14 +358,13 @@ the app's own login. If it redirects to the Pangolin login, the resource's
 platform SSO is still on, and share links would be unusable for people who
 have no Pangolin account.
 
-### 11. Point File Browser at the real folder
+### 11. Point SFTPGo at the real folder
 
-Set `SHARE_DIR=/DATA/Media` in `services/file-browser/.env`, recreate the
-container, and check it can read it (see its README). Then create each person's
-account with its own folder as the scope, and **log in as each to check that
-they see only that folder**. The rules are in
-[`services/file-browser/README.md`](../services/file-browser/README.md#choosing-the-folder-to-share).
-Do this only after the dummy-folder test (step 9) has passed.
+`SHARE_DIR` in `services/sftpgo/.env` is `/DATA/Media`, mounted read-only.
+Create each person's account as described in
+[`services/sftpgo/README.md`](../services/sftpgo/README.md#accounts), and
+**log in as each to check that they see only what they should**. Done on
+2026-12-21 for the first two accounts, both with the whole folder.
 
 ### 12. Retire Funnel for Jellyfin, later
 
@@ -377,9 +380,10 @@ In Pangolin's dashboard: Resources, add a resource, choose the site (the Mac's
 Newt), give it a name under the base domain, and set the target to the LAN
 address and port. Then:
 
-- **File Browser**: `192.168.68.110:8097`. Leave Pangolin's own login **off**
-  for this resource, so a non-technical person sees only File Browser's login or
-  the share-link page.
+- **SFTPGo**: `192.168.68.110:8097`. Leave Pangolin's own login **off**
+  for this resource, so a non-technical person sees only SFTPGo's login or
+  the share-link page. (If Pangolin's login is on, share links stop working for
+  people who have no Pangolin account.)
 - **Jellyfin** (later): `192.168.68.110:8096`, and also without Pangolin's
   login, since the mobile and TV apps can't do it. Jellyfin's own login is then
   the only gate, as it was with Funnel.
@@ -416,7 +420,7 @@ Two layers, and the outer one is the one that counts:
 
 - **The operating system** patches itself (`unattended-upgrades`). Reboot when
   `/var/run/reboot-required` appears.
-- **Pangolin, Gerbil, Traefik, CrowdSec, Newt, File Browser**: Renovate opens
+- **Pangolin, Gerbil, Traefik, CrowdSec, Newt, SFTPGo**: Renovate opens
   a PR for each version bump. Read the release notes, merge, then on the VPS
   `git pull` and `docker compose up -d`.
 - **The two Traefik plugins (Badger, the CrowdSec bouncer)** are versioned in
@@ -433,7 +437,7 @@ Two layers, and the outer one is the one that counts:
 
 | What | Where | If lost |
 |---|---|---|
-| Users, sites, resources, Newt credentials | `/DATA/AppData/pangolin/config/db/` | Recreate the admin account, site and resources in the dashboard, and give the Mac's Newt the new ID and secret. About half an hour. Every issued share link is separate and lives in File Browser, so they survive. |
+| Users, sites, resources, Newt credentials | `/DATA/AppData/pangolin/config/db/` | Recreate the admin account, site and resources in the dashboard, and give the Mac's Newt the new ID and secret. About half an hour. Every issued share link is separate and lives in SFTPGo, so they survive. |
 | Gerbil's WireGuard key | `config/key` | Regenerated. Newt reconnects |
 | Certificates | `config/letsencrypt/acme.json` | Re-issued. Mind Let's Encrypt's rate limits if rebuilt repeatedly |
 | `.env` | `/DATA/Infrastructure/homelab/services/pangolin/.env` | Paste back from the password manager |
@@ -468,7 +472,7 @@ To move:
 3. On the new server run `render-config.sh` and `docker compose up -d`, as in
    stage 1. Check the dashboard on the server's address first.
 4. Change the two `A` records (`pangolin` and `*`) to the new address.
-5. Check that the site shows online, then that File Browser answers from a
+5. Check that the site shows online, then that SFTPGo answers from a
    phone off the Wi-Fi.
 6. Keep the old server stopped for a day. When all is well, destroy it in the
    Vultr console and delete its firewall group. Billing is hourly, so the
@@ -512,7 +516,7 @@ Things worth doing that aren't done:
 The media apps (Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, Decypharr, Byparr,
 Trailarr, Prefetcharr) stay on the Dell, next to the drives. Only **Jellyfin**
 ever touches this plan, and only as a later resource (`192.168.68.110:8096`,
-step 12). Nothing here needs them: File Browser works without them. They also
+step 12). Nothing here needs them: SFTPGo works without them. They also
 must not be a reason to hurry: they start once the Dell's internal disk has
 gone a week without a fault (see
 [`roadmap.md`](roadmap.md)), and Jellyfin is published through
@@ -521,9 +525,9 @@ never published: they are admin pages and stay on the LAN and Tailscale.
 
 ## Decisions Made on 2026-12-19
 
-1. **What File Browser shows:** the media drive (`/DATA/Media`, read-only), with
+1. **What SFTPGo shows:** the media drive (`/DATA/Media`, read-only), with
    **each person's account limited to the folders they may see**. See
-   [File Browser's README](../services/file-browser/README.md#choosing-the-folder-to-share)
+   [SFTPGo's README](../services/sftpgo/README.md)
    for the exact setup and the rules that keep it safe.
 2. **Tailscale moves to the Mac, not the Dell.** Reasons and steps are in
    [Tailscale on the Mac](#tailscale-on-the-mac-instead-of-the-dell) below.
@@ -615,5 +619,5 @@ Not done yet: no part of this has been run.
 ## Still Open
 
 1. **The exact price at checkout**: check B above.
-2. **Which accounts and folders**: you decide who gets what when File Browser is
+2. **Which accounts and folders**: you decide who gets what when SFTPGo is
    set up (step 11).

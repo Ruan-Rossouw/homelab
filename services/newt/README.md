@@ -13,7 +13,7 @@ Newt reaches the targets that resources in Pangolin point to, by LAN address:
 
 | Resource | Target | Machine |
 |---|---|---|
-| File Browser | `192.168.68.110:8097` | The Dell |
+| SFTPGo | `192.168.68.110:8097` | The Dell |
 | Jellyfin (later) | `192.168.68.110:8096` | The Dell |
 
 It follows the same rule as Caddy: reach other services by the host's LAN IP
@@ -68,7 +68,7 @@ service can't start without its secret. Deploy by hand until that is settled:
 
 3. The site shows **online** in the dashboard.
 
-Create the resources (File Browser, Jellyfin) in the dashboard afterwards.
+Create the resources (SFTPGo, Jellyfin) in the dashboard afterwards.
 
 To add Newt to auto-deploy later, give the Mac the age key (or decide to keep
 `.env` there by hand), then add `newt` to the `mac` list in

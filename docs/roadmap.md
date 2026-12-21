@@ -354,7 +354,7 @@ and gave up halfway.
 **Decision:** self-hosted [Pangolin](../services/pangolin/README.md) on a
 small Vultr VPS (London for now, Johannesburg later), with
 [Newt](../services/newt/README.md) on the Mac as the tunnel's home end, and
-[File Browser](../services/file-browser/README.md) as the first thing
+[SFTPGo](../services/sftpgo/README.md) as the first thing
 published. The home connection is behind CGNAT, so nothing can reach the house
 directly, and a tunnel that dials out is the only way in. The machine and its
 setup are in [`vps.md`](vps.md).
