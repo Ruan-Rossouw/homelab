@@ -20,7 +20,10 @@ services:
       - /DATA/AppData/tailscale:/var/lib/tailscale
     environment:
       - TS_STATE_DIR=/var/lib/tailscale
-      - TS_HOSTNAME=homelab-server
+      # The Dell is homelab-server. The Mac sets TS_HOSTNAME=home-lab-mac in its .env.
+      - TS_HOSTNAME=${TS_HOSTNAME:-homelab-server}
       - TS_AUTHKEY=${TS_AUTHKEY:-}
-      - TS_ROUTES=${TS_ROUTES:-192.168.68.0/24}
+      # No colon: an empty TS_ROUTES in .env means "advertise nothing" (a plain
+      # member), while an unset one keeps the Dell's default.
+      - TS_ROUTES=${TS_ROUTES-192.168.68.0/24}
     restart: unless-stopped
