@@ -81,6 +81,17 @@ Radarr/Sonarr exactly the same way manually adding it there would —
 same quality profile, same language enforcement, same Decypharr/Real-Debrid
 pipeline underneath.
 
+## A Request That Never Appears
+
+Check Seerr's requests for one marked **Failed**: Seerr gives up if Sonarr or
+Radarr is slow to answer (while rescanning the library, say) and doesn't retry.
+Retry it from the request's page. The wait was raised from 10 to 60 seconds on
+2026-12-21 (`network.apiRequestTimeout` in Seerr's own settings, not in Git).
+
+If the series is added but few episodes download, search episode by episode in
+Sonarr: on 2026-12-21 a whole-series search found almost none of a new show's
+episodes while single searches found all of them.
+
 ## Not Yet Built
 
 - Scoped external access (letting people outside the household reach

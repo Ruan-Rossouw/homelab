@@ -44,3 +44,5 @@ they exist only in this vault, a dead Mac can't be restored.
 
 A device that has synced keeps a read-only copy of the vault, so passwords can
 still be read while the Mac is down or away from home.
+
+The Uptime Kuma monitor for it is still to be added.

@@ -108,7 +108,9 @@ friend's browser ──HTTPS──▶ VPS (Pangolin: Traefik + login)
   Jellyfin. Home Assistant and SMB are deliberately left out.
 - **Names:** a separate domain, with DNS on Cloudflare in DNS-only mode.
   Resources are subdomains pointing at the VPS. The `.home` names and the
-  mkcert certificates are for the LAN and don't change.
+  mkcert certificates are for the LAN and don't change. One public name,
+  Jellyfin's, is also [answered locally](../services/caddy/README.md#public-names-at-home-split-dns)
+  at home.
 - **Tailscale is unchanged.** It stays the way in for the household's own
   devices. The VPS joins the tailnet only so it can be administered, with a tag
   and no grants outward, so it can't reach the house over Tailscale.

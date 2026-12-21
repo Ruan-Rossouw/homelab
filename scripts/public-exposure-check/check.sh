@@ -17,6 +17,10 @@ MEDIA=${MEDIA_HOST:-jellyfin.$DOMAIN}
 VPS_IP=${VPS_IP:-$(getent hosts "$DASH" | awk '{print $1; exit}')}
 FAILED=0
 
+# Always test the public route. At home, DNS answers the media name with a
+# local address (split DNS).
+curl() { command curl --resolve "$MEDIA:443:$VPS_IP" --resolve "$MEDIA:80:$VPS_IP" "$@"; }
+
 pass() { printf 'PASS  %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1"; FAILED=1; }
 # Retry once: a single timeout is not a finding.
