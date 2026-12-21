@@ -433,19 +433,55 @@ Two layers, and the outer one is the one that counts:
 
 ## Backup
 
-**Not built.** What would be lost and how bad it is:
+**Built 2026-12-21.** The Mac pulls a snapshot of the VPS every night at about
+01:30, and the Mac's own nightly restic job (about 02:00, see
+[`backup.md`](backup.md)) then carries it to Backblaze B2 with everything else
+in `/DATA/AppData`. The VPS holds **no cloud credentials**: the Mac reaches in
+over Tailscale SSH, never the other way round, so a compromised VPS can't
+touch the backups.
 
-| What | Where | If lost |
+| What | Where on the VPS | If lost without a backup |
 |---|---|---|
-| Users, sites, resources, Newt credentials | `/DATA/AppData/pangolin/config/db/` | Recreate the admin account, site and resources in the dashboard, and give the Mac's Newt the new ID and secret. About half an hour. Every issued share link is separate and lives in SFTPGo, so they survive. |
+| Users, sites, resources, Newt credentials | `config/db/db.sqlite` | Recreate the admin account, site and resources, and give Newt a new ID and secret. About half an hour |
+| `.env` (holds `SERVER_SECRET`, which decrypts the database) | `services/pangolin/.env` | Paste back from the password manager |
 | Gerbil's WireGuard key | `config/key` | Regenerated. Newt reconnects |
 | Certificates | `config/letsencrypt/acme.json` | Re-issued. Mind Let's Encrypt's rate limits if rebuilt repeatedly |
-| `.env` | `/DATA/Infrastructure/homelab/services/pangolin/.env` | Paste back from the password manager |
 
-The plan, once the setup works: a nightly restic copy of
-`/DATA/AppData/pangolin/config/db/` to its own Backblaze bucket, matching how
-the Dell and the Mac back up (see [`backup.md`](backup.md)). Vultr's
-automatic backups are the cheaper stopgap.
+CrowdSec's data is not saved: it regenerates.
+
+**How it works.** [`scripts/vps-pull-backup/pull.sh`](../scripts/vps-pull-backup/pull.sh)
+makes a consistent copy of the database with SQLite's own backup call, streams
+it with the other files over SSH, checks the copy opens and passes SQLite's
+integrity check, and keeps the newest 7 snapshots in
+`/DATA/AppData/vps-backup/<date>/`. It writes
+`homelab_vps_pull_backup_*` metrics, and Grafana's **VPS Snapshot Pull
+Overdue** alert fires after 26 hours without a good run.
+
+**Install on the Mac** (as the user who owns the VPS key; no sudo):
+
+```bash
+mkdir -p ~/.config/homelab ~/.config/systemd/user
+echo 'VPS_TAILNET_IP=<the VPS tailnet address>' > ~/.config/homelab/vps-pull-backup.env
+chmod 600 ~/.config/homelab/vps-pull-backup.env
+cp /DATA/Infrastructure/homelab/scripts/vps-pull-backup/vps-pull-backup.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start vps-pull-backup.service     # run once now
+journalctl --user -u vps-pull-backup -n 5
+systemctl --user enable --now vps-pull-backup.timer
+```
+
+The user needs lingering enabled (`loginctl show-user $USER | grep Linger`) so
+the timer runs when nobody is logged in.
+
+**Restore** onto a rebuilt VPS (after the [rebuild order](#rebuild-order)): copy
+the newest snapshot's files back, `pangolin.env` to
+`services/pangolin/.env`, `db/db.sqlite` to `config/db/`, and `key`,
+`letsencrypt/` and `traefik/` into `config/`. Then
+`./render-config.sh --crowdsec` and `docker compose up -d`. Newt reconnects by
+itself when the site's credentials are unchanged.
+
+To also restore from B2 rather than the Mac's disk: `backup.sh restic restore`
+of `/data/appdata/vps-backup` (see [`backup.md`](backup.md)).
 
 ## Moving the Server to Another Region
 

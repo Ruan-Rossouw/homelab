@@ -1,0 +1,11 @@
+[Unit]
+Description=Pull a snapshot of the Pangolin VPS to this Mac
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+# The Tailscale address is not secret, but is kept out of Git with the rest of
+# the VPS details: put VPS_TAILNET_IP=<address> in ~/.config/homelab/vps-pull-backup.env
+EnvironmentFile=%h/.config/homelab/vps-pull-backup.env
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/vps-pull-backup/pull.sh
+TimeoutStartSec=15min
