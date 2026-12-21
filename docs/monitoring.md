@@ -118,7 +118,7 @@ A backup nobody has restored is a hope. This turns the hope into a number.
 | Check | How | Cadence |
 |---|---|---|
 | What the internet can reach | `scripts/public-exposure-check/check.sh` | After any change to Traefik, CrowdSec or firewalls |
-| Dell outbound traffic from public containers | Log-only chain `HL-EGRESS-AUDIT`; `journalctl -k | grep HL-EGRESS-AUDIT` | Review, then decide on enforcement |
+| Dell outbound traffic from public containers | Log-only chain `HL-EGRESS-AUDIT`; `journalctl -k` and search for HL-EGRESS-AUDIT | Review, then decide on enforcement |
 | Scanners and brute force on the public sites | CrowdSec bans (see `security.md`) | Continuous |
 | Tailscale key expiry | Grafana alert | 14 days ahead |
 
