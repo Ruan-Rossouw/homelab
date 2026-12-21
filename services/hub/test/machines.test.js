@@ -37,3 +37,19 @@ test("a machine that does not answer shows as an error row, not a crash", async 
 test("names with path tricks are refused", async () => {
   await assert.rejects(make([c("radarr")]).act("mac", "../images/x", "stop"), /no such container/);
 });
+
+test("sends the machine's token to its Docker guard, and only to it", async () => {
+  const seen = [];
+  const f = async (url, opts = {}) => {
+    seen.push([url, (opts.headers || {}).Authorization]);
+    if (url.includes("/containers/json")) return { ok: true, json: async () => [c("radarr")] };
+    if (url.includes("/api/v1/query")) return { ok: true, json: async () => ({ status: "success", data: { result: [] } }) };
+    return { ok: true, status: 204 };
+  };
+  const m = new Machines({ prometheusUrl: "http://p", dockerHosts: ["mac=http://a:2375", "dell=http://b:2375"], dockerTokens: ["dell=tok=en"], machines: ["mac=1", "dell=2"], fetchImpl: f });
+  await m.containers();
+  await m.act("dell", "radarr", "restart");
+  const docker = seen.filter(([u]) => u.includes(":2375"));
+  assert.ok(docker.filter(([u]) => u.startsWith("http://b:")).every(([, a]) => a === "Bearer tok=en"));
+  assert.ok(docker.filter(([u]) => u.startsWith("http://a:")).every(([, a]) => a === undefined));
+});

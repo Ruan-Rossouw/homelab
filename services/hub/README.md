@@ -93,9 +93,11 @@ administrator's. `HUB_ADMIN_TOKEN` can be any long random string
 (`openssl rand -hex 24`). Auto-deploy (`scripts/second-node-deploy`) rebuilds
 the image whenever `services/hub` or the card's source changes.
 
-The Dell's containers appear in the Machines page once it runs its own
-docker proxy and the Mac reaches it (`DOCKER_HOSTS=mac=...,dell=...`). That
-is a later step, so the page shows the Mac's containers only until then.
+The Dell's containers appear in the Machines page through
+`services/docker-guard` on the Dell (same gate, plus a token and a firewall
+rule limiting it to the Mac). On the Mac, `.env` then has
+`DOCKER_HOSTS=mac=http://docker-proxy:2375,dell=http://192.168.68.110:2375`
+and `DOCKER_TOKENS=dell=<token>`.
 
 ## Reaching it on the LAN
 

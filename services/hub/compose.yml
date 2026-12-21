@@ -36,6 +36,7 @@ services:
       - HUB_ADMIN_TOKEN=${HUB_ADMIN_TOKEN:?set HUB_ADMIN_TOKEN in .env}
       - PROMETHEUS_URL=${PROMETHEUS_URL:-http://192.168.68.114:9090}
       - DOCKER_HOSTS=${DOCKER_HOSTS:-mac=http://docker-proxy:2375}
+      - DOCKER_TOKENS=${DOCKER_TOKENS:-}
     depends_on:
       - docker-proxy
 

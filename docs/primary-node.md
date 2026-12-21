@@ -93,6 +93,16 @@ Prometheus, cAdvisor, and node-exporter accept connections from the Dell
 itself and from the Mac (`192.168.68.114`), and not from other machines.
 Backrest accepts connections only from the Dell.
 
+### Docker guard (port 2375)
+
+The Docker guard (`services/docker-guard`) lets the Hub on the Mac list and
+restart the Dell's containers. Its port is limited to the Mac the same way as
+the monitoring ports: in `/usr/local/sbin/homelab-restrict-ports`, `2375` is
+added to all four port lists (`HOST_PORTS`, `CONTAINER_PORTS`,
+`MONITOR_HOST_PORTS`, `MONITOR_CONTAINER_PORTS`), then
+`sudo systemctl restart homelab-restrict-ports`. From any other device, and
+from the tailnet, the port times out; the guard also needs its token.
+
 Don't reuse the script in [`zimaos.md`](zimaos.md) on a rebuild. It predates
 the exception for the Mac and would cut it off.
 

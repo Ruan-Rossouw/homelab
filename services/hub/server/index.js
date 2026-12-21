@@ -15,7 +15,7 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 const ha = config.fixtures ? null : new HomeAssistant({ url: config.haUrl, token: config.haToken, log });
 if (ha) ha.start();
-const machines = new Machines({ prometheusUrl: config.prometheusUrl, dockerHosts: config.dockerHosts, machines: config.machines });
+const machines = new Machines({ prometheusUrl: config.prometheusUrl, dockerHosts: config.dockerHosts, dockerTokens: config.dockerTokens, machines: config.machines });
 
 // ---- data sources (real, or canned in test mode) ---------------------------
 const fx = (u) => fixtures.scenario(u.searchParams.get("scenario") || "on-grid");
