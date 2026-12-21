@@ -380,7 +380,7 @@ mobile data shows the phone's public address.
 The Funnel was switched off on 2026-12-21 (`tailscale serve reset` on the Dell),
 after the new address was tested on a phone. The old Funnel setup is described
 in
-[`services/tailscale/README.md`](../services/tailscale/README.md#funnel-scoped-public-access-for-jellyfin-added-2026-08-01))
+[`services/tailscale/README.md`](../services/tailscale/README.md#funnel-scoped-public-access-for-jellyfin-added-2026-08-01),
 so there is now one public path, not two. Streaming video through the tunnel
 uses the VPS's monthly transfer allowance.
 
