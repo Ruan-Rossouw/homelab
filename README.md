@@ -64,7 +64,7 @@ homelab/
 | [`networking.md`](docs/networking.md) | How does traffic get from A to B, and what runs where? |
 | [`storage.md`](docs/storage.md) | Where does data live, and why there? |
 | [`backup.md`](docs/backup.md) | What is backed up, how, and how often? |
-| [`monitoring.md`](docs/monitoring.md) | How would I find out something is wrong, and what covers what? |
+| [`monitoring.md`](docs/monitoring.md) | How would I find out something is wrong, who used the public services, and what repairs itself? |
 | [`disaster-recovery.md`](docs/disaster-recovery.md) | If a server dies today, what do I do? |
 | [`secrets.md`](docs/secrets.md) | How are secrets stored, and how do they reach a container? |
 | [`primary-node.md`](docs/primary-node.md) | What's set up by hand on the Dell, and how do we rebuild it? |

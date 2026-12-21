@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily check of who used the public services
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ruan
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/access-audit/audit.sh
+TimeoutStartSec=10min

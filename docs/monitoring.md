@@ -11,7 +11,7 @@ As of 2026-12-21.
 | You hear about it from | When | Covers |
 |---|---|---|
 | **The morning digest** (ntfy, 07:40) | Every day | "All quiet", or a list of what needs a look. If it doesn't arrive, the Mac or the internet is down |
-| **Grafana alerts** (ntfy) | Within minutes | About 30 rules: disks, CPU, memory, temperature, restarts, backups, deploys, containers, Tailscale key, power |
+| **Grafana alerts** (ntfy) | Within minutes | About 40 rules: disks, CPU, memory, temperature, restarts, backups, deploys, containers, Tailscale key, power |
 | **healthchecks.io** (email, ntfy) | If the Mac goes silent for 10 minutes | The Mac itself, the house's power and internet, and the Mac's key services |
 | **Uptime Kuma** (ntfy) | Within a minute | Every web service, from outside the containers, including the three public sites |
 | **CrowdSec** (on the VPS) | Continuous, no message | Bans scanners and brute-forcers on the public sites |
@@ -86,6 +86,66 @@ It installs the host-health, digest and restore-test timers and turns off the
 power key (below). The Dell's host-health timer is installed with
 `HEALTH_IGNORE_CONTAINERS` and `BACKREST_OPLOG` set in
 `/etc/systemd/system/homelab-host-health.service.d/dell.conf`.
+
+## What Is Still Manual, and What Replaced It
+
+Reviewed 2026-12-21. Each row is something that used to depend on remembering.
+
+| Chore | Now | Still needs a person |
+|---|---|---|
+| Noticing a broken backup | Alerts, plus a monthly restore test | Fixing it |
+| Noticing the Tailscale key is about to expire | Alert 14 days ahead, line in the morning digest | Renewing it. **Better: switch off key expiry for the two servers** (Tailscale admin console, Machines, Disable key expiry). They are machines, not people, and this removes the chore for good |
+| Restarting after a kernel update | Alert after 3 days | Choosing the moment. A candidate for automation on the VPS only |
+| Checking who logged in to the public services | Daily access audit and baseline of known sources | Deciding about a new source |
+| Rerunning the exposure check and the image scans | Weekly scan, with alerts | Merging Renovate's fix |
+| Restarting a stuck container | Auto-restart for unhealthy allow-listed containers | Finding out why |
+| Merging safe image updates | `renovate-review` skill, on request | Invoking it. Candidate: let Renovate automerge patch updates once CI passes |
+| Re-decrypting secrets after a change | Unchanged | `scripts/secrets-decrypt.sh` by hand; auto-deploy doesn't notice a changed `secrets.enc.env` |
+| Dell outbound firewall chain | Runtime-only, lost at a restart | Make it persistent when enforcing (see `security.md`) |
+
+## Who Used the Public Services (Access Audit)
+
+`scripts/access-audit/`, daily at 06:45 on the Mac. It reads the last 24 hours
+of Traefik's access log and CrowdSec's alerts from the VPS, SFTPGo's login
+events from the Dell, and SSH logins on the VPS, the Dell and the Mac. Output
+goes to `/DATA/AppData/security-audit/<date>/` (backed up to Backblaze with the
+rest of AppData, kept 90 days):
+
+- `summary.md`: requests per app, refusals, CrowdSec alerts by scenario, logins, flags.
+- `logins.csv`, `top-sources.csv`, `suspicious-success.csv`, `ssh-accepted.csv`: extracts you can open in a spreadsheet.
+- `known-logins.json`: the baseline. A login is "new" the first time an address logs in to an app; it is reported once and then becomes known.
+
+Three things raise an alert: a **new login source**, a **2xx answer to a probe
+for an admin, setup or secret path** on Jellyfin or SFTPGo, and an **SSH login
+from an unfamiliar public address**. The audit shows that someone got an
+answer; a person decides if it was a friend. Headers with cookies or tokens are
+redacted by Traefik and never copied.
+
+## Security Scans
+
+`scripts/security-scan/`, Sundays at 03:40 on the Mac: the exposure check
+(`public-exposure-check`, including a full port scan of the VPS) and Trivy over
+every image running on the Mac and the Dell, listing only flaws that have a
+fix. The report goes to `/DATA/AppData/security-audit/scans/`. The weekly
+GitHub workflow still scans the public images from outside. Needs
+`PUBLIC_DOMAIN=` in `~/.config/homelab/security-scan.env` (not in Git).
+
+## Automatic Repair
+
+Only what is safe to repeat, and always visible:
+
+- **Unhealthy containers** (`scripts/auto-remediate/`, every 5 minutes, both
+  machines): an allow-listed container that is unhealthy for two checks in a
+  row is restarted, at most 3 times an hour, never during a backup or deploy.
+  Decypharr, Jellyfin and Backrest are not on the list. Every restart raises
+  **Container Auto-Restarted**, so a quiet fix is never invisible.
+- **Bans:** CrowdSec bans scanners and brute-forcers by itself, and the Newt
+  allowlist keeps it from banning the house.
+- **Drift:** auto-deploy re-applies what is in Git within five minutes.
+- **Image flaws:** Renovate opens the fixing PR; the next weekly scan confirms.
+
+**Deliberately not automatic:** disabling accounts, changing firewalls, deleting
+data, restarting machines, merging major updates. Those need a person.
 
 ## Backups
 
