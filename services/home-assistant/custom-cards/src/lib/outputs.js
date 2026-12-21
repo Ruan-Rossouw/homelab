@@ -106,3 +106,8 @@ export function routeMusic(entity, outputs, states) {
   if (entity && entity.state === "playing") return entity;
   return players.find((p) => p.attributes?.active_queue) || entity;
 }
+
+// The player that leads the playing group, from the configured outputs.
+export function leaderOfStates(outputs, states) {
+  return leaderOf(outputs.map((o) => states[o.entity]).filter(Boolean));
+}

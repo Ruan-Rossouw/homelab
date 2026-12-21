@@ -40,7 +40,7 @@ import { signature, shouldReload, afterLoad } from "./lib/self-update.js";
 import { skyPalette, skyCss, skyKey } from "./lib/sky.js";
 import { openTodos, dueChoice } from "./lib/todo.js";
 import { sheetTint } from "./lib/sheet-tint.js";
-import { outputRows, outputCall, playingElsewhere, transferCall, routeMusic } from "./lib/outputs.js";
+import { outputRows, outputCall, playingElsewhere, transferCall, routeMusic, leaderOfStates } from "./lib/outputs.js";
 import { computeFit } from "./lib/fit.js";
 import { normalizeEvents, cleanCalendarName, homeRows, calendarCards, agenda as calAgenda, accentFor, shortDay, remaining } from "./lib/calendar.js";
 import { rainOutlook, dayOutlook, homeFocus, recentArrivals, dayPart, hourStrip } from "./lib/home-context.js";
@@ -2118,6 +2118,15 @@ class WallPanelCard extends HTMLElement {
     return (this._config.outputs || []).map((o) => (typeof o === "string" ? { entity: o } : o)).filter((o) => o && o.entity);
   }
 
+  // Taking a speaker out of the group on the panel is deliberate, so remember the smaller group (`memory`).
+  _rememberLeave(call, target) {
+    const mem = this._config.memory;
+    if (!mem || call[1] !== "unjoin") return;
+    const lead = leaderOfStates(this._outputs(), this._hass.states);
+    const rest = (lead?.attributes?.group_members || []).filter((m) => m !== target);
+    this._call(["input_text", "set_value", { entity_id: mem, value: rest.length > 1 ? rest.join(",") : "" }]);
+  }
+
   // What "Move to Music Assistant" would play: the track the speaker reports now.
   _transfer() {
     const c = this._config;
@@ -2422,10 +2431,19 @@ class WallPanelCard extends HTMLElement {
       return this._tick();
     }
     const entity = this._hass.states[el.dataset.ent];
-    const call = controlCall(act, entity);
+    const call = this._playCall(act, entity) || controlCall(act, entity);
     if (!call) return;
     this._press(el);
     this._call(call);
+  }
+
+  // Play on a Music Assistant player that isn't playing: run the resume script,
+  // which also puts the speakers back as they were last time (`resume_script`).
+  _playCall(act, entity) {
+    const script = this._config.resume_script;
+    if (!script || act !== "playpause" || !entity || entity.state === "playing") return null;
+    if (!this._outputs().some((o) => o.entity === entity.entity_id)) return null;
+    return ["script", "turn_on", { entity_id: script }];
   }
 
   // Brief press feedback. The button may be rebuilt before the timer fires; removing the class from a detached node is harmless.
@@ -2456,10 +2474,14 @@ class WallPanelCard extends HTMLElement {
     if (act === "sp_out") {
       const call = outputCall(this._outputs(), this._hass.states, entity?.entity_id);
       this._armSheet(60000);
-      if (call) { this._call(call); setTimeout(() => this._syncSheet(), 900); }
+      if (call) {
+        this._call(call);
+        this._rememberLeave(call, entity?.entity_id);
+        setTimeout(() => this._syncSheet(), 900);
+      }
       return;
     }
-    const call = act === "sp_pp" ? controlCall("playpause", entity)
+    const call = act === "sp_pp" ? (this._playCall("playpause", entity) || controlCall("playpause", entity))
       : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
     this._armSheet(60000);
     if (!call) return;
