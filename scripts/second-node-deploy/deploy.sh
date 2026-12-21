@@ -59,6 +59,9 @@ delay_for() {
 paths_for() {
   SVC_PATHS=("services/$1/compose.yml" "services/$1/config")
   case $1 in
+    caddy)
+      SVC_PATHS+=("services/$1/Dockerfile")
+      ;;
     hub)
       # Built from source, and reuses the wall-panel card from Home Assistant.
       SVC_PATHS=("services/hub" "services/home-assistant/custom-cards/src")
@@ -103,7 +106,7 @@ stopped_by_hand() {
 check_config() {
   case $1 in
     caddy)
-      docker compose run --rm --no-deps -T --entrypoint caddy caddy \
+      docker compose run --build --rm --no-deps -T --entrypoint caddy caddy \
         validate --adapter caddyfile --config /etc/caddy/Caddyfile
       ;;
     prometheus)
