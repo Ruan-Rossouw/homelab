@@ -1,0 +1,23 @@
+services:
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.11.1
+    container_name: music-assistant
+    # Host networking is needed: AirPlay players (HomePod, Apple TV) are found
+    # with mDNS multicast, which doesn't cross a bridge network, and the
+    # speakers connect back to the server on ports chosen at runtime. See
+    # README.md, "Why host networking".
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 1024m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${TZ:-Africa/Johannesburg}
+    volumes:
+      - /DATA/AppData/music-assistant:/data
