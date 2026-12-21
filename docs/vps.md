@@ -366,9 +366,18 @@ Create each person's account as described in
 **log in as each to check that they see only what they should**. Done on
 2026-12-21 for the first two accounts, both with the whole folder.
 
-### 12. Retire Funnel for Jellyfin, later
+### 12. Jellyfin through Pangolin, then retire Funnel
 
-When Jellyfin is back on the Dell and published through Pangolin, remove the
+**Published 2026-12-21** as a second resource (`jellyfin.<your domain>`,
+target `192.168.68.110:8096` through the `home-mac` site, Pangolin's login
+off). One setting on the Dell was needed: Jellyfin's `KnownProxies` in
+`/DATA/AppData/jellyfin/config/config/network.xml` holds `192.168.68.114` (the
+Mac, where Newt runs), then restart Jellyfin. Without it Jellyfin sees every
+visitor as the Mac's LAN address and treats them as local, which skips its
+remote-access limits. Check in Jellyfin's dashboard (Devices) that a login over
+mobile data shows the phone's public address.
+
+Once everyone uses the new address, remove the
 Tailscale Funnel setup (see
 [`services/tailscale/README.md`](../services/tailscale/README.md#funnel-scoped-public-access-for-jellyfin-added-2026-08-01))
 so there is one public path, not two. Streaming video through the tunnel
@@ -384,7 +393,7 @@ address and port. Then:
   for this resource, so a non-technical person sees only SFTPGo's login or
   the share-link page. (If Pangolin's login is on, share links stop working for
   people who have no Pangolin account.)
-- **Jellyfin** (later): `192.168.68.110:8096`, and also without Pangolin's
+- **Jellyfin**: `192.168.68.110:8096`, and also without Pangolin's
   login, since the mobile and TV apps can't do it. Jellyfin's own login is then
   the only gate, as it was with Funnel.
 - Anything with no login of its own **must** keep Pangolin's login on.
