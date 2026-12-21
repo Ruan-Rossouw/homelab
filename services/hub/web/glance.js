@@ -20,7 +20,7 @@
     if (p != null) {
       h += '<div class="big" style="--accent:' + accent(p) + '"><div class="pct">' + Math.round(p) + "<small>%</small></div>";
       if (g.onGrid === false && g.runtimeMin != null) h += '<div class="run"><span>Battery lasts about</span>' + esc(mins(g.runtimeMin)) + "</div>";
-      else if (g.onGrid === true) h += '<div class="run"><span>Battery</span>' + (g.charging ? "charging" : "full enough") + "</div>";
+      else if (g.onGrid === true) h += '<div class="run"><span>Battery</span>' + (g.charging ? "charging" : "on mains") + "</div>";
       h += '</div><div class="bar" style="--accent:' + accent(p) + '"><i style="width:' + Math.max(0, Math.min(100, p)) + '%"></i></div>';
     }
     var t = [];
