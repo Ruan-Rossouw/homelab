@@ -91,6 +91,8 @@ for a while after their own phases shipped and were only backfilled on
 | Home Assistant | HTTP(S) | `http://192.168.68.114:8123` |
 | Caddy | TCP Port | `192.168.68.114:443` |
 | Music Assistant | HTTP(S) | `http://192.168.68.114:8095` |
+| Pangolin dashboard (public) | HTTP(S) | `https://pangolin.<your domain>`, every 120 s. A check from the home side against the VPS's public address |
+| Public file sharing (whole path) | HTTP(S) | `https://files.<your domain>/web/client/login`, every 120 s. Goes through the VPS, Newt and the Mac to SFTPGo on the Dell, so it catches a break anywhere on that path |
 
 The Dell's firewall blocks other machines from Prometheus, cAdvisor and
 node-exporter, with an exception for `192.168.68.114`. Without that exception
