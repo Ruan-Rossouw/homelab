@@ -19,7 +19,7 @@ RESTIC_IMAGE=restic/restic:0.20.0
 # blocks never change once written, and losing the last minutes of its
 # write-ahead log costs little. Home Assistant isn't stopped: it
 # makes its own consistent backups, and those are in DATA_DIR too.
-read -r -a PAUSE_DURING_BACKUP <<< "${PAUSE_DURING_BACKUP:-uptime-kuma grafana}"
+read -r -a PAUSE_DURING_BACKUP <<< "${PAUSE_DURING_BACKUP:-uptime-kuma grafana vaultwarden}"
 RETENTION=(--keep-daily 7 --keep-weekly 4 --keep-monthly 6)
 
 STOPPED=()

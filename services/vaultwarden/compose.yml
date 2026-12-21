@@ -1,0 +1,31 @@
+# Password manager (Bitwarden-compatible). Runs on the Mac. See README.md.
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.38.0
+    container_name: vaultwarden
+    restart: unless-stopped
+    user: "1000:1000"
+    mem_limit: 256m
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      # Docker's own bridge address: Caddy and this machine can reach it, the
+      # LAN can't. Everything else goes through https://vault.home.
+      - "172.17.0.1:8222:8080"
+    environment:
+      DOMAIN: https://vault.home
+      ROCKET_PORT: "8080"
+      # Off except while creating an account (see README.md).
+      SIGNUPS_ALLOWED: ${SIGNUPS_ALLOWED:-false}
+      INVITATIONS_ALLOWED: "true"
+      SHOW_PASSWORD_HINT: "false"
+    volumes:
+      - /DATA/AppData/vaultwarden:/data
