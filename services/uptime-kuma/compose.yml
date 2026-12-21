@@ -12,6 +12,12 @@ services:
         max-file: "3"
     security_opt:
       - no-new-privileges:true
+    # Public DNS, not AdGuard: at home AdGuard answers the public Jellyfin name
+    # with the Mac (split DNS), and the "via VPS" monitors would then pass while
+    # the VPS was down. Every other monitor uses an IP address.
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
     ports:
       - "${UPTIME_KUMA_PORT:-3001}:3001"
     volumes:

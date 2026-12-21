@@ -123,6 +123,13 @@ Prefetcharr and Tailscale are deliberately **not** monitored here — see
 Prefetcharr Isn't Monitored" below for why, rather than assuming it was
 overlooked.
 
+## DNS: Public Resolvers on Purpose
+
+The container uses 1.1.1.1 and 9.9.9.9 (`compose.yml`). The public monitors
+must go out through the VPS, and AdGuard would answer the public Jellyfin name
+with the Mac ([split DNS](../caddy/README.md#public-names-at-home-split-dns)).
+A new monitor must therefore use an IP address, not a `.home` name.
+
 ## Known Limitation: Tailscale Isn't Monitored
 
 We tried and deliberately backed off, rather than never having tried. Two

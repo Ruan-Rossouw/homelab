@@ -211,7 +211,7 @@ usual HTTP challenge (the public record points at the VPS), so it uses the DNS
 challenge through Cloudflare, with a module added in the `Dockerfile`. This
 only concerns the dedicated public domain; the `.home` names still use mkcert.
 
-Setup, in this order:
+**Status:** live since 2026-12-22. Setup, in this order, for a rebuild:
 
 1. Add the domain to Cloudflare. Copy every existing record, all **DNS only**
    (grey cloud): proxying would send video through Cloudflare, which its terms
@@ -224,6 +224,20 @@ Setup, in this order:
 
 Check from a device at home that Jellyfin's dashboard (Devices) shows its
 `192.168.68.x` address.
+
+Test from a computer at home (the first prints `192.168.68.114`):
+
+```bash
+curl -s -o /dev/null -w '%{remote_ip}\n' https://jellyfin.<domain>/health
+docker logs caddy 2>&1 | grep -i 'certificate obtained'
+```
+
+The certificate renews by itself. Building the image compiles Caddy, which took
+about 14 minutes on the Mac with a load above 15, so expect that on the first
+deploy of each new Caddy version. The running container keeps serving until the
+new one is built.
+
+To back out, delete the rewrite in both AdGuards: devices go via the VPS again.
 
 ## Adding Another Service
 

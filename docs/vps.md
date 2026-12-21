@@ -157,6 +157,10 @@ domain's **nameservers** move to a free Cloudflare account.
 
 No Cloudflare API token ever goes on the VPS.
 
+**Where DNS is now:** Cloudflare, every record DNS only, since 2026-12-22.
+At home, `jellyfin.<domain>` is answered locally: see
+[split DNS](../services/caddy/README.md#public-names-at-home-split-dns).
+
 ## Building the VPS
 
 Do these in order. Each step ends with something that can be checked.

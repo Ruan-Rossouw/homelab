@@ -110,6 +110,16 @@ frame answered on port 5555 at every check, once a minute, for 35 minutes
 with the screen off, and then woke on command. Re-check the value after a
 factory reset.
 
+### When the Screen Stays On
+
+A black but lit screen at night is the card's sleep scene: the display itself
+was not switched off. Check `media_player.wall_panel_adb` in Home Assistant. If
+it is unavailable while the frame answers ping and port 5555 is open, ADB on the
+frame has hung: unplug the frame and plug it in again, then reload the Android
+Debug Bridge integration (seen 2026-12-21). A second ADB client times out while
+Home Assistant holds the connection, so test with Home Assistant, not beside it.
+The "wall panel unreachable" alert reports an outage of ten minutes.
+
 ## Network: Static IP, Not a DHCP Reservation
 
 The frame joins the `M&R_IoT` network. Its Wi-Fi driver picks a **random MAC

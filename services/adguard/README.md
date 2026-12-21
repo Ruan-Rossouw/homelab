@@ -147,6 +147,14 @@ Left at default deliberately: query log / statistics retention (useful for
 troubleshooting later, DNS logs are tiny) and per-client settings (no need
 for per-device rules yet — YAGNI until there's an actual reason).
 
+## The One Public Name Rewritten
+
+Both AdGuards also answer `jellyfin.<domain>` with `192.168.68.114`, so devices
+at home reach Jellyfin without leaving the house
+([split DNS](../caddy/README.md#public-names-at-home-split-dns)). Added
+2026-12-22 by editing `AdGuardHome.yaml` with the container stopped, one machine
+at a time; the previous file is beside it as `.before-split-dns`.
+
 ## Adding a `.home` Name
 
 Nothing to do in AdGuard. Since 2026-12-18 both AdGuards have one DNS rewrite,
