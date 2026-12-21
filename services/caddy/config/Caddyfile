@@ -86,6 +86,11 @@ home-assistant.home {
 	reverse_proxy 192.168.68.114:8123
 }
 
+trailarr.home {
+	tls /certs/home-services.pem /certs/home-services-key.pem
+	reverse_proxy 192.168.68.110:7889
+}
+
 music.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
 	reverse_proxy 192.168.68.114:8095

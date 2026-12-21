@@ -26,7 +26,8 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8191/health"]
       interval: 15m
-      timeout: 30s
+      # /health starts a browser, and takes 35-40 s when the Dell is busy.
+      timeout: 90s
       retries: 3
       start_period: 2m
       start_interval: 10s
