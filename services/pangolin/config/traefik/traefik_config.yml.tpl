@@ -88,6 +88,8 @@ entryPoints:
     http:
       tls:
         certResolver: "letsencrypt"
+      middlewares:
+        - security-headers-all@file
       encodedCharacters:
         allowEncodedSlash: true
         allowEncodedQuestionMark: true

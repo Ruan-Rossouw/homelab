@@ -94,6 +94,7 @@ entryPoints:
         certResolver: "letsencrypt"
       middlewares:
         - crowdsec@file
+        - security-headers-all@file
       encodedCharacters:
         allowEncodedSlash: true
         allowEncodedQuestionMark: true

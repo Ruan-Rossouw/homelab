@@ -1,18 +1,14 @@
-name: captcha_remediation
-filters:
-  - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() contains "http"
-decisions:
-  - type: captcha
-    duration: 4h
-on_success: break
-
----
+# Every alert about an address becomes a ban. Traefik's bouncer answers a
+# banned address with HTTP 403. (No captcha provider is configured, and a
+# "captcha" decision is also served as a 403, so there is no reason to keep
+# the two kinds apart.) Repeat offenders get longer bans: 4 h, then 8 h, 12 h...
 name: default_ip_remediation
 filters:
   - Alert.Remediation == true && Alert.GetScope() == "Ip"
 decisions:
   - type: ban
     duration: 4h
+duration_expr: Sprintf('%dh', (GetDecisionsCount(Alert.GetValue()) + 1) * 4)
 on_success: break
 
 ---

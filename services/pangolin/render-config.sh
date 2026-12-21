@@ -85,9 +85,16 @@ if [ "$MODE" = crowdsec ]; then
   # ours, and never overwrite what's there.
   mkdir -p "$DATA_DIR/config/crowdsec/acquis.d" "$DATA_DIR/config/crowdsec/db"
   seed() { [ -e "$2" ] || cp "$1" "$2"; }
-  seed "$SERVICE_DIR/config/crowdsec/profiles.yaml" "$DATA_DIR/config/crowdsec/profiles.yaml"
+  # Ours too, so it follows Git (CrowdSec reads it at start).
+  cp "$SERVICE_DIR/config/crowdsec/profiles.yaml" "$DATA_DIR/config/crowdsec/profiles.yaml"
   for f in "$SERVICE_DIR"/config/crowdsec/acquis.d/*.yaml; do
     seed "$f" "$DATA_DIR/config/crowdsec/acquis.d/$(basename "$f")"
+  done
+  # Our own scenarios. Unlike the seeded files above, these are ours, so they
+  # are kept in step with Git on every run.
+  mkdir -p "$DATA_DIR/config/crowdsec/scenarios"
+  for f in "$SERVICE_DIR"/config/crowdsec/scenarios/*.yaml; do
+    cp "$f" "$DATA_DIR/config/crowdsec/scenarios/$(basename "$f")"
   done
 else
   render "$SERVICE_DIR/config/traefik/traefik_config.yml.tpl" \
