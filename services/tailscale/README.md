@@ -119,10 +119,11 @@ it needs its own deliberate pass rather than folding into this change.
 
 ## Funnel: Scoped Public Access for Jellyfin (added 2026-08-01)
 
-> **To be replaced (2026-12-18).** Public sharing is planned to move to
-> Pangolin on a VPS, which also covers file sharing and doesn't depend on
-> Tailscale's undocumented Funnel limits. Funnel comes off once Jellyfin is
-> published there. See [`docs/vps.md`](../../docs/vps.md#12-retire-funnel-for-jellyfin-later).
+> **Retired 2026-12-21.** Jellyfin is now published through Pangolin on the
+> VPS (see [`docs/vps.md`](../../docs/vps.md#12-jellyfin-through-pangolin-then-retire-funnel)),
+> and the Funnel was switched off with `tailscale serve reset`. This section is
+> kept as history. The `funnel` attribute can still be removed from the access
+> policy in the admin console (see below), since nothing uses it now.
 
 **Decision: use Tailscale Funnel to share Jellyfin with a handful of friends
 outside the household**, rather than inviting them into the tailnet as
