@@ -18,8 +18,10 @@
 #   1. configuration.yaml needs, once:
 #        homeassistant:
 #          packages: !include_dir_named packages
-#   2. secrets.yaml needs:  jellyfin_api_key: <key>
-#      (Jellyfin > Dashboard > Advanced > API Keys, labelled ha-wall-panel)
+#   2. secrets.yaml needs:  jellyfin_auth_header: 'MediaBrowser Token="<key>"'
+#      (Jellyfin > Dashboard > Advanced > API Keys, labelled ha-wall-panel).
+#      Jellyfin 12 no longer accepts the old X-Emby-Token header; it wants
+#      this Authorization header instead.
 #   3. Copy this file to /DATA/AppData/home-assistant/config/packages/ and
 #      restart Home Assistant (a restart is needed the first time only; after
 #      later edits `template.reload` is enough, but rest_command changes need
@@ -33,7 +35,7 @@ rest_command:
     url: http://192.168.68.110:8096/Sessions
     method: get
     headers:
-      X-Emby-Token: !secret jellyfin_api_key
+      Authorization: !secret jellyfin_auth_header
     timeout: 5
   # Newest movies and series. `user_id` is optional (it limits the result to
   # that user's libraries when known).
@@ -41,14 +43,14 @@ rest_command:
     url: "http://192.168.68.110:8096/Items?Recursive=true&SortBy=DateCreated&SortOrder=Descending&IncludeItemTypes=Movie,Series&Limit=12&Fields=Overview,Genres,CommunityRating,OfficialRating,ProductionYear,RunTimeTicks&EnableImageTypes=Primary&ImageTypeLimit=1{{ '&userId=' ~ user_id if user_id else '' }}"
     method: get
     headers:
-      X-Emby-Token: !secret jellyfin_api_key
+      Authorization: !secret jellyfin_auth_header
     timeout: 15
   # What that user has started and not finished.
   jellyfin_resume:
     url: "http://192.168.68.110:8096/UserItems/Resume?userId={{ user_id }}&Limit=8&MediaTypes=Video&Fields=Overview,Genres,CommunityRating,OfficialRating,ProductionYear,RunTimeTicks&EnableImageTypes=Primary&ImageTypeLimit=1"
     method: get
     headers:
-      X-Emby-Token: !secret jellyfin_api_key
+      Authorization: !secret jellyfin_auth_header
     timeout: 15
 
 template:
