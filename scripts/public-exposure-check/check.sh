@@ -29,7 +29,7 @@ code() {
 expect() { # description, expected-regex, actual
   if [[ $3 =~ ^($2)$ ]]; then pass "$1 ($3)"; else fail "$1: got $3, wanted $2"; fi
 }
-headers() { curl -sI -m 25 "$1" 2>/dev/null | tr -d '\r' | tr 'A-Z' 'a-z'; }
+headers() { curl -sI -m 25 "$1" 2>/dev/null | tr -d '\r' | tr '[:upper:]' '[:lower:]'; }
 
 echo "== Public address $VPS_IP"
 if [ "${NO_SCAN:-}" != 1 ] && command -v docker >/dev/null; then
@@ -49,9 +49,9 @@ expect "an unknown name gets no certificate" 0 "$(echo | openssl s_client -conne
 echo "== Headers on every site"
 for h in "$DASH" "$FILES" "$MEDIA"; do
   hdr=$(headers "https://$h/")
-  grep -q '^strict-transport-security:' <<<"$hdr" && pass "$h sends HSTS" || fail "$h sends no HSTS"
-  grep -q '^x-content-type-options: nosniff' <<<"$hdr" && pass "$h sends nosniff" || fail "$h sends no nosniff"
-  grep -qE '^server: *[a-z]' <<<"$hdr" && fail "$h names its server software" || pass "$h hides its server software"
+  if grep -q '^strict-transport-security:' <<<"$hdr"; then pass "$h sends HSTS"; else fail "$h sends no HSTS"; fi
+  if grep -q '^x-content-type-options: nosniff' <<<"$hdr"; then pass "$h sends nosniff"; else fail "$h sends no nosniff"; fi
+  if grep -qE '^server: *[a-z]' <<<"$hdr"; then fail "$h names its server software"; else pass "$h hides its server software"; fi
 done
 
 echo "== Things that must not be reachable from the internet"
