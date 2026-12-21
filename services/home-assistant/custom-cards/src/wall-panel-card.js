@@ -40,7 +40,7 @@ import { signature, shouldReload, afterLoad } from "./lib/self-update.js";
 import { skyPalette, skyCss, skyKey } from "./lib/sky.js";
 import { openTodos, dueChoice } from "./lib/todo.js";
 import { sheetTint } from "./lib/sheet-tint.js";
-import { outputRows, outputCall, playingElsewhere } from "./lib/outputs.js";
+import { outputRows, outputCall, playingElsewhere, transferCall } from "./lib/outputs.js";
 import { computeFit } from "./lib/fit.js";
 import { normalizeEvents, cleanCalendarName, homeRows, calendarCards, agenda as calAgenda, accentFor, shortDay, remaining } from "./lib/calendar.js";
 import { rainOutlook, dayOutlook, homeFocus, recentArrivals, dayPart, hourStrip } from "./lib/home-context.js";
@@ -2102,13 +2102,22 @@ class WallPanelCard extends HTMLElement {
     return (this._config.outputs || []).map((o) => (typeof o === "string" ? { entity: o } : o)).filter((o) => o && o.entity);
   }
 
+  // What "Move to Music Assistant" would play: the track the speaker reports now.
+  _transfer() {
+    const c = this._config;
+    const src = [...this._outputs().map((o) => o.entity), ...(c.music || [])];
+    return transferCall(this._outputs(), src, this._hass.states);
+  }
+
   _outputsHtml() {
     const outs = this._outputs();
     if (!outs.length) return "";
     const rows = outputRows(outs, this._hass.states);
     const any = rows.some((r) => r.canToggle);
     const btns = rows.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
-    return `<div class="sstate">Play on</div><div class="srow">${btns}</div>
+    const xfer = !any && playingElsewhere(outs, this._hass.states) ? this._transfer() : null;
+    const xbtn = xfer ? `<div class="srow"><button class="sbtn on" data-act="sp_xfer" data-ent="x">Move to Music Assistant</button></div><div class="sstate">${esc(xfer[1])}: restarts from the start with a short gap</div>` : "";
+    return `<div class="sstate">Play on</div><div class="srow">${btns}</div>${xbtn}${this._xfer ? `<div class="sstate">${esc(this._xfer)}</div>` : ""}
       ${any ? "" : `<div class="sstate">${playingElsewhere(outs, this._hass.states) ? "This is playing from another app, not Music Assistant, so speakers can't be added. Start it from Music Assistant instead." : "Start music in Music Assistant, then pick where it plays"}</div>`}`;
   }
 
@@ -2392,6 +2401,17 @@ class WallPanelCard extends HTMLElement {
   }
 
   _speakerAction(act, entity) {
+    if (act === "sp_xfer") {
+      const t = this._transfer();
+      this._armSheet(60000);
+      if (!t) return;
+      this._xfer = `Moving ${t[1]} over\u2026`;
+      this._call(t[0]);
+      clearTimeout(this._xferTimer);
+      this._xferTimer = setTimeout(() => { this._xfer = null; this._syncSheet(); }, 8000);
+      setTimeout(() => this._syncSheet(), 300);
+      return;
+    }
     if (act === "sp_out") {
       const call = outputCall(this._outputs(), this._hass.states, entity?.entity_id);
       this._armSheet(60000);

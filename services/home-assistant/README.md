@@ -501,6 +501,13 @@ Music Assistant is playing: music sent straight to the HomePod from an iPhone
 isn't in Music Assistant, and the buttons say so. Players listed in `outputs`
 are left out of the per-player rows below, so a speaker isn't shown twice.
 
+When a speaker is playing from outside Music Assistant, the sheet offers
+**Move to Music Assistant**. Music Assistant can't read an AirPlay stream, so
+this looks the current track up by title and artist
+(`music_assistant.play_media`, replacing the queue on the playing output) and
+starts it again from the beginning, with a short gap. If the track isn't found
+in Music Assistant's sources, nothing plays and the old stream carries on.
+
 ```yaml
 outputs:
   - { entity: media_player.kitchen_kitchen, name: HomePod }
