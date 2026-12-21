@@ -53,6 +53,8 @@ REMOTE
 ssh -o BatchMode=yes -o ConnectTimeout=15 dell \
   'docker logs --since 24h sftpgo 2>&1 | grep "\"sender\":\"login\""' > "$RAW/dell_sftpgo.txt" 2>/dev/null
 ssh -o BatchMode=yes -o ConnectTimeout=15 dell 'sudo journalctl -u ssh --since "-24h" --no-pager' > "$RAW/dell_ssh.txt" 2>/dev/null || failed=1
+# The redirect is meant to be written by this user, not by root.
+# shellcheck disable=SC2024
 sudo journalctl -u ssh --since "-24h" --no-pager > "$RAW/mac_ssh.txt" 2>/dev/null || failed=1
 
 if [ ! -s "$RAW/vps_traefik.jsonl" ]; then
