@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaderOf, outputRows, outputCall } from "./outputs.js";
+import { leaderOf, outputRows, outputCall, playingElsewhere } from "./outputs.js";
 
 const OUT = [{ entity: "media_player.kitchen", name: "HomePod" }, { entity: "media_player.tv", name: "Apple TV" }];
-const mp = (id, state, group = []) => ({ entity_id: id, state, attributes: { group_members: group } });
+const mp = (id, state, group = [], queue = id) => ({ entity_id: id, state, attributes: { group_members: group, active_queue: queue } });
 
 test("nothing playing: no leader, rows cannot be toggled", () => {
   const s = { "media_player.kitchen": mp("media_player.kitchen", "idle"), "media_player.tv": mp("media_player.tv", "idle") };
@@ -30,4 +30,11 @@ test("grouped: both on, tapping one unjoins it", () => {
 test("an unavailable player is not toggleable", () => {
   const s = { "media_player.kitchen": mp("media_player.kitchen", "playing"), "media_player.tv": mp("media_player.tv", "unavailable") };
   assert.equal(outputCall(OUT, s, "media_player.tv"), null);
+});
+
+test("playing from outside Music Assistant (no queue) is not a leader", () => {
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "playing", [], null), "media_player.tv": mp("media_player.tv", "off", [], null) };
+  assert.equal(leaderOf(Object.values(s)), null);
+  assert.equal(outputCall(OUT, s, "media_player.tv"), null);
+  assert.equal(playingElsewhere(OUT, s), true);
 });

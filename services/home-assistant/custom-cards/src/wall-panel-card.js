@@ -40,7 +40,7 @@ import { signature, shouldReload, afterLoad } from "./lib/self-update.js";
 import { skyPalette, skyCss, skyKey } from "./lib/sky.js";
 import { openTodos, dueChoice } from "./lib/todo.js";
 import { sheetTint } from "./lib/sheet-tint.js";
-import { outputRows, outputCall } from "./lib/outputs.js";
+import { outputRows, outputCall, playingElsewhere } from "./lib/outputs.js";
 import { computeFit } from "./lib/fit.js";
 import { normalizeEvents, cleanCalendarName, homeRows, calendarCards, agenda as calAgenda, accentFor, shortDay, remaining } from "./lib/calendar.js";
 import { rainOutlook, dayOutlook, homeFocus, recentArrivals, dayPart, hourStrip } from "./lib/home-context.js";
@@ -2109,7 +2109,7 @@ class WallPanelCard extends HTMLElement {
     const any = rows.some((r) => r.canToggle);
     const btns = rows.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
     return `<div class="sstate">Play on</div><div class="srow">${btns}</div>
-      ${any ? "" : '<div class="sstate">Start music in Music Assistant, then pick where it plays</div>'}`;
+      ${any ? "" : `<div class="sstate">${playingElsewhere(outs, this._hass.states) ? "This is playing from another app, not Music Assistant, so speakers can't be added. Start it from Music Assistant instead." : "Start music in Music Assistant, then pick where it plays"}</div>`}`;
   }
 
   // Tap the music badge: one row per player with its own play/pause and volume.
