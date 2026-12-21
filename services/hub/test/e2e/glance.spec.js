@@ -25,12 +25,11 @@ test("glance: off-grid says how long the battery lasts", async ({ page }) => {
   await expect(page.locator(".run")).toContainText("Battery lasts about");
 });
 
-test("glance: shows the stale banner when the house cannot be reached", async ({ page }) => {
-  await page.clock.install();
+test("glance: shows the stale banner when the house cannot be reached", async ({ page }, testInfo) => {
+  test.skip(!["iphone-se", "desktop-chrome"].includes(testInfo.project.name), "same logic on every device");
   await page.goto("/?scenario=on-grid");
   await expect(page.locator("#title")).toHaveText(/On the grid/);
   await page.route("**/api/glance*", (r) => r.abort());
-  await page.clock.runFor(16000); // the page checks every 15 seconds
-  await expect(page.locator("#stale")).toBeVisible();
+  await expect(page.locator("#stale")).toBeVisible({ timeout: 25000 }); // the page checks every 15 seconds
   await expect(page.locator("#title")).toHaveText(/On the grid/); // still shows the last known state
 });

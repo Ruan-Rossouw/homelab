@@ -35,9 +35,9 @@
   function machines(m) {
     var out = '<h2>Machines</h2><div class="cards">' + m.machines.map(function (x) {
       return '<div class="mach"><h3>' + esc(x.name) + '<span><i class="dot ' + (x.up ? "" : "exited") + '"></i> ' + (x.up ? "up" : "down") + "</span></h3><div class=\"kv\">" +
-        "<span class="k">CPU</span><span class="v">" + n(x.cpuPct, " %") + "</span>" + meter(x.cpuPct) + "<span class="k">Memory</span><span class="v">" + n(x.memUsedPct, " %") + " of " + n(x.memTotalGb, " GB") + "</span>" + meter(x.memUsedPct) +
-        "<span class="k">Disk</span><span class="v">" + n(x.diskUsedPct, " %") + " · " + n(x.diskFreeGb, " GB free") + "</span>" + meter(x.diskUsedPct) +
-        "<span class="k">Load</span><span class="v">" + n(x.load1) + "</span><span class="k">Temperature</span><span class="v">" + n(x.tempC, " °C") + "</span><span class="k">Uptime</span><span class="v">" + fmtDur(x.uptimeS) + "</span></div></div>";
+        "<span class=k>CPU</span><span class=v>" + n(x.cpuPct, " %") + "</span>" + meter(x.cpuPct) + "<span class=k>Memory</span><span class=v>" + n(x.memUsedPct, " %") + " of " + n(x.memTotalGb, " GB") + "</span>" + meter(x.memUsedPct) +
+        "<span class=k>Disk</span><span class=v>" + n(x.diskUsedPct, " %") + " · " + n(x.diskFreeGb, " GB free") + "</span>" + meter(x.diskUsedPct) +
+        "<span class=k>Load</span><span class=v>" + n(x.load1) + "</span><span class=k>Temperature</span><span class=v>" + n(x.tempC, " °C") + "</span><span class=k>Uptime</span><span class=v>" + fmtDur(x.uptimeS) + "</span></div></div>";
     }).join("") + "</div><h2>Containers</h2><ul class=\"clist\">";
     m.containers.sort(function (a, b) { return (a.state === "running") - (b.state === "running") || a.host.localeCompare(b.host) || String(a.name).localeCompare(b.name); });
     out += m.containers.map(function (c) {
