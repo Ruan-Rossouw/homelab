@@ -29,7 +29,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
-  use: { baseURL: "http://127.0.0.1:8180", trace: "off", reducedMotion: "reduce", timezoneId: "Africa/Johannesburg", locale: "en-ZA" },
+  use: { baseURL: "http://127.0.0.1:8180", serviceWorkers: "block", trace: "off", reducedMotion: "reduce", timezoneId: "Africa/Johannesburg", locale: "en-ZA" },
   projects: Object.entries(matrix).map(([name, use]) => ({ name, use })),
   webServer: {
     command: "node server/index.js",

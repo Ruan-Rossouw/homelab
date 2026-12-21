@@ -74,6 +74,16 @@ The Dell's containers appear in the Machines page once it runs its own
 docker proxy and the Mac reaches it (`DOCKER_HOSTS=mac=...,dell=...`). That
 is a later step, so the page shows the Mac's containers only until then.
 
+## Reaching it on the LAN
+
+Right after deploy: `http://192.168.68.114:8180` (page `/`, `/tablet`,
+`/admin`). The friendly name `https://hub.home` works once Ruan has added
+`hub.home` to the mkcert certificate (see `services/caddy/README.md`,
+"Adding Another Service"). The wall panel's APK still points at the Home
+Assistant dashboard; to switch it, change `kiosk_url` in
+`devices/frameo-wall-panel/app/res/values/strings.xml` to
+`https://hub.home/tablet`, rebuild and reinstall the APK over USB.
+
 ## Going public (not done yet)
 
 Needs Ruan's approval, because it changes the firewall and the public

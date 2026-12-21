@@ -41,6 +41,13 @@ uptime.home {
 	reverse_proxy 192.168.68.114:3001
 }
 
+# The house web app (glance, wall tablet, admin). Needs hub.home added to the
+# mkcert certificate before browsers will trust it; see services/hub/README.md.
+hub.home {
+	tls /certs/home-services.pem /certs/home-services-key.pem
+	reverse_proxy 192.168.68.114:8180
+}
+
 grafana.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
 	reverse_proxy 192.168.68.114:3002
