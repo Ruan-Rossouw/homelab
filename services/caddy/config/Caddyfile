@@ -107,3 +107,16 @@ music.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
 	reverse_proxy 192.168.68.114:8095
 }
+
+# The public Jellyfin name, answered locally at home (split DNS): AdGuard
+# rewrites it to this machine, so devices on the Wi-Fi don't go out through the
+# VPS. Away from home the name still points at the VPS. The certificate is a
+# real Let's Encrypt one, proved through Cloudflare DNS.
+jellyfin.{$PUBLIC_DOMAIN} {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		# Public resolvers: the local ones answer this name with the Mac.
+		resolvers 1.1.1.1 1.0.0.1
+	}
+	reverse_proxy 192.168.68.110:8096
+}

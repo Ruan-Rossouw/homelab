@@ -1,6 +1,6 @@
 services:
   caddy:
-    image: caddy:2.11.9
+    build: .
     container_name: caddy
     restart: unless-stopped
     mem_limit: 128m
@@ -12,6 +12,11 @@ services:
         max-file: "3"
     security_opt:
       - no-new-privileges:true
+    environment:
+      # Required: a missing value stops the deploy before the running
+      # container is touched.
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set it in services/caddy/.env}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set it in services/caddy/.env}
     ports:
       - "443:443"
     volumes:

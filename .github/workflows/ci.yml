@@ -66,3 +66,21 @@ jobs:
           git diff --exit-code -- \
             services/home-assistant/custom-cards/energy-cost-card.js \
             services/home-assistant/custom-cards/energy-cost-breakdown-card.js
+
+  caddy-image:
+    name: Caddy Build and Config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image and validate the Caddyfile
+        run: |
+          mkdir certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=ci \
+            -keyout certs/home-services-key.pem -out certs/home-services.pem
+          docker build -t caddy-ci services/caddy
+          docker run --rm \
+            -e PUBLIC_DOMAIN=example.com \
+            -e CLOUDFLARE_API_TOKEN=0000000000000000000000000000000000000000 \
+            -v "$PWD/services/caddy/config/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -v "$PWD/certs:/certs:ro" \
+            caddy-ci caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile

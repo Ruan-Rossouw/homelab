@@ -199,6 +199,32 @@ cd /DATA/Infrastructure/homelab/services/caddy
 docker compose up -d
 ```
 
+## Public Names at Home (Split DNS)
+
+`jellyfin.<domain>` points at the VPS on the public internet. At home, both
+AdGuards rewrite it to the Mac, and Caddy passes it straight to the Dell, so a
+device keeps one server address and its traffic stays on the LAN. A VPN, a
+custom DNS setting or iCloud Private Relay skips AdGuard and goes via the VPS.
+
+Caddy needs a publicly trusted certificate for that name. It can't use the
+usual HTTP challenge (the public record points at the VPS), so it uses the DNS
+challenge through Cloudflare, with a module added in the `Dockerfile`. This
+only concerns the dedicated public domain; the `.home` names still use mkcert.
+
+Setup, in this order:
+
+1. Add the domain to Cloudflare. Copy every existing record, all **DNS only**
+   (grey cloud): proxying would send video through Cloudflare, which its terms
+   restrict. Turn DNSSEC off at the registrar, change the nameservers, wait for
+   Cloudflare to show the domain as active, then turn DNSSEC on again there.
+2. Create an API token with Zone, DNS, Edit on that one zone.
+3. Copy `.env.example` to `.env` in this folder, fill it in, `chmod 600 .env`.
+4. Only then merge and deploy. Without the two values the deploy stops.
+5. Add the rewrite `jellyfin.<domain>` to `192.168.68.114` in both AdGuards.
+
+Check from a device at home that Jellyfin's dashboard (Devices) shows its
+`192.168.68.x` address.
+
 ## Adding Another Service
 
 Two steps, not one -- regenerate the shared cert with the new hostname
