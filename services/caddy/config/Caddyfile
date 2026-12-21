@@ -48,6 +48,11 @@ hub.home {
 	reverse_proxy 192.168.68.114:8180
 }
 
+vault.home {
+	tls /certs/home-services.pem /certs/home-services-key.pem
+	reverse_proxy 172.17.0.1:8222
+}
+
 grafana.home {
 	tls /certs/home-services.pem /certs/home-services-key.pem
 	reverse_proxy 192.168.68.114:3002
