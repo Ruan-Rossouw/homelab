@@ -115,8 +115,7 @@ renders the stage 1 config again.
 
 The CrowdSec files are adapted from the installer's CrowdSec template and from
 the [Pangolin CrowdSec guide](https://docs.pangolin.net/self-host/community-guides/crowdsec).
-**Not yet run end to end.** Treat the first deploy as a test, and update this
-README with anything that needed fixing.
+Run end to end on 2026-12-21 with no changes needed.
 
 ## Hardening Decisions
 
