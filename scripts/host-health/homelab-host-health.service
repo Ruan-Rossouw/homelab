@@ -1,0 +1,8 @@
+[Unit]
+Description=Write host health metrics for Prometheus
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/host-health/host-health.sh
+TimeoutStartSec=2min
