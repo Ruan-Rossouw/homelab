@@ -6,6 +6,13 @@
 
 const ACTIVE = new Set(["playing", "paused", "buffering"]);
 
+// Music Assistant can only group what it plays itself, which is a player with
+// a queue (`active_queue`). A speaker playing from an iPhone over AirPlay is
+// "playing" too, but has no queue, and a join on it fails.
+function ownsPlayback(p) {
+  return ACTIVE.has(p.state) && !!p.attributes?.active_queue;
+}
+
 function membersOf(entity) {
   const m = entity?.attributes?.group_members;
   return Array.isArray(m) ? m : [];
@@ -16,9 +23,16 @@ function membersOf(entity) {
 // Assistant is not playing anything.
 export function leaderOf(players) {
   const list = players.filter((p) => p && p.state !== "unavailable");
-  const grouped = list.find((p) => ACTIVE.has(p.state) && membersOf(p).length > 1 && membersOf(p)[0] === p.entity_id);
+  const grouped = list.find((p) => ownsPlayback(p) && membersOf(p).length > 1 && membersOf(p)[0] === p.entity_id);
   if (grouped) return grouped;
-  return list.find((p) => ACTIVE.has(p.state)) || null;
+  return list.find(ownsPlayback) || null;
+}
+
+// True when a speaker is playing but not through Music Assistant (AirPlay from
+// a phone, say), so the panel can say why it cannot add speakers.
+export function playingElsewhere(outputs, states) {
+  const players = outputs.map((o) => states[o.entity]).filter(Boolean);
+  return !leaderOf(players) && players.some((p) => p.state === "playing");
 }
 
 // One row per output: its name, whether it is in the playing group, and

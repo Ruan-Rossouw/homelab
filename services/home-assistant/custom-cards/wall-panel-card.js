@@ -281,15 +281,22 @@
 
   // src/lib/outputs.js
   var ACTIVE = /* @__PURE__ */ new Set(["playing", "paused", "buffering"]);
+  function ownsPlayback(p) {
+    return ACTIVE.has(p.state) && !!p.attributes?.active_queue;
+  }
   function membersOf(entity) {
     const m = entity?.attributes?.group_members;
     return Array.isArray(m) ? m : [];
   }
   function leaderOf(players) {
     const list = players.filter((p) => p && p.state !== "unavailable");
-    const grouped = list.find((p) => ACTIVE.has(p.state) && membersOf(p).length > 1 && membersOf(p)[0] === p.entity_id);
+    const grouped = list.find((p) => ownsPlayback(p) && membersOf(p).length > 1 && membersOf(p)[0] === p.entity_id);
     if (grouped) return grouped;
-    return list.find((p) => ACTIVE.has(p.state)) || null;
+    return list.find(ownsPlayback) || null;
+  }
+  function playingElsewhere(outputs, states) {
+    const players = outputs.map((o) => states[o.entity]).filter(Boolean);
+    return !leaderOf(players) && players.some((p) => p.state === "playing");
   }
   function outputRows(outputs, states) {
     const players = outputs.map((o) => states[o.entity]).filter(Boolean);
@@ -3152,7 +3159,7 @@
       const any = rows2.some((r) => r.canToggle);
       const btns = rows2.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
       return `<div class="sstate">Play on</div><div class="srow">${btns}</div>
-      ${any ? "" : '<div class="sstate">Start music in Music Assistant, then pick where it plays</div>'}`;
+      ${any ? "" : `<div class="sstate">${playingElsewhere(outs, this._hass.states) ? "This is playing from another app, not Music Assistant, so speakers can't be added. Start it from Music Assistant instead." : "Start music in Music Assistant, then pick where it plays"}</div>`}`;
     }
     // Tap the music badge: one row per player with its own play/pause and volume.
     _speakersSheetHtml() {
