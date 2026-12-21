@@ -1,0 +1,11 @@
+[Unit]
+Description=Restore a sample from the Mac's Backblaze backup and check it
+After=docker.service network-online.target
+Wants=network-online.target
+# Never during the nightly backup.
+Conflicts=homelab-backup.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/second-node-backup/restore-test.sh
+TimeoutStartSec=1h

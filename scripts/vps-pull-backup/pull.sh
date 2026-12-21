@@ -37,6 +37,28 @@ write_status() { # $1 = 1 on success, 0 on failure
 }
 fail() { echo "vps-pull-backup: $*" >&2; write_status 0; exit 1; }
 
+# Not in Prometheus, so the pull doubles as the VPS's daily health check:
+# disk, updates, a pending restart, failed units and containers that are down.
+# A failure here never fails the backup. Grafana alerts on the file.
+vps_health() {
+  local out tmp f="$TEXTFILE_DIR/homelab_vps_health.prom"
+  # shellcheck disable=SC2016
+  out=$("${SSH[@]}" 'sh -s' <<'REMOTE'
+echo "restart_required $([ -e /var/run/reboot-required ] && echo 1 || echo 0)"
+echo "disk_used_percent $(df --output=pcent / | tail -n1 | tr -dc 0-9)"
+echo "upgradable_packages $(apt-get -s upgrade 2>/dev/null | grep -c '^Inst ')"
+echo "failed_units $(systemctl --failed --no-legend --plain | grep -c .)"
+stopped=$(sudo docker ps -a --format '{{.State}}' | grep -vc '^running')
+unhealthy=$(sudo docker ps --format '{{.Status}}' | grep -c unhealthy)
+echo "containers_not_running $((stopped + unhealthy))"
+REMOTE
+  ) || return 1
+  tmp=$(mktemp "$TEXTFILE_DIR/.vps_health.XXXXXX") || return 1
+  echo "$out" | awk '$1 ~ /^[a-z_]+$/ && $2 ~ /^[0-9]+$/ {
+    printf "# TYPE homelab_vps_%s gauge\nhomelab_vps_%s %s\n", $1, $1, $2 }' > "$tmp"
+  [ -s "$tmp" ] && chmod 644 "$tmp" && mv "$tmp" "$f"
+}
+
 # The Mac's Tailscale runs in a container with no tailscale0 device, so ssh
 # goes through it.
 SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20
@@ -89,4 +111,5 @@ rm -rf "${DEST:?}/$STAMP"; mv "$TMP" "$DEST/$STAMP"
 # shellcheck disable=SC2012
 ls -1d "$DEST"/20??-??-?? 2>/dev/null | head -n "-$KEEP" | xargs -r rm -rf
 write_status 1
+vps_health || echo "vps-pull-backup: could not read the VPS's health (the backup itself worked)" >&2
 echo "vps-pull-backup: ok, $(du -sh "$DEST/$STAMP" | cut -f1) in $DEST/$STAMP"

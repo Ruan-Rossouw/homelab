@@ -1,0 +1,10 @@
+[Unit]
+Description=Send the morning homelab digest to ntfy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ruan
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/daily-digest/digest.sh
+TimeoutStartSec=2min
