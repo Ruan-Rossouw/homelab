@@ -53,3 +53,12 @@ test("transfer: nothing to transfer without a playing title", () => {
   const s = { "media_player.kitchen": mp("media_player.kitchen", "idle", [], null), "media_player.tv": mp("media_player.tv", "off", [], null) };
   assert.equal(transferCall(OUT, ["media_player.kitchen"], s), null);
 });
+
+test("transfer: reports the source, target and where the track had got to", () => {
+  const s = {
+    "media_player.kitchen": { entity_id: "media_player.kitchen", state: "playing", attributes: { group_members: [], active_queue: null, media_title: "Harder", media_artist: "Spoegwolf", media_position: 100, media_position_updated_at: "2026-12-21T09:00:00+00:00" } },
+    "media_player.tv": mp("media_player.tv", "off", [], null),
+  };
+  const info = transferCall(OUT, ["media_player.kitchen"], s, Date.parse("2026-12-21T09:00:30+00:00"))[2];
+  assert.deepEqual(info, { source: "media_player.kitchen", target: "media_player.kitchen", position: 130 });
+});

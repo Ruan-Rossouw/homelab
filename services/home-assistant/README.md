@@ -505,7 +505,7 @@ When a speaker is playing from outside Music Assistant, the sheet offers
 **Move to Music Assistant**. Music Assistant can't read an AirPlay stream, so
 this looks the current track up by title and artist
 (`music_assistant.play_media`, replacing the queue on the playing output) and
-starts it again from the beginning, with a short gap. If the track isn't found
+pauses the speaker's own session, starts it again and seeks to where it had got to, with a short gap. If the track isn't found
 in Music Assistant's sources, nothing plays and the old stream carries on.
 
 ```yaml
