@@ -31,7 +31,7 @@ select_node() {
       # Decypharr comes first among the media services: the others mount its
       # folder. AdGuard goes last: a failure there affects everything else.
       SERVICES=(node-exporter cadvisor portainer backrest tailscale
-        decypharr byparr prowlarr sonarr radarr sonarr-1080p radarr-1080p jellyfin jellyfin-versions seerr trailarr prefetcharr adguard)
+        decypharr byparr prowlarr sonarr radarr sonarr-1080p radarr-1080p jellyfin jellyfin-versions seerr trailarr prefetcharr sftpgo adguard)
       ;;
     "")
       log "HOMELAB_NODE is not set. Set it to mac or dell in homelab-deploy.service" >&2

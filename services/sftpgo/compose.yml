@@ -1,0 +1,83 @@
+# SFTPGo: the web page for sharing files with people who can't use Tailscale
+# or SMB. Replaces File Browser (archived upstream, unpatched advisories).
+# Runs on the Dell, next to the drives. See README.md.
+#
+# Only the HTTP web client is public. SFTP, FTP and WebDAV are off. The admin
+# page and REST API are on a second port that is published to the Dell's
+# localhost only: reach it with an SSH tunnel.
+services:
+  sftpgo:
+    image: docker.io/drakkan/sftpgo:v2.8.0
+    container_name: sftpgo
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 512
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # The image already runs as UID/GID 1000, not root.
+    ports:
+      # Public web client (reached through Newt on the Mac).
+      - "${SFTPGO_BIND:-0.0.0.0}:${SFTPGO_PORT:-8097}:8080"
+      # Admin page and REST API: this machine only.
+      - "127.0.0.1:${SFTPGO_ADMIN_PORT:-8098}:8081"
+    healthcheck:
+      test: ["CMD", "sftpgo", "ping"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      - TZ=${TZ:-Africa/Johannesburg}
+      # Binding 0: public web client only.
+      - SFTPGO_HTTPD__BINDINGS__0__PORT=8080
+      - SFTPGO_HTTPD__BINDINGS__0__ENABLE_WEB_ADMIN=0
+      - SFTPGO_HTTPD__BINDINGS__0__ENABLE_WEB_CLIENT=1
+      - SFTPGO_HTTPD__BINDINGS__0__ENABLE_REST_API=1
+      - SFTPGO_HTTPD__BINDINGS__0__RENDER_OPENAPI=0
+      - SFTPGO_HTTPD__BINDINGS__0__BASE_URL=${SFTPGO_BASE_URL:-}
+      # The real visitor's address arrives in X-Forwarded-For (set by Traefik).
+      # Only the Mac, which runs Newt, may set it.
+      - SFTPGO_HTTPD__BINDINGS__0__PROXY_MODE=0
+      - SFTPGO_HTTPD__BINDINGS__0__CLIENT_IP_PROXY_HEADER=X-Forwarded-For
+      - SFTPGO_HTTPD__BINDINGS__0__PROXY_ALLOWED=${SFTPGO_PROXY_ALLOWED:-192.168.68.114}
+      - SFTPGO_HTTPD__BINDINGS__0__SECURITY__ENABLED=1
+      - SFTPGO_HTTPD__BINDINGS__0__SECURITY__CONTENT_TYPE_NOSNIFF=1
+      - SFTPGO_HTTPD__BINDINGS__0__SECURITY__REFERRER_POLICY=same-origin
+      # Binding 1: admin page and REST API, localhost only (see ports).
+      - SFTPGO_HTTPD__BINDINGS__1__PORT=8081
+      - SFTPGO_HTTPD__BINDINGS__1__ENABLE_WEB_ADMIN=1
+      - SFTPGO_HTTPD__BINDINGS__1__ENABLE_WEB_CLIENT=0
+      - SFTPGO_HTTPD__BINDINGS__1__ENABLE_REST_API=1
+      # Other protocols off.
+      - SFTPGO_SFTPD__BINDINGS__0__PORT=0
+      - SFTPGO_FTPD__BINDINGS__0__PORT=0
+      - SFTPGO_WEBDAVD__BINDINGS__0__PORT=0
+      # Ban addresses that keep guessing passwords.
+      - SFTPGO_COMMON__DEFENDER__ENABLED=1
+      # Long passwords only.
+      - SFTPGO_DATA_PROVIDER__PASSWORD_VALIDATION__USERS__MIN_ENTROPY=60
+      - SFTPGO_DATA_PROVIDER__PASSWORD_VALIDATION__ADMINS__MIN_ENTROPY=80
+    volumes:
+      # Database, keys, logs.
+      - /DATA/AppData/sftpgo:/var/lib/sftpgo
+      # The shared folder, read-only. Each user's home is a folder under it.
+      - ${SHARE_DIR:?set SHARE_DIR in .env}:/srv/data:ro
+
+networks:
+  default:
+    # Fixed, so the admin account's allow-list (the gateway address, which is
+    # where the SSH tunnel's requests appear to come from) never changes.
+    ipam:
+      config:
+        - subnet: 10.89.40.0/24
+          gateway: 10.89.40.1

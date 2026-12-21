@@ -98,13 +98,13 @@ friend's browser ──HTTPS──▶ VPS (Pangolin: Traefik + login)
                                ▲
                                │ WireGuard tunnel, started from home
                                │
-                          Newt on the Mac ──LAN──▶ File Browser, Jellyfin (the Dell)
+                          Newt on the Mac ──LAN──▶ SFTPGo, Jellyfin (the Dell)
 ```
 
 - **What changes at home:** one container (`services/newt/`) on the Mac, making
   outbound connections only. Still nothing is port-forwarded.
 - **What is public:** only what's defined as a resource in Pangolin. Today that
-  would be File Browser (`services/file-browser/`, Dell port 8097), and later
+  would be SFTPGo (`services/sftpgo/`, Dell port 8097), and later
   Jellyfin. Home Assistant and SMB are deliberately left out.
 - **Names:** a separate domain, with DNS on Cloudflare in DNS-only mode.
   Resources are subdomains pointing at the VPS. The `.home` names and the
@@ -115,7 +115,7 @@ friend's browser ──HTTPS──▶ VPS (Pangolin: Traefik + login)
 
 Setup, hardening and the order to do it in are in [`vps.md`](vps.md). The
 services are in `services/pangolin/`, `services/newt/` and
-`services/file-browser/`.
+`services/sftpgo/`.
 
 ## Second Node Network Buildout
 
@@ -249,7 +249,8 @@ Ubuntu; the media services are expected back on the Dell (see
 | 7889 | Trailarr | Dell | Stopped |
 | 8080 | cAdvisor | Both | Running |
 | 8096 | Jellyfin | Dell | Stopped |
-| 8097 | File Browser | Dell | Not deployed yet (planned, see Public Access) |
+| 8097 | SFTPGo (public web client, via Newt) | Dell | Running |
+| 8098 | SFTPGo admin and API | Dell | Running, `127.0.0.1` only (SSH tunnel) |
 | 8099 | Jellyfin versions (webhook) | Dell | Running |
 | 8123 | Home Assistant | Mac | Running (moved from the Dell on 2026-12-18) |
 | 8192 | Byparr | Dell | Stopped |

@@ -14,7 +14,7 @@ and has no public address of its own.
 friend's browser ──HTTPS──▶ VPS (Traefik + Pangolin login)
                                │ WireGuard, started from home
                                ▼
-                          Newt on the Mac ──LAN──▶ File Browser, Jellyfin (the Dell)
+                          Newt on the Mac ──LAN──▶ SFTPGo, Jellyfin (the Dell)
 ```
 
 ## What Runs Here
