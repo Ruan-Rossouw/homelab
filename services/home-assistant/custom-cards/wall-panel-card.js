@@ -279,6 +279,42 @@
     };
   }
 
+  // src/lib/outputs.js
+  var ACTIVE = /* @__PURE__ */ new Set(["playing", "paused", "buffering"]);
+  function membersOf(entity) {
+    const m = entity?.attributes?.group_members;
+    return Array.isArray(m) ? m : [];
+  }
+  function leaderOf(players) {
+    const list = players.filter((p) => p && p.state !== "unavailable");
+    const grouped = list.find((p) => ACTIVE.has(p.state) && membersOf(p).length > 1 && membersOf(p)[0] === p.entity_id);
+    if (grouped) return grouped;
+    return list.find((p) => ACTIVE.has(p.state)) || null;
+  }
+  function outputRows(outputs, states) {
+    const players = outputs.map((o) => states[o.entity]).filter(Boolean);
+    const leader = leaderOf(players);
+    const inGroup = new Set(leader ? membersOf(leader).length ? membersOf(leader) : [leader.entity_id] : []);
+    return outputs.map((o) => {
+      const e = states[o.entity];
+      return {
+        entity: o.entity,
+        name: o.name || e?.attributes?.friendly_name || o.entity,
+        available: !!e && e.state !== "unavailable",
+        on: inGroup.has(o.entity),
+        canToggle: !!e && e.state !== "unavailable" && !!leader
+      };
+    });
+  }
+  function outputCall(outputs, states, target) {
+    const rows2 = outputRows(outputs, states);
+    const row = rows2.find((r) => r.entity === target);
+    if (!row || !row.canToggle) return null;
+    const leader = leaderOf(outputs.map((o) => states[o.entity]).filter(Boolean));
+    if (row.on) return ["media_player", "unjoin", { entity_id: target }];
+    return ["media_player", "join", { entity_id: leader.entity_id, group_members: [target] }];
+  }
+
   // src/lib/fit.js
   var LAND_W = 1280;
   var LAND_H = 740;
@@ -3102,7 +3138,21 @@
     // Every player that can carry the music: the Apple TV and the music list.
     _speakers() {
       const c = this._config;
-      return [c.tv, ...c.music || []].filter(Boolean).map((id) => this._entity(id)).filter((e) => e && e.state !== "unavailable");
+      const outs = new Set(this._outputs().map((o) => o.entity));
+      return [c.tv, ...c.music || []].filter((id) => id && !outs.has(id)).map((id) => this._entity(id)).filter((e) => e && e.state !== "unavailable");
+    }
+    // The Music Assistant players offered under "Play on": strings or { entity, name }.
+    _outputs() {
+      return (this._config.outputs || []).map((o) => typeof o === "string" ? { entity: o } : o).filter((o) => o && o.entity);
+    }
+    _outputsHtml() {
+      const outs = this._outputs();
+      if (!outs.length) return "";
+      const rows2 = outputRows(outs, this._hass.states);
+      const any = rows2.some((r) => r.canToggle);
+      const btns = rows2.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
+      return `<div class="sstate">Play on</div><div class="srow">${btns}</div>
+      ${any ? "" : '<div class="sstate">Start music in Music Assistant, then pick where it plays</div>'}`;
     }
     // Tap the music badge: one row per player with its own play/pause and volume.
     _speakersSheetHtml() {
@@ -3122,7 +3172,7 @@
         ${ctl.playPause ? b("sp_pp", playing ? pause : play, playing ? "on" : "") : ""}</div>`;
       }).join("");
       return `<div class="sheet-bg" data-act="g_close"><div class="sheet" data-act="noop">
-      <h2>Speakers</h2><div class="sstate">Volume and play/pause for each player</div>
+      <h2>Speakers</h2>${this._outputsHtml()}<div class="sstate" style="margin-top:26px">Volume and play/pause for each player</div>
       ${rows2}
       <div class="sclose">tap outside to close</div></div></div>`;
     }
@@ -3239,7 +3289,7 @@
           ${jf && jf.overview ? `<div class="overview">${esc(jf.overview)}</div>` : ""}
           ${showBar ? `<div class="progress"><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="times"><span>${fmtDuration(pos)}</span><span>${fmtDuration(dur)}</span></div></div>` : ""}
           ${this._controlsHtml(source, isMusic)}
-          ${where ? `<div class="badge"${isMusic && this._speakers().length ? ' data-act="speakers"' : ""}>${esc(where)}</div>` : ""}
+          ${where ? `<div class="badge"${isMusic && (this._speakers().length || this._outputs().length) ? ' data-act="speakers"' : ""}>${esc(where)}</div>` : ""}
         </div>
       </div>
       <div class="corner clock small">${fmtTime(now)}</div>`;
@@ -3368,6 +3418,15 @@
       }
     }
     _speakerAction(act, entity) {
+      if (act === "sp_out") {
+        const call2 = outputCall(this._outputs(), this._hass.states, entity?.entity_id);
+        this._armSheet(6e4);
+        if (call2) {
+          this._call(call2);
+          setTimeout(() => this._syncSheet(), 900);
+        }
+        return;
+      }
       const call = act === "sp_pp" ? controlCall("playpause", entity) : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
       this._armSheet(6e4);
       if (!call) return;

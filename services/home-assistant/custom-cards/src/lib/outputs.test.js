@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { leaderOf, outputRows, outputCall } from "./outputs.js";
+
+const OUT = [{ entity: "media_player.kitchen", name: "HomePod" }, { entity: "media_player.tv", name: "Apple TV" }];
+const mp = (id, state, group = []) => ({ entity_id: id, state, attributes: { group_members: group } });
+
+test("nothing playing: no leader, rows cannot be toggled", () => {
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "idle"), "media_player.tv": mp("media_player.tv", "idle") };
+  assert.equal(leaderOf(Object.values(s)), null);
+  assert.ok(outputRows(OUT, s).every((r) => !r.canToggle && !r.on));
+  assert.equal(outputCall(OUT, s, "media_player.tv"), null);
+});
+
+test("one player playing: the other is added with join", () => {
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "playing"), "media_player.tv": mp("media_player.tv", "idle") };
+  const rows = outputRows(OUT, s);
+  assert.deepEqual(rows.map((r) => r.on), [true, false]);
+  assert.deepEqual(outputCall(OUT, s, "media_player.tv"), ["media_player", "join", { entity_id: "media_player.kitchen", group_members: ["media_player.tv"] }]);
+});
+
+test("grouped: both on, tapping one unjoins it", () => {
+  const g = ["media_player.kitchen", "media_player.tv"];
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "playing", g), "media_player.tv": mp("media_player.tv", "playing", g) };
+  assert.equal(leaderOf(Object.values(s)).entity_id, "media_player.kitchen");
+  assert.deepEqual(outputRows(OUT, s).map((r) => r.on), [true, true]);
+  assert.deepEqual(outputCall(OUT, s, "media_player.tv"), ["media_player", "unjoin", { entity_id: "media_player.tv" }]);
+});
+
+test("an unavailable player is not toggleable", () => {
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "playing"), "media_player.tv": mp("media_player.tv", "unavailable") };
+  assert.equal(outputCall(OUT, s, "media_player.tv"), null);
+});

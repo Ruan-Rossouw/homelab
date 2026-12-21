@@ -40,6 +40,7 @@ import { signature, shouldReload, afterLoad } from "./lib/self-update.js";
 import { skyPalette, skyCss, skyKey } from "./lib/sky.js";
 import { openTodos, dueChoice } from "./lib/todo.js";
 import { sheetTint } from "./lib/sheet-tint.js";
+import { outputRows, outputCall } from "./lib/outputs.js";
 import { computeFit } from "./lib/fit.js";
 import { normalizeEvents, cleanCalendarName, homeRows, calendarCards, agenda as calAgenda, accentFor, shortDay, remaining } from "./lib/calendar.js";
 import { rainOutlook, dayOutlook, homeFocus, recentArrivals, dayPart, hourStrip } from "./lib/home-context.js";
@@ -2091,8 +2092,24 @@ class WallPanelCard extends HTMLElement {
   // Every player that can carry the music: the Apple TV and the music list.
   _speakers() {
     const c = this._config;
-    return [c.tv, ...(c.music || [])].filter(Boolean).map((id) => this._entity(id))
+    const outs = new Set(this._outputs().map((o) => o.entity));
+    return [c.tv, ...(c.music || [])].filter((id) => id && !outs.has(id)).map((id) => this._entity(id))
       .filter((e) => e && e.state !== "unavailable");
+  }
+
+  // The Music Assistant players offered under "Play on": strings or { entity, name }.
+  _outputs() {
+    return (this._config.outputs || []).map((o) => (typeof o === "string" ? { entity: o } : o)).filter((o) => o && o.entity);
+  }
+
+  _outputsHtml() {
+    const outs = this._outputs();
+    if (!outs.length) return "";
+    const rows = outputRows(outs, this._hass.states);
+    const any = rows.some((r) => r.canToggle);
+    const btns = rows.map((r) => `<button class="sbtn ${r.on ? "sel" : ""}" ${r.canToggle ? "" : 'style="opacity:0.45"'} data-act="sp_out" data-ent="${esc(r.entity)}">${esc(r.name)}</button>`).join("");
+    return `<div class="sstate">Play on</div><div class="srow">${btns}</div>
+      ${any ? "" : '<div class="sstate">Start music in Music Assistant, then pick where it plays</div>'}`;
   }
 
   // Tap the music badge: one row per player with its own play/pause and volume.
@@ -2113,7 +2130,7 @@ class WallPanelCard extends HTMLElement {
         ${ctl.playPause ? b("sp_pp", playing ? pause : play, playing ? "on" : "") : ""}</div>`;
     }).join("");
     return `<div class="sheet-bg" data-act="g_close"><div class="sheet" data-act="noop">
-      <h2>Speakers</h2><div class="sstate">Volume and play/pause for each player</div>
+      <h2>Speakers</h2>${this._outputsHtml()}<div class="sstate" style="margin-top:26px">Volume and play/pause for each player</div>
       ${rows}
       <div class="sclose">tap outside to close</div></div></div>`;
   }
@@ -2249,7 +2266,7 @@ class WallPanelCard extends HTMLElement {
           ${jf && jf.overview ? `<div class="overview">${esc(jf.overview)}</div>` : ""}
           ${showBar ? `<div class="progress"><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="times"><span>${fmtDuration(pos)}</span><span>${fmtDuration(dur)}</span></div></div>` : ""}
           ${this._controlsHtml(source, isMusic)}
-          ${where ? `<div class="badge"${isMusic && this._speakers().length ? ' data-act="speakers"' : ""}>${esc(where)}</div>` : ""}
+          ${where ? `<div class="badge"${isMusic && (this._speakers().length || this._outputs().length) ? ' data-act="speakers"' : ""}>${esc(where)}</div>` : ""}
         </div>
       </div>
       <div class="corner clock small">${fmtTime(now)}</div>`;
@@ -2375,6 +2392,12 @@ class WallPanelCard extends HTMLElement {
   }
 
   _speakerAction(act, entity) {
+    if (act === "sp_out") {
+      const call = outputCall(this._outputs(), this._hass.states, entity?.entity_id);
+      this._armSheet(60000);
+      if (call) { this._call(call); setTimeout(() => this._syncSheet(), 900); }
+      return;
+    }
     const call = act === "sp_pp" ? controlCall("playpause", entity)
       : volumeCall(entity, act === "sp_vol_up" ? 0.05 : -0.05);
     this._armSheet(60000);

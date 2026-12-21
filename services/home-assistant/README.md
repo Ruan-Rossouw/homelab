@@ -491,7 +491,23 @@ switch, point `tv_power` at any entity that really tracks the TV's power
 (the TV's own integration, or a smart plug): `off`, `standby`,
 `unavailable` or `unknown` counts as off immediately.
 
-Optional keys: `jellyfin` (a `sensor.jellyfin_now_playing`) and `jellyfin_library`
+**Playing on more than one speaker.** Add `outputs` (the Music Assistant
+players, see [`../music-assistant`](../music-assistant/README.md)) and the
+Speakers sheet, opened by tapping the music badge, gets a "Play on" row with
+one button per player. Tapping one that isn't playing joins it to the music
+that is playing through Music Assistant (`media_player.join`); tapping one that
+is playing takes it out (`media_player.unjoin`). It only works for music that
+Music Assistant is playing: music sent straight to the HomePod from an iPhone
+isn't in Music Assistant, and the buttons say so. Players listed in `outputs`
+are left out of the per-player rows below, so a speaker isn't shown twice.
+
+```yaml
+outputs:
+  - { entity: media_player.kitchen_kitchen, name: HomePod }
+  - { entity: media_player.entertainment_room_living_room_4, name: Apple TV }
+```
+
+Optional keys: `outputs`, `jellyfin` (a `sensor.jellyfin_now_playing`) and `jellyfin_library`
 (a `sensor.jellyfin_library`, the idle carousel), both described in Stage 6,
 `browsing_timeout_min`, `last_film_minutes`, `tv_power`, `touch_controls`, `fluid` (`false` for a still music
 background), `auto_update` / `auto_update_minutes`,
