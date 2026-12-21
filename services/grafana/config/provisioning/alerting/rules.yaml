@@ -989,3 +989,59 @@ groups:
                     type: last
                     params: []
                   type: query
+
+      - uid: homelab_vps_pull_backup_overdue
+        title: VPS Snapshot Pull Overdue
+        condition: C
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "The Mac has not pulled a snapshot of the Pangolin VPS for over 26 hours, or the metric is missing. On the Mac: `systemctl --user list-timers vps-pull-backup.timer` and `journalctl --user -u vps-pull-backup` -- see docs/vps.md, Backup."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              expr: 'time() - homelab_vps_pull_backup_last_success_timestamp_seconds'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [93600]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                    params: []
+                  type: query
