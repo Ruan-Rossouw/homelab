@@ -220,11 +220,22 @@ stable public address to allow-list.
    for that tag.
 2. On the VPS: install Tailscale from its apt repository, then
    `sudo tailscale up --authkey=<key> --hostname=homelab-vps`.
-   **Do not** accept subnet routes or advertise any.
+   **Do not** accept subnet routes or advertise any. Then run
+   `sudo tailscale set --accept-dns=false`: otherwise Tailscale rewrites
+   `resolv.conf` to its own resolver, which has no upstream here, and the
+   VPS stops resolving names such as github.com.
 3. Add the policy below, then check that you can reach the VPS over
    Tailscale from the workstation and phone.
-4. **Only then** remove the SSH rule from the Vultr firewall group. Vultr's web
+4. On the VPS, make the host firewall match: `ufw allow in on tailscale0 to
+   any port 22 proto tcp`, with SSH not allowed on any other interface. Test
+   that public SSH times out.
+5. **Only then** remove the SSH rule from the Vultr firewall group. Vultr's web
    console is the way back in if this goes wrong.
+
+**From the Mac:** the Mac's Tailscale runs in userspace mode (a container,
+no `tailscale0` device), so the host's `ssh` can't reach tailnet addresses
+directly. Use a ProxyCommand through the container:
+`ssh -o ProxyCommand="docker exec -i tailscale tailscale nc %h %p" ruan@<tailnet-ip>`.
 
 The policy is edited only in the admin console (see
 [`services/tailscale/README.md`](../services/tailscale/README.md#acl-policy-scoped-2026-07-26)).
@@ -335,7 +346,13 @@ dummy file, not the media folder. Check, from a phone **off the home Wi-Fi**:
 
 Follow [`services/pangolin/README.md`](../services/pangolin/README.md#stage-2-crowdsec).
 Repeat the checks above, and check that the dashboard still loads: a wrong key
-blocks every request.
+blocks every request. First run on 2026-12-21: it worked as written, and
+`cscli bouncers list` showed a recent pull.
+
+Also check, from a private window, that a published resource goes straight to
+the app's own login. If it redirects to the Pangolin login, the resource's
+platform SSO is still on, and share links would be unusable for people who
+have no Pangolin account.
 
 ### 11. Point File Browser at the real folder
 
