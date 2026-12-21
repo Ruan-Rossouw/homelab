@@ -64,6 +64,21 @@ policy (admin console → Access Controls) so only trusted devices can
 actually use the route. See `docs/networking.md`'s "Server Reachability"
 section for how this fits the overall network posture.
 
+### Running It on the Mac (second node)
+
+The same compose file runs on the Mac, with its own `.env` (never committed):
+
+```bash
+TS_HOSTNAME=home-lab-mac
+TS_ROUTES=          # empty: join as a plain member, advertise nothing
+TS_AUTHKEY=         # a one-use key from the admin console, removed after first start
+```
+
+An empty `TS_ROUTES` means "advertise nothing". The Mac can become a second
+subnet router later by setting it to `192.168.68.0/24` and approving the route.
+It is not on the Mac's auto-deploy list. See
+[`docs/vps.md`](../../docs/vps.md#tailscale-on-the-mac-instead-of-the-dell).
+
 ### ACL Policy (scoped 2026-07-26)
 
 The policy lives only in the [Tailscale admin
