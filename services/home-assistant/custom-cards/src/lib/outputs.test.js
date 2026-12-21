@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaderOf, outputRows, outputCall, playingElsewhere, transferCall } from "./outputs.js";
+import { leaderOf, outputRows, outputCall, playingElsewhere, transferCall, routeMusic } from "./outputs.js";
 
 const OUT = [{ entity: "media_player.kitchen", name: "HomePod" }, { entity: "media_player.tv", name: "Apple TV" }];
 const mp = (id, state, group = [], queue = id) => ({ entity_id: id, state, attributes: { group_members: group, active_queue: queue } });
@@ -61,4 +61,27 @@ test("transfer: reports the source, target and where the track had got to", () =
   };
   const info = transferCall(OUT, ["media_player.kitchen"], s, Date.parse("2026-12-21T09:00:30+00:00"))[2];
   assert.deepEqual(info, { source: "media_player.kitchen", target: "media_player.kitchen", position: 130 });
+});
+
+test("routeMusic: Music Assistant's player when it owns the playback", () => {
+  const hp = { entity_id: "media_player.hp", state: "playing", attributes: {} };
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "playing"), "media_player.tv": mp("media_player.tv", "idle", [], null) };
+  assert.equal(routeMusic(hp, OUT, s).entity_id, "media_player.kitchen");
+});
+
+test("routeMusic: the speaker itself while it plays from outside Music Assistant", () => {
+  const hp = { entity_id: "media_player.hp", state: "playing", attributes: {} };
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "playing", [], null), "media_player.tv": mp("media_player.tv", "idle", [], null) };
+  assert.equal(routeMusic(hp, OUT, s), hp);
+});
+
+test("routeMusic: nothing playing resumes the Music Assistant queue", () => {
+  const hp = { entity_id: "media_player.hp", state: "idle", attributes: {} };
+  const s = { "media_player.kitchen": mp("media_player.kitchen", "idle"), "media_player.tv": mp("media_player.tv", "off", [], null) };
+  assert.equal(routeMusic(hp, OUT, s).entity_id, "media_player.kitchen");
+});
+
+test("routeMusic: no outputs configured leaves things alone", () => {
+  const hp = { entity_id: "media_player.hp", state: "idle", attributes: {} };
+  assert.equal(routeMusic(hp, [], {}), hp);
 });

@@ -92,3 +92,17 @@ export function transferCall(outputs, sources, states, nowMs = Date.now()) {
   const info = { source: src.entity_id, target: target.entity_id, position: Number.isFinite(position) ? Math.round(position) : 0 };
   return [["music_assistant", "play_media", data], artist ? `${title} \u2013 ${artist}` : title, info];
 }
+
+// Which player the panel's play / pause / next / volume buttons should talk to
+// for music. `entity` is the player the panel would use on its own (the
+// HomePod's own entity). Through Music Assistant when it is playing or paused on
+// something, or has a queue to resume; directly only when the speaker is
+// playing from outside Music Assistant, so pausing that still works.
+export function routeMusic(entity, outputs, states) {
+  const players = outputs.map((o) => states[o.entity]).filter((e) => e && e.state !== "unavailable");
+  if (!players.length) return entity;
+  const leader = leaderOf(players);
+  if (leader) return leader;
+  if (entity && entity.state === "playing") return entity;
+  return players.find((p) => p.attributes?.active_queue) || entity;
+}

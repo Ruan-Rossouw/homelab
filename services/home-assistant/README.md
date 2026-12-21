@@ -501,6 +501,12 @@ Music Assistant is playing: music sent straight to the HomePod from an iPhone
 isn't in Music Assistant, and the buttons say so. Players listed in `outputs`
 are left out of the per-player rows below, so a speaker isn't shown twice.
 
+With `outputs` set, the play, pause, next and volume buttons for music (the
+music screen, the mini-player and the HomePod row) also go to Music Assistant
+whenever it is playing, paused on something, or has a queue to resume. Only a
+speaker playing from outside Music Assistant is controlled directly, so
+pausing that still works.
+
 When a speaker is playing from outside Music Assistant, the sheet offers
 **Move to Music Assistant**. Music Assistant can't read an AirPlay stream, so
 this looks the current track up by title and artist

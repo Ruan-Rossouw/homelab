@@ -40,7 +40,7 @@ import { signature, shouldReload, afterLoad } from "./lib/self-update.js";
 import { skyPalette, skyCss, skyKey } from "./lib/sky.js";
 import { openTodos, dueChoice } from "./lib/todo.js";
 import { sheetTint } from "./lib/sheet-tint.js";
-import { outputRows, outputCall, playingElsewhere, transferCall } from "./lib/outputs.js";
+import { outputRows, outputCall, playingElsewhere, transferCall, routeMusic } from "./lib/outputs.js";
 import { computeFit } from "./lib/fit.js";
 import { normalizeEvents, cleanCalendarName, homeRows, calendarCards, agenda as calAgenda, accentFor, shortDay, remaining } from "./lib/calendar.js";
 import { rainOutlook, dayOutlook, homeFocus, recentArrivals, dayPart, hourStrip } from "./lib/home-context.js";
@@ -1244,7 +1244,14 @@ class WallPanelCard extends HTMLElement {
   }
   _musicSource() {
     const players = (this._config.music || []).map((id) => this._entity(id)).filter(Boolean);
-    return players.find((e) => e.state === "playing") || players.find((e) => e.state === "paused") || players[0] || null;
+    const own = players.find((e) => e.state === "playing") || players.find((e) => e.state === "paused") || players[0] || null;
+    return this._viaMa(own);
+  }
+
+  // Music buttons talk to Music Assistant whenever it can carry the music (see routeMusic).
+  _viaMa(entity) {
+    const outs = this._outputs();
+    return outs.length ? routeMusic(entity, outs, this._hass.states) || entity : entity;
   }
 
   // Swipes arrive as touch events on the kiosk's old WebView (a horizontal drag
@@ -2433,6 +2440,8 @@ class WallPanelCard extends HTMLElement {
   }
 
   _speakerAction(act, entity) {
+    // The HomePod's play/pause and volume go through Music Assistant too.
+    if (entity && (act === "sp_pp" || act.indexOf("sp_vol") === 0) && (this._config.music || []).includes(entity.entity_id)) entity = this._viaMa(entity);
     if (act === "sp_xfer") {
       const t = this._transfer();
       this._armSheet(60000);
