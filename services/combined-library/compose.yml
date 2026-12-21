@@ -1,0 +1,32 @@
+services:
+  combined-library:
+    image: python:3.13-alpine
+    container_name: combined-library
+    restart: unless-stopped
+    mem_limit: 128m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
+    read_only: true
+    command: ["python", "-u", "/app/combine.py"]
+    environment:
+      - TZ=${TZ:-Africa/Johannesburg}
+      - JELLYFIN_URL=${JELLYFIN_URL:-http://192.168.68.110:8096}
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY}
+    volumes:
+      - ./combine.py:/app/combine.py:ro
+      # The four libraries the Radarr and Sonarr apps fill (read only).
+      - /DATA/AppData/media-library/movies:/src/movies:ro
+      - /DATA/AppData/media-library/movies-1080p:/src/movies-1080p:ro
+      - /DATA/AppData/media-library/tv:/src/tv:ro
+      - /DATA/AppData/media-library/tv-1080p:/src/tv-1080p:ro
+      # The combined library Jellyfin reads.
+      - /DATA/AppData/media-library/combined:/combined
+    ports:
+      - "${COMBINED_LIBRARY_PORT:-8099}:8099"

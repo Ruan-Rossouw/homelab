@@ -251,7 +251,7 @@ Ubuntu; the media services are expected back on the Dell (see
 | 8096 | Jellyfin | Dell | Stopped |
 | 8097 | SFTPGo (public web client, via Newt) | Dell | Running |
 | 8098 | SFTPGo admin and API | Dell | Running, `127.0.0.1` only (SSH tunnel) |
-| 8099 | Jellyfin versions (webhook) | Dell | Running |
+| 8099 | Combined library (webhook) | Dell | Running |
 | 8123 | Home Assistant | Mac | Running (moved from the Dell on 2026-12-18) |
 | 8192 | Byparr | Dell | Stopped |
 | 8282 | Decypharr | Dell | Stopped |
