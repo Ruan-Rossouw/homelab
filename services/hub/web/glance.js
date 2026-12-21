@@ -26,7 +26,7 @@
     var t = [];
     if (g.loadW > 0) { var l = power(g.loadW); t.push(tile("Using", l.v, l.u, g.onGrid === false ? "from the battery" : "in the house")); }
     if (g.onGrid !== false && g.solarW > 0) { var s = power(g.solarW); t.push(tile("Solar", s.v, s.u, "right now")); }
-    if (g.gridCostToday != null && g.gridCostToday !== "unknown" && g.gridCostToday !== "unavailable") t.push(tile("Grid today", String(g.gridCostToday).replace(/^(\d)/, "R $1"), "", "so far"));
+    if (g.gridCostToday) t.push(tile("Grid today", g.gridCostToday, "", "so far"));
     if (t.length) h += '<div class="tiles">' + t.join("") + "</div>";
     $("body").innerHTML = h;
     $("stale").hidden = !stale && !g.stale;

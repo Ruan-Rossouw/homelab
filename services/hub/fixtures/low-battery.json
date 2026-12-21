@@ -56,8 +56,10 @@
    "attributes": {}
   },
   "sensor.luxpower_inverter_grid_energy_from_grid_today_cost": {
-   "state": "R 18.40",
-   "attributes": {}
+   "state": "18.4",
+   "attributes": {
+    "unit_of_measurement": "ZAR"
+   }
   },
   "sensor.luxpower_inverter_grid_energy_from_grid_today": {
    "state": "9.6",

@@ -22,3 +22,16 @@ test("missing entities never throw", () => {
   const g = buildGlance({}, p);
   assert.equal(g.onGrid, null); assert.equal(g.batteryPct, null);
 });
+
+test("cost is formatted with the currency and two decimals", () => {
+  const s = st({ g: "on", b: 90, gc: "12.65038" });
+  s.gc.attributes = { unit_of_measurement: "ZAR" };
+  assert.equal(buildGlance(s, p).gridCostToday, "R 12.65");
+  assert.equal(buildGlance(st({ g: "on", gc: "unknown" }), p).gridCostToday, null);
+});
+
+test("on the grid, house load is worked out when the backup output reads 0", () => {
+  const q = { ...p, grid_from: "gf", grid_to: "gt" };
+  const g = buildGlance(st({ g: "on", b: 90, bp: -200, l: 0, pv: 1000, gf: 800, gt: 0 }), q);
+  assert.equal(g.loadW, 1600); // 800 from grid + 1000 solar - 200 into the battery
+});

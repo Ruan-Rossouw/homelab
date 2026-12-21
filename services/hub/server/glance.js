@@ -2,6 +2,13 @@
 // the same code feeds Mieke's glance, the admin house view and the tests.
 import { outageRuntimeMin } from "../../home-assistant/custom-cards/src/lib/panel-scene.js";
 
+const onGridKnown = (states, p) => { const g = states[p.grid]; return !!g && g.state === "on"; };
+const money = (s) => {
+  const v = s && s.state !== "" ? Number(s.state) : NaN;
+  if (!Number.isFinite(v)) return null;
+  const u = s.attributes && s.attributes.unit_of_measurement;
+  return `${u === "ZAR" ? "R " : u ? u + " " : ""}${v.toFixed(2)}`;
+};
 const num = (s) => {
   const v = s && Number(s.state);
   return s && s.state !== "" && Number.isFinite(v) ? v : null;
@@ -12,6 +19,13 @@ export function buildGlance(states, p, now = Date.now()) {
   const soc = num(states[p.battery]);
   const flow = num(states[p.battery_power]); // + discharging, - charging
   let load = num(states[p.load_power]);
+  // The inverter's backup-output sensor reads 0 while the grid is up, so work
+  // the house load out the way the wall panel does: grid + battery + solar.
+  const pv = num(states[p.pv_power]) ?? 0;
+  if (!(load > 0) && onGridKnown(states, p)) {
+    const home = (num(states[p.grid_from]) ?? 0) - (num(states[p.grid_to]) ?? 0) + (flow ?? 0) + pv;
+    if (home > 0) load = Math.round(home);
+  }
   if (!(load > 0) && flow > 0) load = flow;
   const known = !!grid && grid.state !== "unavailable" && grid.state !== "unknown";
   const onGrid = known ? grid.state === "on" : null;
@@ -32,7 +46,7 @@ export function buildGlance(states, p, now = Date.now()) {
     loadW: load,
     runtimeMin: run,
     solarW: num(states[p.pv_power]),
-    gridCostToday: grid ? states[p.grid_cost]?.state ?? null : null,
+    gridCostToday: money(states[p.grid_cost]),
     stale: !known,
   };
 }
