@@ -1,0 +1,35 @@
+# A locked-down door to this machine's Docker for the Hub's Machines page.
+# Runs on the Dell. See README.md.
+services:
+  docker-guard:
+    build:
+      context: ../..
+      dockerfile: services/docker-guard/Dockerfile
+    image: homelab-docker-guard:local
+    container_name: docker-guard
+    restart: unless-stopped
+    mem_limit: 64m
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    user: "0:0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - GUARD_TOKEN=${GUARD_TOKEN:?set GUARD_TOKEN in .env}
+    ports:
+      # The LAN address only (not 0.0.0.0, not the tailnet). The Dell's
+      # homelab-restrict-ports then limits it to the Mac; see README.md.
+      - "192.168.68.110:2375:2375"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2375/_ping',{headers:{Authorization:'Bearer '+process.env.GUARD_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

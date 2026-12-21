@@ -43,3 +43,23 @@ test("forwards allowed requests to the socket and refuses the rest without touch
     guard.close(); docker.close();
   }
 });
+
+test("with a token set, requests without it are refused before anything else", async () => {
+  const sock = join(tmpdir(), `guard-token-${process.pid}.sock`);
+  const seen = [];
+  const docker = http.createServer((req, res) => { seen.push(req.url); res.writeHead(200); res.end("[]"); });
+  await new Promise((r) => docker.listen(sock, r));
+  const guard = createGuard(sock, "s3cret");
+  await new Promise((r) => guard.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${guard.address().port}`;
+  try {
+    assert.equal((await fetch(base + "/containers/json")).status, 401);
+    assert.equal((await fetch(base + "/containers/json", { headers: { Authorization: "Bearer wrong" } })).status, 401);
+    assert.equal((await fetch(base + "/containers/create", { method: "POST" })).status, 401);
+    assert.equal((await fetch(base + "/containers/json", { headers: { Authorization: "Bearer s3cret" } })).status, 200);
+    assert.equal((await fetch(base + "/containers/create", { method: "POST", headers: { Authorization: "Bearer s3cret" } })).status, 403);
+    assert.deepEqual(seen, ["/containers/json"]);
+  } finally {
+    guard.close(); docker.close();
+  }
+});

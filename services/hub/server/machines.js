@@ -4,11 +4,17 @@
 import { PROTECTED_CONTAINERS } from "./policy.js";
 
 export class Machines {
-  constructor({ prometheusUrl, dockerHosts, machines, fetchImpl = fetch }) {
+  constructor({ prometheusUrl, dockerHosts, dockerTokens = [], machines, fetchImpl = fetch }) {
     this.prom = prometheusUrl.replace(/\/$/, "");
     this.docker = Object.fromEntries(dockerHosts.map((s) => s.split("=")).map(([n, u]) => [n, u.replace(/\/$/, "")]));
+    this.tokens = Object.fromEntries(dockerTokens.map((s) => [s.slice(0, s.indexOf("=")), s.slice(s.indexOf("=") + 1)]));
     this.machines = machines.map((s) => s.split("=")).map(([name, ip]) => ({ name, ip }));
     this.f = fetchImpl;
+  }
+
+  _dockerInit(host, init = {}) {
+    const t = this.tokens[host];
+    return { ...init, headers: t ? { Authorization: `Bearer ${t}` } : {} };
   }
 
   async _q(query) {
@@ -68,7 +74,7 @@ export class Machines {
     const out = [];
     await Promise.all(Object.entries(this.docker).map(async ([host, url]) => {
       try {
-        const r = await this.f(`${url}/containers/json?all=1`, { signal: AbortSignal.timeout(8000) });
+        const r = await this.f(`${url}/containers/json?all=1`, this._dockerInit(host, { signal: AbortSignal.timeout(8000) }));
         for (const c of await r.json()) {
           const name = (c.Names[0] || "").replace(/^\//, "");
           out.push({
@@ -90,9 +96,9 @@ export class Machines {
     if (!url) throw Object.assign(new Error("unknown machine"), { status: 404 });
     if (PROTECTED_CONTAINERS.has(name) && action !== "restart") throw Object.assign(new Error("protected container"), { status: 403 });
     // Only act on a container that really is in the list, never on a made-up name.
-    const list = await (await this.f(`${url}/containers/json?all=1`, { signal: AbortSignal.timeout(8000) })).json();
+    const list = await (await this.f(`${url}/containers/json?all=1`, this._dockerInit(host, { signal: AbortSignal.timeout(8000) }))).json();
     if (!list.some((c) => (c.Names[0] || "") === `/${name}`)) throw Object.assign(new Error("no such container"), { status: 404 });
-    const r = await this.f(`${url}/containers/${encodeURIComponent(name)}/${action}`, { method: "POST", signal: AbortSignal.timeout(30000) });
+    const r = await this.f(`${url}/containers/${encodeURIComponent(name)}/${action}`, this._dockerInit(host, { method: "POST", signal: AbortSignal.timeout(30000) }));
     if (!r.ok && r.status !== 304) throw Object.assign(new Error(`docker said ${r.status}`), { status: 502 });
     return { ok: true };
   }

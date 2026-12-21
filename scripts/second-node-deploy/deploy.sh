@@ -31,7 +31,7 @@ select_node() {
       # Decypharr comes first among the media services: the others mount its
       # folder. AdGuard goes last: a failure there affects everything else.
       SERVICES=(node-exporter cadvisor portainer backrest tailscale
-        decypharr byparr prowlarr sonarr radarr sonarr-1080p radarr-1080p jellyfin combined-library seerr trailarr prefetcharr sftpgo adguard)
+        decypharr byparr prowlarr sonarr radarr sonarr-1080p radarr-1080p jellyfin combined-library seerr trailarr prefetcharr sftpgo docker-guard adguard)
       ;;
     "")
       log "HOMELAB_NODE is not set. Set it to mac or dell in homelab-deploy.service" >&2
@@ -62,6 +62,9 @@ paths_for() {
     hub)
       # Built from source, and reuses the wall-panel card from Home Assistant.
       SVC_PATHS=("services/hub" "services/home-assistant/custom-cards/src")
+      ;;
+    docker-guard)
+      SVC_PATHS+=("services/hub/guard")
       ;;
     home-assistant)
       SVC_PATHS+=("services/$1/deploy-hook.sh" "services/$1/custom-cards"
