@@ -13,6 +13,10 @@ Prometheus, Grafana, node-exporter, and cAdvisor. Uptime Kuma lives here so
 that a Dell outage is detected from outside the Dell. Home Assistant and the
 monitoring live here so that media or disk trouble there doesn't take them
 down. Caddy runs here too, so the `.home` names don't depend on the Dell.
+The Hub (`services/hub`, the house web app: power glance, wall tablet and
+admin) runs here for the same reason: the "are we on the grid?" answer must
+survive a Dell outage. Its `.env` (Home Assistant token, admin token) is set
+up by hand and is not in Git; see its README.
 
 **Planned:** Newt, the home end of the tunnel to the VPS (see
 [`vps.md`](vps.md)), will run here too, since this machine stays up when the
@@ -215,7 +219,7 @@ script stops with an error if it isn't set:
 
 | `HOMELAB_NODE` | Unit file | Services |
 |---|---|---|
-| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, prometheus, grafana, uptime-kuma, home-assistant, music-assistant, caddy, adguard |
+| `mac` | `homelab-deploy.service` | node-exporter, cadvisor, prometheus, grafana, uptime-kuma, home-assistant, music-assistant, hub, caddy, adguard |
 | `dell` | `homelab-deploy.dell.service` | node-exporter, cadvisor, portainer, backrest, tailscale, the media services (decypharr, byparr, prowlarr, sonarr, radarr, sonarr-1080p, radarr-1080p, jellyfin, combined-library, seerr, trailarr, prefetcharr), sftpgo, adguard |
 
 The one exception: a machine named `home-lab-mac` counts as `mac` without the

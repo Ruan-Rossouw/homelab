@@ -26,7 +26,7 @@ select_node() {
     node=mac
   fi
   case $node in
-    mac) SERVICES=(node-exporter cadvisor prometheus grafana uptime-kuma home-assistant music-assistant caddy adguard) ;;
+    mac) SERVICES=(node-exporter cadvisor prometheus grafana uptime-kuma home-assistant music-assistant hub caddy adguard) ;;
     dell)
       # Decypharr comes first among the media services: the others mount its
       # folder. AdGuard goes last: a failure there affects everything else.
@@ -59,6 +59,10 @@ delay_for() {
 paths_for() {
   SVC_PATHS=("services/$1/compose.yml" "services/$1/config")
   case $1 in
+    hub)
+      # Built from source, and reuses the wall-panel card from Home Assistant.
+      SVC_PATHS=("services/hub" "services/home-assistant/custom-cards/src")
+      ;;
     home-assistant)
       SVC_PATHS+=("services/$1/deploy-hook.sh" "services/$1/custom-cards"
         "services/$1/packages" "services/$1/printer-keepalive")
@@ -125,6 +129,8 @@ wait_healthy() {
 # needs its own "|| return 1".
 deploy() {
   local svc=$1 old=$2 new=$3 args=(up -d) hook="services/$1/deploy-hook.sh"
+  # A service built from source is rebuilt on every change to its paths.
+  if grep -q '^    build:' "services/$svc/compose.yml"; then args+=(--build); fi
 
   # Files that only the hook copies don't need the container touched.
   if [ ! -f "$hook" ] || ! git diff --quiet "$old" "$new" -- "services/$svc/compose.yml" "services/$svc/config"; then
@@ -136,7 +142,7 @@ deploy() {
     else
       (
         cd "services/$svc" || exit 1
-        docker compose pull --quiet || exit 1
+        docker compose pull --quiet --ignore-buildable || exit 1
         check_config "$svc" || { log "$svc: config check failed, left the running container alone"; exit 1; }
         touch "$STATE_DIR/$svc.deploying" || exit 1
         docker compose "${args[@]}"

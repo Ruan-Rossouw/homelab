@@ -1,0 +1,89 @@
+# The house web app: glance (public), tablet and admin (LAN). Runs on the Mac.
+# See README.md.
+services:
+  hub:
+    build:
+      context: ../..
+      dockerfile: services/hub/Dockerfile
+    image: homelab-hub:local
+    container_name: hub
+    restart: unless-stopped
+    mem_limit: 192m
+    pids_limit: 256
+    read_only: true
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # LAN: tablet, admin and glance. Caddy fronts this as hub.home.
+      - "8180:8180"
+      # Public: the glance only. This is the one port Newt may reach, see
+      # README.md ("Going public"). Not reachable until that firewall rule is
+      # added, so publishing it here is safe.
+      - "8181:8181"
+    networks:
+      - default
+      - docker-api
+    environment:
+      - TZ=${TZ:-Africa/Johannesburg}
+      - HA_URL=${HA_URL:-http://192.168.68.114:8123}
+      - HA_TOKEN=${HA_TOKEN:?set HA_TOKEN in .env}
+      - HUB_ADMIN_TOKEN=${HUB_ADMIN_TOKEN:?set HUB_ADMIN_TOKEN in .env}
+      - PROMETHEUS_URL=${PROMETHEUS_URL:-http://192.168.68.114:9090}
+      - DOCKER_HOSTS=${DOCKER_HOSTS:-mac=http://docker-proxy:2375}
+    depends_on:
+      - docker-proxy
+
+  # The only thing that touches the Docker socket. It answers list, start,
+  # stop and restart and refuses everything else (no create, exec, pull,
+  # delete, images, volumes, networks). The hub reaches it over an internal
+  # network that nothing else is on.
+  docker-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.2.14
+    container_name: docker-proxy
+    restart: unless-stopped
+    mem_limit: 64m
+    pids_limit: 64
+    read_only: true
+    tmpfs: [/run, /tmp]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - docker-api
+    environment:
+      - CONTAINERS=1
+      - POST=1
+      - ALLOW_START=1
+      - ALLOW_STOP=1
+      - ALLOW_RESTARTS=1
+      - EXEC=0
+      - IMAGES=0
+      - NETWORKS=0
+      - VOLUMES=0
+      - SYSTEM=0
+      - AUTH=0
+      - SECRETS=0
+      - SERVICES=0
+      - SWARM=0
+      - BUILD=0
+      - COMMIT=0
+      - CONFIGS=0
+      - DISTRIBUTION=0
+      - EVENTS=0
+      - INFO=0
+      - NODES=0
+      - PLUGINS=0
+      - SESSION=0
+      - TASKS=0
+      - GRPC=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+  docker-api:
+    internal: true
