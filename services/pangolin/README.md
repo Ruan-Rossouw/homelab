@@ -1,6 +1,6 @@
 # Pangolin
 
-**Runs on:** the VPS (Vultr, Johannesburg). Not on either home machine. See
+**Runs on:** the VPS (Vultr, London for now, see `docs/vps.md`). Not on either home machine. See
 [`docs/vps.md`](../../docs/vps.md) for the machine itself, how it's hardened
 and the order to set everything up.
 

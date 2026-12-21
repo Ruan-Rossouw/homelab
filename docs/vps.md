@@ -58,7 +58,7 @@ is in rand, converted the other way.
 
 | Item | US$ / month | R / month | Source and notes |
 |---|---|---|---|
-| Vultr Cloud Compute 2 GB, Johannesburg | 11.50 | 204.13 | US$10 plus Vultr's 15% South African VAT (confirmed in Vultr's docs). 2 TB of transfer included. Invoiced in US dollars, so your bank may add a foreign-currency fee. |
+| Vultr Cloud Compute 2 GB, London | 11.50 | 204.13 | US$10 plus Vultr's 15% South African VAT (confirmed in Vultr's docs). 2 TB of transfer included. Invoiced in US dollars, so your bank may add a foreign-currency fee. |
 | Domain, `.co.za` (already registered) | 0.56 | 9.92 | R119 a year to renew, VAT included, domains.co.za |
 | Cloudflare DNS | 0 | 0 | Free plan, DNS only |
 | Let's Encrypt certificates | 0 | 0 | |
@@ -86,7 +86,9 @@ cost: nothing at home changes.
 
 ## Role
 
-A small rented server in Johannesburg (Vultr, Cloud Compute). It exists
+A small rented server in London (Vultr, Cloud Compute), chosen because
+Johannesburg had no shared-CPU plans in stock on 2026-12-21 (see
+[Moving the server to another region](#moving-the-server-to-another-region)). It exists
 because the home connection is behind CGNAT: nothing on the internet can reach
 the house, so something with a public address has to sit in the middle. It runs
 [Pangolin](../services/pangolin/README.md) and nothing else, and it is the only
@@ -120,7 +122,7 @@ File Browser, and later Jellyfin.
 
 | Choice | Decision | Why |
 |---|---|---|
-| Provider and place | Vultr, Johannesburg | A South African region with hourly billing, so it can be tested and thrown away. Most visitors are expected to be in South Africa, so traffic shouldn't detour through Europe. |
+| Provider and place | Vultr, **London** for now; Johannesburg when it has stock | Johannesburg is the better place, since most visitors are in South Africa, but on 2026-12-21 Vultr had no shared-CPU plans there (checked through its availability list). London is the closest region with the plan in stock, about 150 to 200 ms further from South Africa. Billing is hourly, so a move costs cents. |
 | Size | Cloud Compute "Regular", 1 vCPU, 2 GB RAM, 55 GB disk: **US$10/month (US$11.50 with South African VAT), 2 TB transfer/month** | Pangolin, Gerbil, Traefik and CrowdSec. **Vultr doesn't offer its 1 GB plan in Johannesburg** (it is US$5 elsewhere), so 2 GB is the smallest choice there. Prices read from Vultr's own plan list (their public API) on 2026-12-19. Vultr's pricing page refused automated access, so confirm the same price at checkout. |
 | System | Ubuntu LTS, the newest Vultr offers | Same family as the home machines |
 | Cloudflare | **DNS only**, no proxy | The free plan's terms restrict streaming media through the proxy, it caps uploads at 100 MB, and it puts a third party in the path. It can be switched on per hostname later. |
@@ -142,7 +144,9 @@ domain's **nameservers** move to a free Cloudflare account.
 
 1. Add the domain to Cloudflare and note its two nameservers.
 2. At domains.co.za, replace the nameservers with Cloudflare's.
-3. In Cloudflare, with the proxy **off** (grey cloud) on every record:
+3. In Cloudflare, with the proxy **off** (grey cloud) on every record, and a
+   **TTL of 5 minutes** (300 seconds), so a later move to another server takes
+   effect in minutes:
    - `A  pangolin  →  <VPS IPv4>`
    - `A  *  →  <VPS IPv4>`, so every resource name resolves without a record
      each. An unknown name gets a 404 from Traefik.
@@ -159,7 +163,7 @@ Do these in order. Each step ends with something that can be checked.
 
 ### 1. Create it
 
-- Vultr: Cloud Compute, Johannesburg, the 2 GB plan, IPv4 on, no IPv6 for now.
+- Vultr: Cloud Compute, **London** (Johannesburg if it has stock), the 2 GB plan, IPv4 on, no IPv6 for now.
 - Add the SSH public key at creation. No password login.
 - Optional: Vultr's automatic backups. They cost extra and are not a
   substitute for the backup below.
@@ -422,6 +426,41 @@ The plan, once the setup works: a nightly restic copy of
 the Dell and the Mac back up (see [`backup.md`](backup.md)). Vultr's
 automatic backups are the cheaper stopgap.
 
+## Moving the Server to Another Region
+
+Built so a move (London to Johannesburg, say) is a short job, about an hour,
+and nothing at home changes:
+
+- **Newt finds the server by name** (`PANGOLIN_ENDPOINT=https://pangolin.<domain>`),
+  not by address. When the DNS records point at the new server, Newt reconnects
+  by itself.
+- **Everything that matters is in one folder**, `/DATA/AppData/pangolin/config/`
+  (the database with users, sites and resources, plus the tunnel key). Copy it to
+  the new server and the dashboard, the site, the Newt ID and secret and every
+  resource come across. Certificates are re-issued.
+- **The DNS records have a 5-minute TTL**, so the switch is quick.
+
+To move:
+
+1. Order the new server in the new region and do steps 1 to 4 (firewall, host,
+   Tailscale), as for a rebuild.
+2. On the old server stop Pangolin (`docker compose down` in
+   `services/pangolin`), then copy `/DATA/AppData/pangolin/config/` and `.env`
+   to the new server. Over Tailscale: `rsync -a` between the two. The `.env`
+   values are also in the password manager.
+3. On the new server run `render-config.sh` and `docker compose up -d`, as in
+   stage 1. Check the dashboard on the server's address first.
+4. Change the two `A` records (`pangolin` and `*`) to the new address.
+5. Check that the site shows online, then that File Browser answers from a
+   phone off the Wi-Fi.
+6. Keep the old server stopped for a day. When all is well, destroy it in the
+   Vultr console and delete its firewall group. Billing is hourly, so the
+   overlap costs cents.
+
+Not needed for a move, but a quick check: Vultr can also copy a server to
+another region from a snapshot. That wasn't verified, and the steps above work
+without it.
+
 ## Rebuild Order
 
 If the VPS is gone, or has to be replaced (a new address means updating the
@@ -513,7 +552,7 @@ Do this, before you put in any money:
    should say South Africa, 15%. If it doesn't, fix the address or open a
    support ticket.
 3. Start the deploy page (**Deploy**, Cloud Compute, **Regular Performance**,
-   Johannesburg, 2 GB) and read the order summary: the monthly price shown
+   London, 2 GB) and read the order summary: the monthly price shown
    there is the one that counts. Don't press Deploy yet if it differs from
    US$10, and stop there if so.
 4. Vultr bills by the hour up to the monthly price, so a server destroyed after

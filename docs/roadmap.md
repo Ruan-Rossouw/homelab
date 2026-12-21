@@ -352,7 +352,7 @@ someone who wasn't technical was asked to install Tailscale to get a few files,
 and gave up halfway.
 
 **Decision:** self-hosted [Pangolin](../services/pangolin/README.md) on a
-small Vultr VPS in Johannesburg, with
+small Vultr VPS (London for now, Johannesburg later), with
 [Newt](../services/newt/README.md) on the Mac as the tunnel's home end, and
 [File Browser](../services/file-browser/README.md) as the first thing
 published. The home connection is behind CGNAT, so nothing can reach the house
