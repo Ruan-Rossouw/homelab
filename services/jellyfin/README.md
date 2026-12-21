@@ -90,23 +90,21 @@ icon, not just software `h264`.
   check even now that Stage 2c is wired up — if real content ever stops
   scanning, re-checking this library first tells us whether it's a
   regression in Jellyfin itself or something specific to the new content.
-- `/DATA/AppData/media-library/movies` → `/movies`, **read-only** —
-  Radarr's organized output (see `services/radarr/README.md`).
-- `/DATA/AppData/media-library/tv` → `/tv`, **read-only** — Sonarr's
-  organized output (see `services/sonarr/README.md`).
-- `/DATA/AppData/media-library/movies-1080p` → `/movies-1080p` and
-  `/DATA/AppData/media-library/tv-1080p` → `/tv-1080p`, **read-only** — the
-  1080p copies kept by `services/radarr-1080p` and `services/sonarr-1080p`
-  (added 2026-12-20). Create two more libraries, "Movies 1080p" (content type
-  Movies) and "TV Shows 1080p" (content type Shows), and use those on the
-  Apple TV, which can't transcode the 4K AV1 files fast enough.
+- `/DATA/AppData/media-library/combined` → `/combined`, **read-only** — the
+  one library Jellyfin reads. `services/combined-library` fills it with links to
+  both the 4K files (kept by Radarr and Sonarr) and the 1080p files (kept by
+  `radarr-1080p` and `sonarr-1080p`), one folder per title, so each movie and
+  episode shows once with a 4K and a 1080p version. The libraries are "Movies"
+  (`/combined/movies`) and "Shows" (`/combined/tv`). Changed 2026-12-21; before
+  that Jellyfin read the four folders directly. Needs Jellyfin 12 for episode
+  versions.
 - `/DATA/AppData/decypharr/mnt` → `/mnt`, **read-only**, mounted
   `rshared` — required for the same reason it was required in Radarr and
   Sonarr: the symlinks Radarr/Sonarr create in `/movies`/`/tv` use
   absolute paths into `/mnt/decypharr/__all__/...`, so without this mount
   present at the identical path, those symlinks dangle from Jellyfin's
   point of view even though the files are right there from Decypharr's
-  side. All four of these mounts are read-only for the same reason
+  side. These mounts are read-only for the same reason
   Backrest's source mounts are — a media server has no legitimate reason
   to write into its own source library.
 

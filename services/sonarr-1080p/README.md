@@ -18,7 +18,8 @@ make the Dell transcode, and it can't do that fast enough.
   automatically. Nothing needs adding by hand.
 - Its quality profile is **1080p only** and rejects AV1 releases, through a custom format
   with a large negative score.
-- Jellyfin shows it as a second library, "Tv 1080p". Pick that one on the Apple TV.
+- Jellyfin does not read this folder directly. [`combined-library`](../combined-library/README.md)
+  links it with the 4K copy, so each episode shows once with a 1080p and a 4K version.
 
 ## Port: 8990
 
