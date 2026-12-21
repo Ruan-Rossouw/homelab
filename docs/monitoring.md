@@ -74,6 +74,19 @@ containers (file-browser, caddy, grafana, prometheus, uptime-kuma,
 home-assistant) are listed until they are deleted. Edit with
 `sudo systemctl edit homelab-host-health.service`.
 
+## Installing on the Mac
+
+One command, once (it is safe to run again):
+
+```bash
+sudo bash /DATA/Infrastructure/homelab/scripts/install-monitoring-mac.sh
+```
+
+It installs the host-health, digest and restore-test timers and turns off the
+power key (below). The Dell's host-health timer is installed with
+`HEALTH_IGNORE_CONTAINERS` and `BACKREST_OPLOG` set in
+`/etc/systemd/system/homelab-host-health.service.d/dell.conf`.
+
 ## Backups
 
 | What | Where | Checked how |
