@@ -107,17 +107,24 @@ Assistant dashboard; to switch it, change `kiosk_url` in
 `devices/frameo-wall-panel/app/res/values/strings.xml` to
 `https://hub.home/tablet`, rebuild and reinstall the APK over USB.
 
-## Going public (not done yet)
+## Going public
 
-Needs Ruan's approval, because it changes the firewall and the public
-attack surface:
+Done on 2026-12-21, in this order so nothing is ever open without a login:
 
-1. Allow Newt to reach the Mac's port `8181` in
-   `scripts/second-node-firewall/homelab-newt-firewall`.
-2. Add a Pangolin resource that points at `8181`, with **Pangolin login
-   required** for everyone, and the existing CrowdSec protections.
-3. Run `scripts/public-exposure-check/check.sh` and confirm `/admin`,
-   `/tablet` and `/api/machines` are refused from outside.
+1. A Pangolin resource ("Home power", resource 4) with **Pangolin login
+   required** and only the Admin role allowed. Mieke needs her own Pangolin
+   user (created by Ruan in the dashboard) and access to this resource.
+2. Its target is the Mac's port `8181`, which Newt cannot reach until the
+   firewall rule in `scripts/second-node-firewall/homelab-newt-firewall`
+   is installed on the Mac (needs sudo, see `docs/vps.md`).
+3. After installing it, run the three checks in `docs/vps.md` (8181 answers,
+   8180 and Home Assistant do not), then
+   `scripts/public-exposure-check/check.sh`, and confirm from outside that
+   `/admin`, `/tablet` and `/api/machines` are refused and that the glance
+   needs a login.
+
+To take it offline again: disable the Pangolin resource, or
+`sudo systemctl stop homelab-newt-firewall` (this also closes the Dell paths).
 
 ## Tests
 
