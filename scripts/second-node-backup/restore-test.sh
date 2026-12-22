@@ -51,6 +51,13 @@ verify() {
   [ -d "$storage" ] || { echo "Home Assistant .storage is missing from the snapshot"; return 1; }
   for f in "$storage"/*; do
     [ -f "$f" ] || continue
+    case $f in
+      *.ics) # the local To-do list is a calendar file, not JSON
+        IFS= read -r first < "$f" || true
+        [[ $first == BEGIN:VCALENDAR* ]] \
+          || { echo "Not a valid calendar after restore: $(basename "$f")"; return 1; }
+        n=$((n + 1)); continue ;;
+    esac
     python3 -I -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" 2>/dev/null \
       || { echo "Not valid JSON after restore: $(basename "$f")"; return 1; }
     n=$((n + 1))
