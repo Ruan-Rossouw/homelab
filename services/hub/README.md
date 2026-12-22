@@ -104,10 +104,12 @@ and `DOCKER_TOKENS=dell=<token>`.
 Right after deploy: `http://192.168.68.114:8180` (page `/`, `/tablet`,
 `/admin`). The friendly name `https://hub.home` works once Ruan has added
 `hub.home` to the mkcert certificate (see `services/caddy/README.md`,
-"Adding Another Service"). The wall panel's APK still points at the Home
-Assistant dashboard; to switch it, change `kiosk_url` in
-`devices/frameo-wall-panel/app/res/values/strings.xml` to
-`https://hub.home/tablet`, rebuild and reinstall the APK over USB.
+"Adding Another Service"). The wall panel's APK has `kiosk_url`
+`https://hub.home/tablet` (in
+`devices/frameo-wall-panel/app/res/values/strings.xml`); rebuild it on the
+laptop that holds the mkcert CA and the APK signing key, and install it with
+`adb install -r` (network ADB works; pause Home Assistant's Android TV entry
+first, as it holds the connection).
 
 ## Going public
 
