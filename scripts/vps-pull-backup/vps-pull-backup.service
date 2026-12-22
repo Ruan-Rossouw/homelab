@@ -1,6 +1,10 @@
 [Unit]
 Description=Pull a snapshot of the Pangolin VPS to this Mac
 After=docker.service network-online.target
+# A failed pull (often a short network drop) is tried again every 15 minutes,
+# at most 3 more times a night, so one blip does not cost a day's snapshot.
+StartLimitIntervalSec=2h
+StartLimitBurst=4
 
 [Service]
 Type=oneshot
@@ -9,3 +13,5 @@ Type=oneshot
 EnvironmentFile=%h/.config/homelab/vps-pull-backup.env
 ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/vps-pull-backup/pull.sh
 TimeoutStartSec=15min
+Restart=on-failure
+RestartSec=15min
