@@ -495,6 +495,10 @@ journalctl --user -u vps-pull-backup -n 5
 systemctl --user enable --now vps-pull-backup.timer
 ```
 
+A failed pull is tried again every 15 minutes, up to 3 more times, so a short
+network drop around 01:30 does not leave the night without a snapshot. After
+changing the unit files in Git, copy them again and run `systemctl --user daemon-reload`.
+
 The user needs lingering enabled (`loginctl show-user $USER | grep Linger`) so
 the timer runs when nobody is logged in.
 
