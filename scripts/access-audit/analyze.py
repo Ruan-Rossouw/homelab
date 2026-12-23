@@ -35,6 +35,9 @@ def app_of(service):
 SENSITIVE = re.compile(
     r"(^|/)(\.env|\.git|\.aws|\.ssh|wp-|phpmyadmin|actuator|boaform|cgi-bin|etc/passwd"
     r"|web/admin|api/v2/admin|Startup|System/Configuration)", re.I)
+# Jellyfin apps read this page after every sign-in, and it answers 401 without
+# one. Only the read is expected; a write to it is still flagged.
+ROUTINE = {("jellyfin", "GET", "/system/configuration/encoding")}
 LOGIN = {("jellyfin", "/Users/AuthenticateByName"), ("pangolin", "/api/v1/auth/login")}
 
 def read(name):
@@ -71,7 +74,8 @@ for d in rows:
     ip_status[ip][st] += 1
     if d.get("RequestMethod") == "POST" and (app, path) in LOGIN and st == 200:
         logins.append((app, ip, "", d.get("time", ""), "traefik"))
-    if app in ("jellyfin", "sftpgo") and 200 <= st < 400 and SENSITIVE.search(path):
+    routine = (app, d.get("RequestMethod"), path.lower()) in ROUTINE
+    if app in ("jellyfin", "sftpgo") and 200 <= st < 400 and SENSITIVE.search(path) and not routine:
         suspicious.append((app, ip, st, path[:100], d.get("time", "")))
 
 # ---- SFTPGo's own login events (they carry the username) ----
