@@ -118,7 +118,9 @@ rest of AppData, kept 90 days):
 Three things raise an alert: a **new login source**, a **2xx answer to a probe
 for an admin, setup or secret path** on Jellyfin or SFTPGo, and an **SSH login
 from an unfamiliar public address**. The audit shows that someone got an
-answer; a person decides if it was a friend. Headers with cookies or tokens are
+answer; a person decides if it was a friend. Reading
+`/System/Configuration/encoding` on Jellyfin is not counted: its apps do that
+after every sign-in, and it is refused without one. Headers with cookies or tokens are
 redacted by Traefik and never copied.
 
 ## Security Scans
