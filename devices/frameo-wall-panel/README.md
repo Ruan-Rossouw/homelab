@@ -13,7 +13,8 @@ Dell is down, the panel has nothing to show.
 ## What It Is
 
 A ~17 KB native Android app (`app/`): one full-screen `WebView` that loads
-the `wall-panel` dashboard at `https://home-assistant.home/wall-panel/panel`, keeps the screen on, retries when HA is
+the wall panel page at `https://hub.home/tablet` (the Hub, `services/hub`; before
+2026-12 it loaded `https://home-assistant.home/wall-panel/panel`), keeps the screen on, retries when HA is
 unreachable, and registers as a home app so it launches at boot. No third
 party kiosk app, no Play Store, no root, no flashing.
 
