@@ -8,7 +8,9 @@ services:
     image: homelab-docker-guard:local
     container_name: docker-guard
     restart: unless-stopped
-    mem_limit: 64m
+    # Node needs more than 64m with the health check's second process: at that
+    # limit it swapped without pause and set off the Dell's swap alert.
+    mem_limit: 192m
     pids_limit: 64
     read_only: true
     cap_drop: [ALL]
