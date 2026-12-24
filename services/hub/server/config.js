@@ -8,6 +8,10 @@ export const config = {
   // only ever answer the glance routes, whatever a visitor asks for.
   lanPort: Number(env.HUB_LAN_PORT || 8180),
   publicPort: Number(env.HUB_PUBLIC_PORT || 8181),
+  // Off unless HUB_PUBLIC_ADMIN=1: lets the public listener also answer the
+  // admin page and its data. Pangolin's login stays in front, and the admin
+  // token is still required for every admin call.
+  publicAdmin: env.HUB_PUBLIC_ADMIN === "1",
   haUrl: env.HA_URL || "http://192.168.68.114:8123",
   haToken: env.HA_TOKEN || "",
   prometheusUrl: env.PROMETHEUS_URL || "http://192.168.68.114:9090",

@@ -22,7 +22,7 @@ services:
     ports:
       # LAN: tablet, admin and glance. Caddy fronts this as hub.home.
       - "8180:8180"
-      # Public: the glance only. This is the one port Newt may reach, see
+      # Public: the glance, plus the admin page when HUB_PUBLIC_ADMIN=1. This is the one port Newt may reach, see
       # README.md ("Going public"). Not reachable until that firewall rule is
       # added, so publishing it here is safe.
       - "8181:8181"
@@ -34,6 +34,7 @@ services:
       - HA_URL=${HA_URL:-http://192.168.68.114:8123}
       - HA_TOKEN=${HA_TOKEN:?set HA_TOKEN in .env}
       - HUB_ADMIN_TOKEN=${HUB_ADMIN_TOKEN:?set HUB_ADMIN_TOKEN in .env}
+      - HUB_PUBLIC_ADMIN=${HUB_PUBLIC_ADMIN:-0}
       - PROMETHEUS_URL=${PROMETHEUS_URL:-http://192.168.68.114:9090}
       - DOCKER_HOSTS=${DOCKER_HOSTS:-mac=http://docker-proxy:2375}
       - DOCKER_TOKENS=${DOCKER_TOKENS:-}
