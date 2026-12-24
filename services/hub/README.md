@@ -8,7 +8,7 @@ on the grid?" answer still works when the Dell is down.
 |---|---|---|---|
 | `/` | Anyone who needs the quick answer (Mieke). Big "On the grid / Power cut", battery, how long it lasts. Installable as a phone app. | LAN and public | Pangolin, in front of the public address |
 | `/tablet` | The wall panel. The existing `wall-panel-card`, unchanged, fed by the hub instead of Home Assistant's own frontend. | LAN only | None (same as the panel today); limited to an allowlist of service calls |
-| `/admin` | Ruan. House details, machine stats, containers with start, stop and restart. | LAN and Tailscale only | Admin token, entered once per device |
+| `/admin` | Ruan. House details, machine stats, containers with start, stop and restart. | LAN and Tailscale; also the public address when `HUB_PUBLIC_ADMIN=1` | Admin token, entered once per device (plus the Pangolin login on the public address) |
 
 ## How it is built
 
@@ -29,7 +29,7 @@ on the grid?" answer still works when the Dell is down.
 | Port | For | Answers |
 |---|---|---|
 | `8180` (LAN) | Caddy (`hub.home`), the tablet, Ruan | Everything; admin routes still need the token |
-| `8181` (public) | Pangolin, through Newt | Only `/`, its assets and `/api/glance`. Everything else is a 404, even with the admin token. |
+| `8181` (public) | Pangolin, through Newt | `/`, its assets and `/api/glance`. With `HUB_PUBLIC_ADMIN=1` (off by default) also `/admin` and its three data routes, which still need the admin token. Everything else, including `/tablet` and every `/api/hass/*` route, is a 404. |
 
 Which routes exist on which port is one table in `server/policy.js`, and
 `test/e2e/public.spec.js` checks the public port refuses every admin, tablet
@@ -110,6 +110,25 @@ Right after deploy: `http://192.168.68.114:8180` (page `/`, `/tablet`,
 laptop that holds the mkcert CA and the APK signing key, and install it with
 `adb install -r` (network ADB works; pause Home Assistant's Android TV entry
 first, as it holds the connection).
+
+## Admin from outside (optional, `HUB_PUBLIC_ADMIN=1`)
+
+Set in `.env` and restart the hub. Two locks then stand in front of the admin
+page: the Pangolin login (the resource must stay limited to people you trust
+with the admin token) and the admin token itself. Container actions keep the
+same limits as on the LAN (start, stop, restart only; `PROTECTED_CONTAINERS`
+cannot be stopped) and are logged with the listener they came through.
+
+Things to know:
+
+- The lockout after five wrong tokens is per source address. Behind Pangolin
+  every visitor arrives from Newt's address, so five wrong tries lock the
+  admin out for everyone for five minutes. Acceptable for one admin.
+- If a second person (for example Mieke) is given access to the same Pangolin
+  resource, she gets the admin login page too. Give her a separate, glance-only
+  listener instead (a second port, plus a line in the Newt firewall script).
+- To turn it off again: set `HUB_PUBLIC_ADMIN=0` and restart. `/admin` and its
+  data are then 404 on the public port.
 
 ## Going public
 

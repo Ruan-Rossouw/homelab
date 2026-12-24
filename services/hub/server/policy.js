@@ -29,22 +29,32 @@ export const TABLET_PROXY = /^\/(api\/(media_player_proxy|image_proxy)\/|local\/
 
 // Route table: which listeners reach which route, and whether the admin
 // token is needed. Anything not listed is a 404 on both.
+// Routes marked `pub` are the admin ones that the public listener may also
+// answer, but only when the operator switches that on (HUB_PUBLIC_ADMIN=1).
+// The wall tablet's routes (hass/*) are never reachable from the public side.
 export const ROUTES = [
   { method: "GET",  path: /^\/api\/glance$/,                       on: ["public", "lan"], admin: false },
   { method: "GET",  path: /^\/api\/health$/,                       on: ["public", "lan"], admin: false },
   { method: "GET",  path: /^\/api\/hass\/stream$/,                 on: ["lan"],           admin: false },
   { method: "POST", path: /^\/api\/hass\/(service|ws)$/,           on: ["lan"],           admin: false },
   { method: "GET",  path: /^\/api\/hass\/proxy\//,                 on: ["lan"],           admin: false },
-  { method: "GET",  path: /^\/api\/house$/,                        on: ["lan"],           admin: true },
-  { method: "GET",  path: /^\/api\/machines$/,                     on: ["lan"],           admin: true },
-  { method: "POST", path: /^\/api\/containers\/[\w.-]+\/[\w.-]+\/(start|stop|restart)$/, on: ["lan"], admin: true },
+  { method: "GET",  path: /^\/api\/house$/,                        on: ["lan"],           admin: true, pub: true },
+  { method: "GET",  path: /^\/api\/machines$/,                     on: ["lan"],           admin: true, pub: true },
+  { method: "POST", path: /^\/api\/containers\/[\w.-]+\/[\w.-]+\/(start|stop|restart)$/, on: ["lan"], admin: true, pub: true },
 ];
 
-export function matchRoute(method, pathname, listener) {
+export function matchRoute(method, pathname, listener, publicAdmin = false) {
   const r = ROUTES.find((x) => x.method === method && x.path.test(pathname));
-  if (!r || !r.on.includes(listener)) return null;
-  return r;
+  if (!r) return null;
+  if (r.on.includes(listener)) return r;
+  if (listener === "public" && publicAdmin && r.pub) return r;
+  return null;
 }
+
+// Static files the public listener serves: the glance always, the admin page
+// only when publicAdmin is on. The tablet page and its bundle never.
+export const PUBLIC_FILES = ["/", "/index.html", "/glance.js", "/app.css", "/manifest.webmanifest", "/icon.svg", "/sw.js"];
+export const PUBLIC_ADMIN_FILES = ["/admin", "/admin.html", "/admin.js"];
 
 // Containers that must never be stopped from the app, because the app (or
 // the way back to it) depends on them.

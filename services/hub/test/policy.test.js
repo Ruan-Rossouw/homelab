@@ -40,3 +40,23 @@ test("artwork proxy only allows artwork paths", () => {
 test("the pieces the app depends on cannot be stopped from it", () => {
   for (const n of ["hub", "docker-proxy", "newt", "caddy"]) assert.ok(PROTECTED_CONTAINERS.has(n));
 });
+
+test("public admin is off unless switched on, and never opens the tablet routes", () => {
+  for (const [m, p] of [["GET", "/api/house"], ["GET", "/api/machines"], ["POST", "/api/containers/mac/radarr/restart"]]) {
+    assert.equal(matchRoute(m, p, "public"), null, `off: ${m} ${p}`);
+    assert.equal(matchRoute(m, p, "public", false), null, `off: ${m} ${p}`);
+    const r = matchRoute(m, p, "public", true);
+    assert.ok(r, `on: ${m} ${p}`);
+    assert.equal(r.admin, true, `still needs the token: ${m} ${p}`);
+  }
+  for (const [m, p] of [["GET", "/api/hass/stream"], ["POST", "/api/hass/service"], ["POST", "/api/hass/ws"], ["GET", "/api/hass/proxy/api/image_proxy/x"]]) {
+    assert.equal(matchRoute(m, p, "public", true), null, `tablet route stays LAN only: ${m} ${p}`);
+  }
+  assert.equal(matchRoute("POST", "/api/containers/mac/x/exec", "public", true), null);
+});
+
+test("the public file list adds only the admin page, never the tablet", async () => {
+  const { PUBLIC_FILES, PUBLIC_ADMIN_FILES } = await import("../server/policy.js");
+  assert.deepEqual(PUBLIC_ADMIN_FILES.sort(), ["/admin", "/admin.html", "/admin.js"]);
+  for (const f of [...PUBLIC_FILES, ...PUBLIC_ADMIN_FILES]) assert.ok(!/tablet/.test(f), f);
+});

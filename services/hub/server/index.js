@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { extname, join, normalize } from "node:path";
 import { config } from "./config.js";
-import { matchRoute, TABLET_PROXY } from "./policy.js";
+import { matchRoute, TABLET_PROXY, PUBLIC_FILES as PUB, PUBLIC_ADMIN_FILES } from "./policy.js";
 import { HomeAssistant } from "./ha.js";
 import { Machines } from "./machines.js";
 import { buildGlance, buildHouse } from "./glance.js";
@@ -65,7 +65,7 @@ const readBody = (req) => new Promise((resolve, reject) => {
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png" };
 // What the public listener may serve: the glance page and nothing else.
-const PUBLIC_FILES = new Set(["/", "/index.html", "/glance.js", "/app.css", "/manifest.webmanifest", "/icon.svg", "/sw.js"]);
+const PUBLIC_FILES = new Set([...PUB, ...(config.publicAdmin ? PUBLIC_ADMIN_FILES : [])]);
 const PAGES = { "/": "index.html", "/tablet": "tablet.html", "/admin": "admin.html" };
 
 async function serveStatic(res, pathname, listener) {
@@ -94,7 +94,7 @@ async function handle(req, res, listener) {
       if (req.method !== "GET") return send(res, 405, { error: "method not allowed" });
       return serveStatic(res, path, listener);
     }
-    const route = matchRoute(req.method, path, listener);
+    const route = matchRoute(req.method, path, listener, config.publicAdmin);
     if (!route) return send(res, 404, { error: "not found" });
     // A browser on another site must not be able to make this page act.
     if (req.method === "POST") {
@@ -116,7 +116,7 @@ async function handle(req, res, listener) {
     }
     if (path.startsWith("/api/containers/")) {
       const [, , , host, name, action] = path.split("/");
-      log("container action", host, name, action, "from", req.socket.remoteAddress);
+      log("container action", host, name, action, "from", req.socket.remoteAddress, "via", listener);
       if (config.fixtures) return send(res, 200, { ok: true, fixture: true });
       return send(res, 200, await machines.act(host, name, action));
     }
