@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { extname, join, normalize } from "node:path";
 import { config } from "./config.js";
-import { matchRoute, TABLET_PROXY, PUBLIC_FILES as PUB, PUBLIC_ADMIN_FILES } from "./policy.js";
+import { matchRoute, TABLET_PROXY, isPublicFile, listenerServesAdmin } from "./policy.js";
 import { HomeAssistant } from "./ha.js";
 import { Machines } from "./machines.js";
 import { buildGlance, buildHouse } from "./glance.js";
@@ -63,19 +63,19 @@ const readBody = (req) => new Promise((resolve, reject) => {
   req.on("end", () => { try { resolve(parts.length ? JSON.parse(Buffer.concat(parts)) : {}); } catch { reject(Object.assign(new Error("bad json"), { status: 400 })); } });
 });
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png" };
-// What the public listener may serve: the glance page and nothing else.
-const PUBLIC_FILES = new Set([...PUB, ...(config.publicAdmin ? PUBLIC_ADMIN_FILES : [])]);
-const PAGES = { "/": "index.html", "/tablet": "tablet.html", "/admin": "admin.html" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".png": "image/png", ".json": "application/json; charset=utf-8" };
+// "/" and "/admin" are the same shell; the app picks its view from the path.
+const PAGES = { "/": "index.html", "/admin": "index.html", "/tablet": "tablet.html" };
+const SHORT_CACHE = /^\/(icons|splash)\//;
 
 async function serveStatic(res, pathname, listener) {
-  if (listener === "public" && !PUBLIC_FILES.has(pathname)) return send(res, 404, { error: "not found" });
+  if (listener === "public" && !isPublicFile(pathname, config.publicAdmin)) return send(res, 404, { error: "not found" });
   const rel = PAGES[pathname] || pathname.slice(1);
   const file = normalize(join(config.webDir, rel));
   if (!file.startsWith(config.webDir)) return send(res, 404, { error: "not found" });
   try {
     const data = await readFile(file);
-    send(res, 200, data, TYPES[extname(file)] || "application/octet-stream", { "Cache-Control": rel === "sw.js" ? "no-cache" : "no-cache" });
+    send(res, 200, data, TYPES[extname(file)] || "application/octet-stream", { "Cache-Control": SHORT_CACHE.test(pathname) ? "public, max-age=86400" : "no-cache" });
   } catch { send(res, 404, { error: "not found" }); }
 }
 
@@ -103,7 +103,7 @@ async function handle(req, res, listener) {
     }
     if (route.admin && !adminOk(req)) return send(res, 401, { error: "admin token needed" });
 
-    if (path === "/api/health") return send(res, 200, { ok: true, ha: !!haUp() });
+    if (path === "/api/health") return send(res, 200, { ok: true, ha: !!haUp(), admin: listenerServesAdmin(listener, config.publicAdmin) });
     if (path === "/api/glance") {
       const g = buildGlance(statesFor(u), panel, Date.now());
       return send(res, 200, { ...g, stale: g.stale || !haUp() });

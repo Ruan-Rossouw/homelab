@@ -51,10 +51,25 @@ export function matchRoute(method, pathname, listener, publicAdmin = false) {
   return null;
 }
 
-// Static files the public listener serves: the glance always, the admin page
-// only when publicAdmin is on. The tablet page and its bundle never.
-export const PUBLIC_FILES = ["/", "/index.html", "/glance.js", "/app.css", "/manifest.webmanifest", "/icon.svg", "/sw.js"];
-export const PUBLIC_ADMIN_FILES = ["/admin", "/admin.html", "/admin.js"];
+// Static files the public listener serves. The app is one shell (index.html +
+// app.js), so the admin UI code ships on the public listener either way; only
+// "/admin" (the same shell, opened on the admin tab) is gated by publicAdmin,
+// and the admin DATA routes are gated separately by matchRoute plus the token.
+// The tablet page and its bundle are never public.
+export const PUBLIC_FILES = ["/", "/index.html", "/app.js", "/app.css", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/splash-sizes.json"];
+export const PUBLIC_ADMIN_FILES = ["/admin"];
+const PUBLIC_DIRS = /^\/(icons|splash)\/[\w.-]+\.(png|svg)$/;
+
+export function isPublicFile(pathname, publicAdmin = false) {
+  if (PUBLIC_FILES.includes(pathname)) return true;
+  if (publicAdmin && PUBLIC_ADMIN_FILES.includes(pathname)) return true;
+  return PUBLIC_DIRS.test(pathname) && !pathname.includes("..");
+}
+
+// What /api/health says about this listener: does it serve the admin routes?
+export function listenerServesAdmin(listener, publicAdmin = false) {
+  return listener === "lan" || (listener === "public" && !!publicAdmin);
+}
 
 // Containers that must never be stopped from the app, because the app (or
 // the way back to it) depends on them.
