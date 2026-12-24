@@ -2,6 +2,36 @@
 # See README.md. Config is rendered from config/*.tpl by render-config.sh into
 # /DATA/AppData/pangolin/config before the first start.
 services:
+  # Keeps the country database that Pangolin's analytics and country rules
+  # read. Needs a free MaxMind account. See README.md, "Country Database".
+  geoipupdate:
+    image: ghcr.io/maxmind/geoipupdate:v8.0.0
+    container_name: geoipupdate
+    restart: unless-stopped
+    mem_limit: 128m
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - GEOIPUPDATE_ACCOUNT_ID=${MAXMIND_ACCOUNT_ID:?set MAXMIND_ACCOUNT_ID in .env}
+      - GEOIPUPDATE_LICENSE_KEY=${MAXMIND_LICENSE_KEY:?set MAXMIND_LICENSE_KEY in .env}
+      - GEOIPUPDATE_EDITION_IDS=GeoLite2-Country
+      - GEOIPUPDATE_FREQUENCY=72
+    # Healthy means "the file is there", not "the last download worked", so a
+    # MaxMind outage can't keep Pangolin from starting with an older copy.
+    healthcheck:
+      test: ["CMD", "test", "-s", "/usr/share/GeoIP/GeoLite2-Country.mmdb"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 30
+    volumes:
+      - /DATA/AppData/pangolin/config/GeoLite2:/usr/share/GeoIP
+
   pangolin:
     image: docker.io/fosrl/pangolin:1.28.3
     container_name: pangolin
@@ -15,6 +45,10 @@ services:
         max-file: "3"
     security_opt:
       - no-new-privileges:true
+    # Pangolin exits at start if the database it is configured with is missing.
+    depends_on:
+      geoipupdate:
+        condition: service_healthy
     environment:
       - SERVER_SECRET=${SERVER_SECRET:?set SERVER_SECRET in .env}
     volumes:
