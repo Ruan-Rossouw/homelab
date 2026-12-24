@@ -55,8 +55,28 @@ test("public admin is off unless switched on, and never opens the tablet routes"
   assert.equal(matchRoute("POST", "/api/containers/mac/x/exec", "public", true), null);
 });
 
-test("the public file list adds only the admin page, never the tablet", async () => {
-  const { PUBLIC_FILES, PUBLIC_ADMIN_FILES } = await import("../server/policy.js");
-  assert.deepEqual(PUBLIC_ADMIN_FILES.sort(), ["/admin", "/admin.html", "/admin.js"]);
+test("the public file allowlist matcher", async () => {
+  const { isPublicFile, PUBLIC_FILES, PUBLIC_ADMIN_FILES } = await import("../server/policy.js");
+  for (const f of ["/", "/index.html", "/app.js", "/app.css", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/splash-sizes.json",
+    "/icons/apple-touch-icon.png", "/icons/favicon-32.png", "/splash/1170x2532.png"]) {
+    assert.ok(isPublicFile(f, false), `public: ${f}`);
+    assert.ok(isPublicFile(f, true), `public (admin on): ${f}`);
+  }
+  assert.equal(isPublicFile("/admin", false), false);
+  assert.equal(isPublicFile("/admin", true), true);
+  for (const f of ["/tablet", "/tablet.html", "/tablet.js", "/admin.js", "/admin.html", "/glance.js", "/package.json", "/server/index.js", "/../package.json",
+    "/%2e%2e/package.json", "/icons/", "/icons/x.js", "/icons/x.html", "/icons/../server/config.js", "/icons/a/b.png", "/splash/..%2fx.png",
+    "/splash/x.png.js", "/icons/.env", "/api/hass/stream", "/fixtures/on-grid.json"]) {
+    assert.equal(isPublicFile(f, true), false, `never public: ${f}`);
+    assert.equal(isPublicFile(f, false), false, `never public: ${f}`);
+  }
   for (const f of [...PUBLIC_FILES, ...PUBLIC_ADMIN_FILES]) assert.ok(!/tablet/.test(f), f);
+});
+
+test("health says whether this listener serves the admin routes", async () => {
+  const { listenerServesAdmin } = await import("../server/policy.js");
+  assert.equal(listenerServesAdmin("lan", false), true);
+  assert.equal(listenerServesAdmin("lan", true), true);
+  assert.equal(listenerServesAdmin("public", false), false);
+  assert.equal(listenerServesAdmin("public", true), true);
 });

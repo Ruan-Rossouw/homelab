@@ -15,8 +15,11 @@ on the grid?" answer still works when the Dell is down.
 - `server/`: a Node service with **no npm dependencies** (Node's own `http`
   and `WebSocket`). It keeps one connection to Home Assistant, so no browser
   ever holds the Home Assistant token.
-- `web/`: plain HTML, CSS and JS for the glance and admin pages.
-  `tablet-entry.js` bundles the existing wall-panel card with a small `hass`
+- `web/`: the phone/tablet app is one shell (`index.html`, `app.js`,
+  `app.css`) with a glance view and an admin view, plus `sw.js`,
+  `manifest.webmanifest`, `icon.svg`, `icons/` and `splash/` (see "Icons and
+  splash images"). `/` and `/admin` both serve `index.html`; the app picks its
+  view from the path. `tablet-entry.js` bundles the existing wall-panel card with a small `hass`
   stand-in (`states`, `callService`, `callWS`) that talks to the hub.
 - `server/glance.js` reuses the card's own battery-runtime maths
   (`services/home-assistant/custom-cards/src/lib/panel-scene.js`), so the two
@@ -29,7 +32,15 @@ on the grid?" answer still works when the Dell is down.
 | Port | For | Answers |
 |---|---|---|
 | `8180` (LAN) | Caddy (`hub.home`), the tablet, Ruan | Everything; admin routes still need the token |
-| `8181` (public) | Pangolin, through Newt | `/`, its assets and `/api/glance`. With `HUB_PUBLIC_ADMIN=1` (off by default) also `/admin` and its three data routes, which still need the admin token. Everything else, including `/tablet` and every `/api/hass/*` route, is a 404. |
+| `8181` (public) | Pangolin, through Newt | `/`, `/api/glance`, `/api/health` and the static files `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `splash-sizes.json`, and `.png`/`.svg` files under `/icons/` and `/splash/` (`isPublicFile` in `server/policy.js`). With `HUB_PUBLIC_ADMIN=1` (off by default) also `/admin` and its three data routes, which still need the admin token. Everything else, including `/tablet`, `tablet.js` and every `/api/hass/*` route, is a 404. |
+
+`/api/health` (no token) answers `{ ok, ha, admin }`. `admin` is true when
+the listener it was asked on serves the admin routes: always on the LAN port,
+and on the public port only with `HUB_PUBLIC_ADMIN=1`. The app uses it to
+show or hide the admin view.
+
+Static files under `/icons/` and `/splash/` are cached for a day; the shell
+files and `sw.js` are `no-cache`.
 
 Which routes exist on which port is one table in `server/policy.js`, and
 `test/e2e/public.spec.js` checks the public port refuses every admin, tablet
@@ -121,6 +132,11 @@ cannot be stopped) and are logged with the listener they came through.
 
 Things to know:
 
+- The admin UI is part of `app.js`, which the public port always serves (it
+  is static code, with no data in it). `HUB_PUBLIC_ADMIN` controls the
+  `/admin` path and the data routes: with it off, `/admin`, `/api/house`,
+  `/api/machines` and the container routes are 404 on the public port; with
+  it on, the data routes answer 401 without the admin token.
 - The lockout after five wrong tokens is per source address. Behind Pangolin
   every visitor arrives from Newt's address, so five wrong tries lock the
   admin out for everyone for five minutes. Acceptable for one admin.
@@ -149,11 +165,30 @@ Done on 2026-12-21, in this order so nothing is ever open without a login:
 To take it offline again: disable the Pangolin resource, or
 `sudo systemctl stop homelab-newt-firewall` (this also closes the Dell paths).
 
+## Icons and splash images
+
+`web/icon.svg`, `web/icons/*.png` (Apple touch icons 120, 152, 167 and 180,
+192 and 512 px icons, a maskable 512, a 32 px favicon) and
+`web/splash/<W>x<H>.png` (iOS launch images, flat background with the icon
+centred at 120 pt) are generated from one SVG design in `tools/make-icons.mjs`.
+Do not edit the PNGs by hand. To regenerate, after changing the design or
+after the front end adds sizes to `web/splash-sizes.json`:
+
+```bash
+mkdir -p /tmp/pw && docker run --rm --ipc=host -m 2g -v "$PWD":/hub -v /tmp/pw:/pw -w /pw \
+  mcr.microsoft.com/playwright:v1.66.1-noble sh -c \
+  "npm init -y >/dev/null && npm i --no-audit --no-fund @playwright/test@1.66.1 >/dev/null && \
+   cd /hub && NODE_PATH=/pw/node_modules node tools/make-icons.mjs"
+```
+
+Run it from `services/hub`; the files are written as root, so `chown` them
+back afterwards.
+
 ## Tests
 
 ```bash
 npm ci
-npm test                    # unit tests: policy, glance maths, Docker guard
+npm test                    # unit tests: policy, routing (starts the server), glance maths, Docker guard
 npm run build && npm run e2e   # the device matrix
 ```
 
@@ -161,7 +196,10 @@ The e2e run covers 12 device profiles (small phone to MacBook and the wall
 panel's 1280x800), three browser engines, and every grid state. Per view and
 per device it checks: no sideways scrolling, tap targets of at least 44 px,
 accessibility (axe), and a screenshot compared with the baseline in
-`test/__screenshots__/`. Baselines are made in the same Playwright container
+`test/__screenshots__/`. It also checks the tab bar (phone) and sidebar
+(wide), both colour schemes, the install files (manifest, icons, splash
+screens, from both listeners), offline start and the glance-only public
+listener. Baselines are made in the same Playwright container
 image CI uses, so they match:
 
 ```bash

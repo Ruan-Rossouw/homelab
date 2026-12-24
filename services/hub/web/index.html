@@ -3,22 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1f3a">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Home">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="/splash/750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1488x2266.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1668x2224.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="/splash/2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <link rel="stylesheet" href="/app.css">
-<title>Home power</title>
+<title>Home</title>
 </head>
-<body class="unknown">
-<main id="app">
-  <div role="status" aria-live="polite"><div class="top"><h1 class="title" id="title">Checking…</h1><div class="since" id="since"></div></div>
-  <div id="body"></div></div>
-  <div class="banner" id="stale" hidden>Can't reach the house right now. Showing the last thing we knew.</div>
-  <div class="foot"><span id="updated"></span><span id="name">Home</span></div>
+<body>
+<div id="bg" aria-hidden="true"></div>
+
+<nav id="tabbar" class="tabbar" aria-label="Main" hidden>
+  <div class="side-title" aria-hidden="true">Home</div>
+    <a class="tab" href="#home" data-tab="home" id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.2 12 3.8l9 7.4v8.3a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H4.5A1.5 1.5 0 0 1 3 19.5z"/></svg><span>Home</span></a>
+    <a class="tab" href="#house" data-tab="house" id="tab-house"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.2 2.8 4.6 13.6h6.6l-.9 7.6 8.9-11h-6.6z"/></svg><span>House</span></a>
+    <a class="tab" href="#machines" data-tab="machines" id="tab-machines"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3.5" width="18" height="7.5" rx="2.2"/><rect x="3" y="13" width="18" height="7.5" rx="2.2"/><circle class="dot-i" cx="7" cy="7.25" r="1" /><circle class="dot-i" cx="7" cy="16.75" r="1"/></svg><span>Machines</span></a>
+</nav>
+
+<header id="navbar" class="navbar">
+  <div class="nb-title" id="nb-title" aria-hidden="true">Home</div>
+  <button type="button" class="nb-btn" id="logout" hidden>Lock</button>
+</header>
+
+<div id="ptr" class="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></div>
+
+<main id="main" class="content">
+  <section class="screen" id="screen-home" aria-labelledby="lt-home">
+    <h1 class="lt" id="lt-home">Home</h1>
+    <div class="home-grid" id="home-grid">
+      <div class="banner stale" id="stale" role="status" hidden>Can't reach the house right now. Showing the last thing we knew.</div>
+      <div class="hero" id="hero" role="status" aria-live="polite">
+        <div class="hero-top"><span class="kicker">Grid</span><span class="hero-ico" id="hero-icon" aria-hidden="true"></span></div>
+        <div class="hero-main"><h2 class="hero-title" id="title">Checking…</h2><div class="since" id="since"></div></div>
+      </div>
+      <div id="body" class="body"></div>
+      <div class="foot"><span id="updated"></span></div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-house" aria-labelledby="lt-house" hidden>
+    <h1 class="lt" id="lt-house">House</h1>
+    <div id="auth-house"></div>
+    <div id="house-body"></div>
+  </section>
+
+  <section class="screen" id="screen-machines" aria-labelledby="lt-machines" hidden>
+    <h1 class="lt" id="lt-machines">Machines</h1>
+    <div id="auth-machines"></div>
+    <div id="mach-wrap" hidden>
+      <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <input id="search" type="search" placeholder="Search containers" aria-label="Search containers" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" class="f"/><path d="m9 9 6 6m0-6-6 6"/></svg></button>
+      </div>
+      <div id="mach-body"></div>
+    </div>
+  </section>
 </main>
-<script src="/glance.js"></script>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="modal" class="modal" hidden>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></div>
+  <div class="alert" id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-msg" hidden></div>
+</div>
+
+<noscript><p style="padding:20px">The Home app needs JavaScript.</p></noscript>
+<script src="/app.js"></script>
 </body>
 </html>
