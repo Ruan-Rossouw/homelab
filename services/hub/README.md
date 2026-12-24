@@ -120,6 +120,7 @@ same limits as on the LAN (start, stop, restart only; `PROTECTED_CONTAINERS`
 cannot be stopped) and are logged with the listener they came through.
 
 Things to know:
+
 - The lockout after five wrong tokens is per source address. Behind Pangolin
   every visitor arrives from Newt's address, so five wrong tries lock the
   admin out for everyone for five minutes. Acceptable for one admin.
