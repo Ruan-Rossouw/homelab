@@ -22,6 +22,7 @@ friend's browser ──HTTPS──▶ VPS (Traefik + Pangolin login)
 | Container | Job |
 |---|---|
 | `pangolin` | The dashboard, the API, and the database of sites, resources and users |
+| `geoipupdate` | Downloads MaxMind's country database and refreshes it every 72 hours |
 | `gerbil` | Manages the WireGuard tunnel to each Newt. Owns the published ports |
 | `traefik` | Terminates HTTPS, gets Let's Encrypt certificates, applies the login (Badger plugin) |
 | `crowdsec` | Stage 2 only: blocks known-bad addresses and brute-forcing |
@@ -37,7 +38,7 @@ listed under [Where This Differs From the Installer](#where-this-differs-from-th
 
 | File | Purpose |
 |---|---|
-| `compose.yml` | Pangolin, Gerbil and Traefik |
+| `compose.yml` | Pangolin, Gerbil, Traefik and geoipupdate |
 | `compose.crowdsec.yml` | Stage 2 overlay that adds CrowdSec |
 | `config/*.tpl`, `config/traefik/*.tpl` | Config templates. `__DOMAIN__`-style placeholders are filled in on the VPS |
 | `config/crowdsec/` | CrowdSec's acquisition and remediation files, seeded once |
@@ -53,6 +54,8 @@ The rendered files hold the CrowdSec key, so they live only in
 - **`SERVER_SECRET`**: signs Pangolin's sessions. Generate with
   `openssl rand -hex 32`. Pangolin reads it from the environment, so it is not
   in `config.yml`.
+- **`MAXMIND_ACCOUNT_ID` and `MAXMIND_LICENSE_KEY`**: download the country
+  database. See [Country Database](#country-database).
 - **`CROWDSEC_BOUNCER_KEY`**: lets the Traefik plugin ask CrowdSec for
   decisions. Created in stage 2.
 
@@ -69,10 +72,10 @@ Prerequisites on the VPS are in [`docs/vps.md`](../../docs/vps.md). Then:
 
 ```bash
 cd /DATA/Infrastructure/homelab/services/pangolin
-cp .env.example .env        # fill in the domain, email and SERVER_SECRET
+cp .env.example .env        # domain, email, SERVER_SECRET, MaxMind ID and key
 ./render-config.sh
 docker compose up -d
-docker compose ps           # all three healthy
+docker compose ps           # pangolin and geoipupdate healthy, all four up
 ```
 
 1. Open `https://<DASHBOARD_DOMAIN>/auth/initial-setup` (the first start
@@ -85,6 +88,34 @@ docker compose ps           # all three healthy
 Pangolin's first certificate for the dashboard can take a minute. If Traefik
 logs ACME errors, check that port 80 reaches the VPS and the DNS record
 resolves to its address.
+
+## Country Database
+
+Pangolin can't tell where a request came from without a GeoIP database. With
+it, the analytics page shows requests by country and resource rules can allow
+or block countries.
+
+1. Create a free [GeoLite2 account](https://www.maxmind.com/en/geolite2/signup)
+   and generate a license key under **Manage license keys**. The key is shown
+   once. Store it in the password manager.
+2. Put the account ID and key in `.env` as `MAXMIND_ACCOUNT_ID` and
+   `MAXMIND_LICENSE_KEY`. Until they are set, `render-config.sh` and
+   `docker compose` stop with an error.
+3. Apply it:
+
+```bash
+cd /DATA/Infrastructure/homelab/services/pangolin
+./render-config.sh              # add --crowdsec after stage 2
+docker compose up -d            # add -f compose.yml -f compose.crowdsec.yml after stage 2
+docker compose restart pangolin # loads the new config.yml
+```
+
+The database is written to `/DATA/AppData/pangolin/config/GeoLite2/`. It is not
+backed up, because it downloads again. Requests made before this was set up are
+not expected to gain a country, and private addresses have none.
+
+Pangolin reads the file when it starts, so a refreshed database takes effect at
+its next restart.
 
 ## Stage 2: CrowdSec
 

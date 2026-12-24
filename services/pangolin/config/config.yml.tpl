@@ -17,6 +17,9 @@ domains:
     base_domain: "__BASE_DOMAIN__"
 
 server:
+  # Written by the geoipupdate container. Gives analytics a country per request
+  # and makes country rules available.
+  maxmind_db_path: "./config/GeoLite2/GeoLite2-Country.mmdb"
   cors:
     origins: ["https://__DASHBOARD_DOMAIN__"]
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]

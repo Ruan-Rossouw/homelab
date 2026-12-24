@@ -48,6 +48,10 @@ require() {
 require BASE_DOMAIN '^[a-z0-9.-]+$'
 require DASHBOARD_DOMAIN '^[a-z0-9.-]+$'
 require LETSENCRYPT_EMAIL '^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$'
+# Not put into any file here, but without them there is no country database, and
+# Pangolin won't start with a config that points at a missing one.
+require MAXMIND_ACCOUNT_ID '^[0-9]+$'
+require MAXMIND_LICENSE_KEY '^[A-Za-z0-9_]+$'
 if [ "$MODE" = crowdsec ]; then
   require CROWDSEC_BOUNCER_KEY '^[A-Za-z0-9+/=_-]+$'
 fi
