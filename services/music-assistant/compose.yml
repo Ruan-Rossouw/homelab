@@ -1,6 +1,6 @@
 services:
   music-assistant:
-    image: ghcr.io/music-assistant/server:2.11.1
+    image: ghcr.io/music-assistant/server:2.11.2
     container_name: music-assistant
     # Host networking is needed: AirPlay players (HomePod, Apple TV) are found
     # with mDNS multicast, which doesn't cross a bridge network, and the
