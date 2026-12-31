@@ -203,14 +203,33 @@ A backup nobody has restored is a hope. This turns the hope into a number.
   healthchecks.io speaks. The Dell's own services can't alert by themselves.
 - **No power-cut protection.** Both machines rely on laptop batteries; the Dell
   shuts down cleanly at 20%. A UPS is still on the list.
-- **The Mac's power key shuts it down** at a short press. Set
-  `HandlePowerKey=ignore` (see the 2026-12-21 note below).
+- **After a long power cut** it is not confirmed that either laptop starts
+  again by itself when the power returns.
 - **ntfy topic is a public name.** Anyone who learns it can read or send
   alerts. Replacing it is deferred.
 - **No log search.** Logs are in `journalctl` and `docker logs` on each machine.
 - **The VPS is checked once a night**, not every minute, apart from Uptime Kuma
   watching the public sites. An outage of the public sites is caught within a
   minute; a full disk or a stopped CrowdSec by the next morning.
+
+## Network Watchdog
+
+On 24 December 2026 the Mac's USB Ethernet adapter stopped sending
+(`r8152 ... Tx status -71`). The Mac kept running with the lid closed, off the
+network, until 31 December. Every backup in between failed, and because the
+power key was ignored it looked dead.
+
+| Where | What | When |
+|---|---|---|
+| Mac, `scripts/net-watchdog/` | Resets the USB adapter | 3 minutes without the router and the Dell, then every 5 |
+| Mac | Restarts itself | 10 minutes, on mains only, at most once an hour and 3 times a day |
+| Dell, `scripts/peer-watch/` | ntfy "Mac is unreachable", and "Mac is back" | After about 10 minutes |
+
+Install: `sudo bash scripts/install-monitoring-mac.sh` on the Mac and
+`sudo bash scripts/install-peer-watch-dell.sh` on the Dell. Test the watchdog
+without touching anything: `bash scripts/net-watchdog/test.sh`. Its actions are
+in `journalctl -u homelab-net-watchdog`. Before unplugging the Mac's network on
+purpose, stop `homelab-net-watchdog.timer`.
 
 ## 2026-12-21: The Mac Powered Off
 
@@ -220,10 +239,10 @@ someone pressed the laptop's power key. Fix, once:
 
 ```bash
 sudo mkdir -p /etc/systemd/logind.conf.d
-printf '[Login]\nHandlePowerKey=ignore\nHandlePowerKeyLongPress=ignore\n' | sudo tee /etc/systemd/logind.conf.d/power-key.conf
+printf '[Login]\nHandlePowerKey=ignore\nHandlePowerKeyLongPress=poweroff\n' | sudo tee /etc/systemd/logind.conf.d/power-key.conf
 sudo systemctl kill -s HUP systemd-logind
 ```
 
-That makes a short or long press do nothing. The hardware's forced power-off
-(holding the key about 5 seconds) still works. The new "Machine Restarted"
+That makes a short press do nothing and a long press a clean stop. The
+hardware's forced power-off (holding the key longer) still works. The new "Machine Restarted"
 alert and the morning digest would have shown the event within minutes.

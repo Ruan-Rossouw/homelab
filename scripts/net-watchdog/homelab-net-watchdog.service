@@ -1,0 +1,7 @@
+[Unit]
+Description=Reset the network adapter, then restart, if the network is gone
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /DATA/Infrastructure/homelab/scripts/net-watchdog/net-watchdog.sh
+TimeoutStartSec=2min
