@@ -11,6 +11,7 @@ export const CONTROLS = "/api/controls";
 export const controls = () => use(CONTROLS, 14000);
 export const busy = new Set();
 const pending = new Set(); // what is in flight, by control
+const later = new Map(); // the newest value waiting for its turn, by control
 let minutes = 45;
 
 async function run(key, change, path, body, done) {
@@ -27,6 +28,8 @@ async function run(key, change, path, body, done) {
   } finally {
     pending.delete(key);
     refresh((k) => k === "none");
+    const next = later.get(key);
+    if (next) { later.delete(key); next(); }
     setTimeout(() => refresh((k) => k === CONTROLS || k.startsWith("/api/items/") || k === "/api/geyser" || k === "/api/today"), 900);
   }
 }
@@ -97,4 +100,9 @@ export const actions = {
     return confirmBox(`Turn off ${name}?`, "It will stop running until you turn it on again.", "Turn off", go, true);
   },
 };
-export const volume = (player, v) => run(`music:${player}`, (d) => { d.music.find((p) => p.id === player).volume = v; }, "/api/controls/music", { player, action: "volume", volume: v });
+// Its own queue: a slider moved while something is sending is sent next, not lost.
+export function volume(player, v) {
+  const key = `volume:${player}`;
+  if (pending.has(key)) return later.set(key, () => volume(player, v));
+  return run(key, (d) => { d.music.find((p) => p.id === player).volume = v; }, "/api/controls/music", { player, action: "volume", volume: v });
+}
