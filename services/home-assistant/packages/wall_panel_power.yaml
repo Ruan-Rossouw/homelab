@@ -248,3 +248,27 @@ automation:
         data:
           command: "su -c 'sh /data/local/wp-firewall.sh'"
         continue_on_error: true
+
+  # After a power cut the frame boots with the wrong clock (1 January) until it
+  # has synced. The page then fails the certificate date check, and the app does
+  # not retry that kind of error, so the screen stays black. Restart the app
+  # once the frame has been reachable for a while.
+  - id: wall_panel_reload
+    alias: Wall panel reload after reconnect
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: media_player.wall_panel_adb
+        from: unavailable
+      - trigger: homeassistant
+        event: start
+    actions:
+      - delay: "00:02:00"
+      - action: androidtv.adb_command
+        target:
+          entity_id: media_player.wall_panel_adb
+        data:
+          command: >-
+            am force-stop com.local.kiosk;
+            am start -n com.local.kiosk/.KioskActivity
+        continue_on_error: true
