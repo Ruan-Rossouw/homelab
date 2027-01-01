@@ -3,8 +3,11 @@
 import { esc } from "../core/dom.js";
 import { icon, chev } from "../core/icons.js";
 
-const inner = ({ icon: ic, lead, title, sub, extra = "", val, valsub }) =>
-  `${lead || (ic ? `<span class="tile-ic">${icon(ic)}</span>` : "")}<span class="t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${extra}${val !== undefined && val !== null ? `<span class="v">${esc(val)}${valsub ? `<small>${esc(valsub)}</small>` : ""}</span>` : ""}`;
+// An icon takes the colour its subject has in the charts. `tone` overrides it;
+// "" leaves it plain.
+const TONES = { bolt: "grid", plug: "grid", batt: "batt", flame: "geyser", home: "load", coin: "money" };
+const inner = ({ icon: ic, tone = TONES[ic], lead, title, sub, extra = "", val, valsub }) =>
+  `${lead || (ic ? `<span class="tile-ic${tone ? ` tone-${tone}` : ""}">${icon(ic)}</span>` : "")}<span class="t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${extra}${val !== undefined && val !== null ? `<span class="v">${esc(val)}${valsub ? `<small>${esc(valsub)}</small>` : ""}</span>` : ""}`;
 // A chevron always means more data; a row with nowhere to go has none.
 export const row = (o) => `<li${o.key ? ` data-key="${esc(o.key)}"` : ""}>${o.to ? `<a class="row" href="${o.to}">${inner(o)}${chev}</a>` : `<div class="row">${inner(o)}</div>`}${o.after || ""}</li>`;
 // A row that opens something and also has a control beside it.
@@ -15,7 +18,7 @@ export const card = (title, body, { to, more = "All", cls = "" } = {}) =>
 export const tag = (cls, ic, text) => `<span class="tag ${cls}">${ic ? icon(ic) : ""}${esc(text)}</span>`;
 // pct: change against `label`; worse: true when more is bad, false when more is good.
 export function delta(pct, label, worse) {
-  if (pct === null || pct === undefined) return tag("", "", "No earlier data");
+  if (pct === null || pct === undefined) return tag("", "", "No comparison yet");
   const p = Math.round(pct);
   if (!p) return tag("", "", `Same as ${label}`);
   const cls = worse === undefined || worse === null ? "" : p > 0 === worse ? "warn" : "good";

@@ -15,9 +15,11 @@ export function sheet(markup, { onClick } = {}) {
   return d;
 }
 export const closeDialogs = () => document.querySelectorAll("dialog").forEach((d) => (d.close ? d.close() : d.remove()));
+let answered = 0;
+document.addEventListener("click", (e) => { if (e.detail > 1 && Date.now() - answered < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
 export function confirmBox(title, message, ok, onOk, destructive = false) {
   const d = sheet(`<h2 id="dlg-title">${esc(title)}</h2><p>${esc(message)}</p><div class="tools end"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn ${destructive ? "danger" : "primary"}" data-ok>${esc(ok)}</button></div>`, {
-    onClick: (e) => { if (e.target.closest("[data-ok]")) { d.close(); onOk(); } },
+    onClick: (e) => { if (e.target.closest("[data-ok]")) { answered = Date.now(); d.close(); onOk(); } },
   });
   d.setAttribute("aria-labelledby", "dlg-title");
 }

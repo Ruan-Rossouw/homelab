@@ -7,6 +7,7 @@
  --c-grid:#2a55d4;--c-batt:#00876c;--c-geyser:#d1560a;--c-load:#b4307e;--c-money:#2a55d4;--c-sys:#2a55d4;
  --good:#0b7a4b;--warn:#8a5a00;--bad:#b3261e;--good-soft:#ddf2e8;--warn-soft:#fbeecb;--bad-soft:#fbe2df;
  --cut:#ffb23e;--live:#4fd8a6;
+ --t-grid:#2a55d4;--t-batt:#00735a;--t-geyser:#a84300;--t-load:#a0286f;
  --h0:#e3e8fb;--h1:#b9c5f3;--h2:#8399e8;--h3:#4f6cdb;--h4:#2740c9;
  --r1:8px;--r2:14px;--r3:22px;--ease:cubic-bezier(.2,.8,.2,1);
  color-scheme:light;
@@ -18,6 +19,7 @@
  --deck:#16294a;--deck2:#22385f;
  --c-grid:#5b82f0;--c-batt:#17a384;--c-geyser:#e06a22;--c-load:#d4589e;--c-money:#5b82f0;--c-sys:#5b82f0;
  --good:#4fd8a6;--warn:#f2c14e;--bad:#ff8a80;--good-soft:#0f3328;--warn-soft:#382b0b;--bad-soft:#3d1a1b;
+ --t-grid:#8fa2ff;--t-batt:#4fd8a6;--t-geyser:#ff9a5c;--t-load:#ee8fc0;
  --h0:#182342;--h1:#24376f;--h2:#35509f;--h3:#5878d6;--h4:#9db0ff;color-scheme:dark;}}
 :root[data-theme=dark]{
  --bg:#070d18;--card:#111b2b;--sunk:#0c1523;--line:#27354c;--grid:#1e2a3f;
@@ -26,6 +28,7 @@
  --deck:#16294a;--deck2:#22385f;
  --c-grid:#5b82f0;--c-batt:#17a384;--c-geyser:#e06a22;--c-load:#d4589e;--c-money:#5b82f0;--c-sys:#5b82f0;
  --good:#4fd8a6;--warn:#f2c14e;--bad:#ff8a80;--good-soft:#0f3328;--warn-soft:#382b0b;--bad-soft:#3d1a1b;
+ --t-grid:#8fa2ff;--t-batt:#4fd8a6;--t-geyser:#ff9a5c;--t-load:#ee8fc0;
  --h0:#182342;--h1:#24376f;--h2:#35509f;--h3:#5878d6;--h4:#9db0ff;color-scheme:dark;}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -348,3 +351,25 @@ noscript p{padding:20px}
 }
 @media (min-width:1280px){nav.tabs.solo{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* ---- colour ----
+   A subject keeps the colour it has in the charts: on its icon, its card's
+   heading and link, and its detail screen. Always beside a name, never instead
+   of one; amber is still only a power cut. --tc marks, --tt is for text. */
+.tone-grid{--tc:var(--c-grid);--tt:var(--t-grid)}
+.tone-batt{--tc:var(--c-batt);--tt:var(--t-batt)}
+.tone-geyser{--tc:var(--c-geyser);--tt:var(--t-geyser)}
+.tone-load{--tc:var(--c-load);--tt:var(--t-load)}
+.tone-money{--tc:var(--c-money);--tt:var(--t-grid)}
+.tone-sys{--tc:var(--c-sys);--tt:var(--t-grid)}
+.tile-ic[class*=tone-]{color:var(--tc);background:var(--sunk);background:color-mix(in srgb,var(--tc) 13%,var(--card))}
+.card[class*=tone-]>.head h2::before{content:"";display:inline-block;width:4px;height:15px;border-radius:2px;background:var(--tc);margin-right:8px;vertical-align:-2px}
+.card[class*=tone-]>a.head>span,.card[class*=tone-] .head a{color:var(--tt)}
+.wrap[class*=tone-]>.value::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--tc);margin-bottom:6px}
+.wrap[class*=tone-]>.value .n em{color:var(--tt)}
+/* Today's four tiles, on the navy panel: a line along the top. Not during a cut. */
+.deck:not(.cut) .flow a[class*=tone-]{box-shadow:inset 0 3px 0 var(--tc)}
+.deck .flow .tone-grid{--tc:#6f92f5}.deck .flow .tone-load{--tc:#e46cac}.deck .flow .tone-geyser{--tc:#f07a30}.deck .flow .tone-batt{--tc:#22b896}
+
+/* the slide-in must not make the page scroll sideways */
+.pane.detail{overflow-x:clip}

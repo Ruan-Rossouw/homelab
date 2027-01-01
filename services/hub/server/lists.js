@@ -68,10 +68,10 @@ export class Lists {
   constructor({ ha }) { this.ha = ha; }
   async get() {
     const lists = await Promise.all(LIST_ENTITIES.filter((id) => this.ha.states[id]).map(async (id) => {
-      let items = [];
-      try { items = mapItems((await this.ha.callWS({ type: "todo/item/list", entity_id: id })).items); } catch { /* a list that will not load shows empty */ }
+      let items = []; let error = false;
+      try { items = mapItems((await this.ha.callWS({ type: "todo/item/list", entity_id: id })).items); } catch { error = true; }
       const name = (this.ha.states[id].attributes.friendly_name || id).replace(/[^\p{L}\p{N} '’-]+/gu, "").trim() || id;
-      return { id, name, items };
+      return error ? { id, name, items, error } : { id, name, items };
     }));
     return { lists };
   }

@@ -35,12 +35,12 @@ async function run(key, change, path, body, done, refused) {
   }
 }
 
-const powered = () => peek("/api/today")?.geyser?.hasPower !== false;
+const powered = () => use("/api/today").data?.geyser?.hasPower !== false;
 export function geyserRow(c, { to = link("control", "geyser"), next } = {}) {
   const g = c?.geyser;
   if (!g) return splitRow({ key: "geyser", to, icon: "flame", title: "Geyser", sub: "Loading…" }, "");
   const noPower = !powered();
-  const sub = !g.available ? "Not available right now" : noPower ? "No power: own grid feed" : g.on ? `Heating${g.powerW > 100 ? `, ${num(g.powerW / 1000, 1)} kW` : ""}` : `Off${next ? ` · next ${next}` : ""}`;
+  const sub = !g.available ? "Not available right now" : noPower ? "No power: own grid feed" : g.on ? (g.powerW > 100 ? `Heating, ${num(g.powerW / 1000, 1)} kW` : "On, not heating") : `Off${next ? ` · next ${next}` : ""}`;
   return splitRow({ key: "geyser", to, icon: "flame", title: "Geyser", sub }, toggle(g.on, "Geyser", "geyser", { disabled: !g.available || (noPower && !g.on) || pending.has("geyser") }));
 }
 

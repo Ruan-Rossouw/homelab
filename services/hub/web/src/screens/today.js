@@ -40,7 +40,7 @@ export function today() {
     return { title: "Today", crumb: dayLong(Date.now()), body: e.error && g ? staleBanner() + deck({ glance: g }) : pending(e, "/api/today") };
   }
   remember(d.glance);
-  let body = e.error || d.glance.stale ? staleBanner() : "";
+  let body = e.error ? staleBanner() : d.glance.stale ? '<div class="wide banner" id="stale">The inverter is not reporting the grid, so the answer below may be out of date.</div>' : "";
   body += deck(d, { full: true });
   body += missing(d.missing, "/api/today");
   if (d.timeline) body += tapeCard("today", d.timeline, "Last 24 hours", link("power", "day", ymd(d.t)));

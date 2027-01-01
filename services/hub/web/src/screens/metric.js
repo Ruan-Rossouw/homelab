@@ -16,6 +16,7 @@ const RELATED = {
 };
 const NAMES = { total: "Total cost", cost: "House feed cost", gcost: "Geyser cost", kwh: "Grid energy", import: "House feed energy", gkwh: "Geyser energy", charge: "Battery charged", discharge: "Battery discharged", soc: "Battery charge", temp: "Battery temperature", battw: "Battery power", load: "House load", gridw: "Grid power", volts: "Grid voltage", geyser: "Geyser power", invtemp: "Inverter temperature", tariff: "Tariff block", runtime: "Runtime what-if", inverter: "Inverter health", grid: "Power cuts" };
 export const colorOf = (id) => COLOR[id] || "sys";
+const SUBJECT = { tariff: "money", runtime: "batt", grid: "grid", inverter: "" };
 const RANGE = { "24h": "24 h", "7d": "7 days", "30d": "30 days", "90d": "90 days", "12m": "Months" };
 const LAST = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", "90d": "last 90 days", "12m": "last 12 months" };
 const BEFORE = { "24h": "the 24 h before", "7d": "the 7 days before", "30d": "the 30 days before", "90d": "the 90 days before", "12m": "the 12 months before" };
@@ -39,7 +40,7 @@ export const chartSpec = (id, d, { compare = false, label } = {}) => ({
 function span(d) {
   if (d.bucket === "month") return `${monthName(d.from).slice(0, 3)} ${new Date(d.from).getFullYear()} – ${monthName(d.to - 86400000).slice(0, 3)} ${new Date(d.to - 86400000).getFullYear()}`;
   if (d.bucket === "day") return `${dayNum(d.from)} – ${dayNum(d.to - 1)}`;
-  return d.range === "24h" ? `${dayShort(d.from)} ${clock(d.from)} – ${clock(d.to)}` : `${dayNum(d.from)} – ${dayNum(d.to)}`;
+  return d.range === "24h" ? `${dayShort(d.from)} ${clock(d.from)} – ${dayShort(d.to)} ${clock(d.to)}` : `${dayNum(d.from)} – ${dayNum(d.to)}`;
 }
 
 // The live reading, for the few series that have one: history is for charts.
@@ -69,7 +70,7 @@ export function metric(id, r, crumb) {
   if (bar) { head = s.total; label = offset ? `Total, ${span(d)}` : `Total, ${LAST[range]}`; } else if (live) { head = live.v; label = `Now, as of ${clock(live.t)}`; } else if (!offset) { head = s.latest; label = "Latest reading"; } else { head = s.avg; label = `Average, ${span(d)}`; }
   const [hv, hu] = parts(head);
   const c = d.comparison;
-  const deltaTag = !c ? "" : c.deltaPct === null ? tag("", "info", "No earlier data to compare") : delta(c.deltaPct, prevName, WORSE[id]);
+  const deltaTag = !c ? "" : c.deltaPct === null ? tag("", "info", d.previous ? "Not enough matching data to compare" : "No earlier data to compare") : delta(c.deltaPct, prevName, WORSE[id]);
   let body = value(label, hv, { unit: hu, tags: deltaTag });
 
   const hasData = d.points.some((p) => p[1] !== null);
@@ -97,14 +98,17 @@ export function metric(id, r, crumb) {
     ["Highest", fmt(s.max), at(s.maxAt)],
     ["Coverage", `${d.coverage.pct}%`, `${have} of ${d.points.length} ${d.bucket === "month" ? "months" : d.bucket === "day" ? "days" : "readings"}`],
   ], "half");
-  const rel = (RELATED[id] || []).map((x) => row({ key: x, to: ["tariff", "runtime", "inverter", "grid"].includes(x) ? itemLink(x) : link("power", x), icon: x === "tariff" ? "list" : x === "runtime" ? "clock" : x === "inverter" ? "server" : "bolt", title: NAMES[x] }));
+  const rel = (RELATED[id] || []).map((x) => row({ key: x, to: ["tariff", "runtime", "inverter", "grid"].includes(x) ? itemLink(x) : link("power", x), icon: x === "tariff" ? "list" : x === "runtime" ? "clock" : x === "inverter" ? "server" : "bolt", tone: SUBJECT[x] ?? COLOR[x], title: NAMES[x] }));
   if (rel.length) body += card("Related", rows(rel), { cls: "half" });
   if (id.includes(":")) {
     const [kind, a, b] = id.split(":");
     const owner = kind === "container" ? `container:${a}:${b}` : `${kind}:${a}`;
     body += card("Related", rows([row({ to: itemLink(owner), icon: kind === "disk" ? "disk" : kind === "container" ? "box" : "server", title: kind === "container" ? b : kind === "machine" ? a.replace(/^./, (c) => c.toUpperCase()) : "This disk", sub: `The ${kind} this belongs to` })]), { cls: "half" });
   }
-  const since = d.coverage.from ? `Data since ${dayShort(d.coverage.from)} ${new Date(d.coverage.from).getFullYear()}.` : "";
+  // Prometheus only knows where this window's data starts, which is the real
+  // start only when nothing comes before it.
+  const started = d.coverage.from && (!d.bucketMs || (!offset && !d.previous && d.coverage.from > d.from + 2 * d.bucketMs));
+  const since = started ? `Data since ${dayShort(d.coverage.from)} ${new Date(d.coverage.from).getFullYear()}.` : "";
   body += note([d.note, `From ${d.coverage.source}.`, since, d.comparison?.deltaPct !== null && d.comparison ? `Compared on the ${d.comparison.basis}.` : ""].filter(Boolean).join(" "));
   const title = id.startsWith("container:") ? `${id.split(":")[2]} ${d.label.toLowerCase()}` : id.startsWith("machine:") ? `${id.split(":")[1] === "dell" ? "Dell" : "Mac"} ${d.label}` : NAMES[id] || d.label;
   return { title, crumb, body };

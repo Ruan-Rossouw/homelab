@@ -140,7 +140,7 @@ export function draw() {
 // Hover or first tap reads a value; click, second tap or Enter opens it.
 function wire(el, c, w) {
   const tip = el.querySelector(".tip"); const x = el.querySelector(".x");
-  let cur = -1; let armed = -1;
+  let cur = -1; let armed = -1; let by = "";
   const show = (i) => {
     const p = c.pts[i]; if (!p) return;
     cur = i; x.setAttribute("x1", p.x); x.setAttribute("x2", p.x); x.setAttribute("visibility", "visible");
@@ -157,8 +157,9 @@ function wire(el, c, w) {
   };
   const open = () => { if (c.go && c.pts[cur]) { const to = c.go(c.pts[cur]); if (location.hash !== to) location.hash = to; } };
   el.onpointermove = (e) => show(near(e));
-  el.onpointerleave = (e) => { if (e.pointerType !== "touch") hide(); };
-  el.onclick = (e) => { const i = near(e); const touch = e.pointerType === "touch"; show(i); if (!touch || armed === i) open(); armed = i; };
+  el.onpointerdown = (e) => { by = e.pointerType; };
+  el.onpointerleave = (e) => { if (e.pointerType !== "touch" && by !== "touch") hide(); };
+  el.onclick = (e) => { const i = near(e); const touch = by === "touch" || e.pointerType === "touch"; show(i); if (!touch || armed === i) open(); armed = i; };
   el.onblur = hide;
   el.onkeydown = (e) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); show(Math.max(0, Math.min(c.pts.length - 1, cur < 0 ? c.pts.length - 1 : cur + (e.key === "ArrowRight" ? 1 : -1)))); } else if (e.key === "Enter") open(); else if (e.key === "Escape") hide();

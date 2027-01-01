@@ -23,6 +23,7 @@ export function triggerKind(source = "") {
   return source ? "by a change in the house" : null;
 }
 
+const STOPPED = { exited: "has stopped", dead: "has stopped", created: "has not started" };
 const fmtMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`);
 
 export class Activity {
@@ -43,7 +44,7 @@ export class Activity {
         part("jobs", this.system.jobs()),
       ]);
       const out = [];
-      const add = (t, type, title, detail, item, severity = "info", extra = {}) => out.push({ id: `${type}-${Math.floor(t / 1000)}-${item}`, t, type, title, detail, item, severity, ...extra });
+      const add = (at, type, title, detail, item, severity = "info", extra = {}, t = Math.floor(at)) => out.push({ id: `${type}-${Math.floor(t / 1000)}-${item}`, t, type, title, detail, item, severity, ...extra });
       for (const o of cuts || []) {
         add(o.start, "cut", "Power cut started", o.precision === "hour" ? "time is to the hour" : null, `outage:${o.id}`, "bad");
         if (!o.ongoing) add(o.end, "restored", "Power came back", `after ${o.precision === "hour" ? "about " : ""}${fmtMin(o.minutes)}`, `outage:${o.id}`, "good", { durationMs: o.minutes * MIN });
@@ -151,7 +152,7 @@ export class Activity {
         const item = `container:${c.host}:${c.name}`;
         if (c.health === "unhealthy") add(`unhealthy-${c.host}-${c.name}`, "bad", `${c.name} is unhealthy`, machineName(c.host), item);
         // One that ended cleanly days ago was stopped on purpose.
-        else if (c.state !== "running") add(`stopped-${c.host}-${c.name}`, /^Exited \(0\) .*(days?|weeks?|months?|years?) ago/.test(c.status) ? "info" : "warn", `${c.name} is ${c.state}`, c.status, item);
+        else if (c.state !== "running") add(`stopped-${c.host}-${c.name}`, /^Exited \(0\) .*(days?|weeks?|months?|years?) ago/.test(c.status) ? "info" : "warn", `${c.name} ${STOPPED[c.state] || `is ${c.state}`}`, c.status, item);
       }
     });
 

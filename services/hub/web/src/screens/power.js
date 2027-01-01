@@ -26,30 +26,30 @@ export function power() {
     row({ to: link("power", "grid"), icon: "plug", title: "Power cuts", sub: o ? `${num(o.stats.count)} on record${o.last ? ` · last ${dayShort(o.last.start)}` : ""}` : "History and outages", val: d ? (cut ? "Off" : d.grid.state === "on" ? "On" : "?") : "", valsub: "now" }),
     row({ to: link("power", "gridw"), icon: "bolt", title: "Grid power", sub: "House feed", val: d ? val(d.flows.gridW, "W") : "" }),
     row({ to: link("power", "volts"), icon: "bolt", title: "Grid voltage", sub: "Hourly, with lowest and highest", val: by.grid ? val(cut ? 0 : by.grid.value, "V") : "", extra: sp("grid", "grid") }),
-  ]));
+  ]), { cls: "tone-grid" });
   body += card("Battery", rows([
     row({ to: link("power", "battery"), icon: "batt", title: "Battery", sub: "Charge, health and facts", val: d ? val(d.glance.batteryPct, "%") : "", extra: sp("battery", "batt") }),
-    row({ to: link("power", "runtime"), icon: "clock", title: "Runtime", sub: "What if the load were different", val: d ? dur(d.runtime.now?.minutes) : "" }),
-    row({ to: link("power", "charge"), icon: "up", title: "Charged", sub: "Per day", val: yday ? val(yday.chargedKwh, "kWh") : "", valsub: "yesterday" }),
-    row({ to: link("power", "discharge"), icon: "down", title: "Discharged", sub: "Per day", val: yday ? val(yday.dischargedKwh, "kWh") : "", valsub: "yesterday" }),
-    row({ to: link("power", "temp"), icon: "info", title: "Temperature", sub: "Trend and 40 °C line", val: b ? val(b.now.tempC, "°C") : "" }),
+    row({ to: link("power", "runtime"), icon: "clock", tone: "batt", title: "Runtime", sub: "What if the load were different", val: d ? dur(d.runtime.now?.minutes) : "" }),
+    row({ to: link("power", "charge"), icon: "up", tone: "batt", title: "Charged", sub: "Per day", val: yday ? val(yday.chargedKwh, "kWh") : "", valsub: "yesterday" }),
+    row({ to: link("power", "discharge"), icon: "down", tone: "batt", title: "Discharged", sub: "Per day", val: yday ? val(yday.dischargedKwh, "kWh") : "", valsub: "yesterday" }),
+    row({ to: link("power", "temp"), icon: "info", tone: "batt", title: "Temperature", sub: "Trend and 40 °C line", val: b ? val(b.now.tempC, "°C") : "" }),
     row({ to: link("power", "soc"), icon: "batt", title: "Charge history", sub: "24 hours to months" }),
-    row({ to: link("power", "battw"), icon: "bolt", title: "Battery power", sub: "In and out" }),
-  ]));
+    row({ to: link("power", "battw"), icon: "bolt", tone: "batt", title: "Battery power", sub: "In and out" }),
+  ]), { cls: "tone-batt" });
   body += card("Money", rows([
     row({ to: link("power", "total"), icon: "coin", title: "Total cost", sub: "House and geyser feeds", val: d?.cost ? money(d.cost.cost) : "", valsub: "today", extra: sp("cost", "money") }),
     row({ to: link("power", "cost-month"), icon: "coin", title: "This month", sub: cost?.month.projected ? `Projected ${money(cost.month.projected.cost)} (estimate)` : "So far", val: cost ? money(cost.month.soFar.total) : "", valsub: "so far" }),
-    row({ to: link("power", "tariff"), icon: "list", title: "Tariff block", sub: cost?.tariff ? `${num(cost.tariff.leftInBlockKwh, 0)} kWh to the next block` : "Prices per block", val: cost?.tariff ? `Block ${cost.tariff.block}` : "", valsub: cost?.tariff ? `R${num(cost.tariff.rate, 2)} a kWh` : "" }),
-    row({ to: link("power", "cost"), icon: "home", title: "House feed cost", sub: "Per day and month" }),
+    row({ to: link("power", "tariff"), icon: "list", tone: "money", title: "Tariff block", sub: cost?.tariff ? `${num(cost.tariff.leftInBlockKwh, 0)} kWh to the next block` : "Prices per block", val: cost?.tariff ? `Block ${cost.tariff.block}` : "", valsub: cost?.tariff ? `R${num(cost.tariff.rate, 2)} a kWh` : "" }),
+    row({ to: link("power", "cost"), icon: "home", tone: "money", title: "House feed cost", sub: "Per day and month" }),
     row({ to: link("power", "gcost"), icon: "flame", title: "Geyser cost", sub: "Per day and month" }),
-  ]));
+  ]), { cls: "tone-money" });
   body += card("Use", rows([
     row({ to: link("power", "load"), icon: "home", title: "House load", sub: "Peaks and base load", val: d ? val(d.glance.loadW, "W") : "" }),
     row({ to: link("power", "kwh"), icon: "plug", title: "Grid energy", sub: "Both feeds" }),
     row({ to: link("power", "import"), icon: "plug", title: "House feed energy", sub: "Through the inverter", extra: sp("grid", "grid") }),
     row({ to: link("power", "gkwh"), icon: "flame", title: "Geyser energy", sub: "Separate feed", extra: sp("geyser", "geyser") }),
     row({ to: link("power", "geyser"), icon: "flame", title: "Geyser power", sub: "When it heated", val: d ? (d.geyser.hasPower === false ? "No power" : val(d.flows.geyserW, "W")) : "" }),
-  ]));
+  ]), { cls: "tone-load" });
   body += card("Equipment", rows([
     row({ to: link("power", "inverter"), icon: "server", title: "Inverter health", sub: by.inverter?.state || "Temperatures and faults", val: by.inverter ? val(by.inverter.value, "°C") : "" }),
     row({ to: link("power", "solar"), icon: "sun", title: "Solar", sub: "Production", val: by.solar ? val(by.solar.value, "kWh") : "", valsub: by.solar ? "lifetime" : "" }),
@@ -78,7 +78,7 @@ export function grid() {
     row({ to: link("power", "volts"), icon: "bolt", title: "Grid voltage", sub: "History" }),
     row({ to: link("power", "gridw"), icon: "bolt", title: "Grid power", sub: "History" }),
   ]), { cls: "wide" });
-  body += note([o.note, o.gaps?.length ? `Data is missing for ${o.gaps.slice(-4).map((g) => (ymd(g.from) === ymd(g.to) ? dayShort(g.from) : `${dayNum(g.from)} to ${dayNum(g.to)}`)).join(", ")}.` : ""].filter(Boolean).join(" "));
+  body += note([o.note, o.gaps?.length ? `Data is missing for ${o.gaps.length > 4 ? `${o.gaps.length} spells, most recently ` : ""}${o.gaps.slice(-4).map((g) => (ymd(g.from) === ymd(g.to) ? dayShort(g.from) : `${dayNum(g.from)} to ${dayNum(g.to)}`)).join(", ")}.` : ""].filter(Boolean).join(" "));
   return { title: "Grid and power cuts", crumb: "Power", body };
 }
 
@@ -112,11 +112,11 @@ export function battery() {
   }
   body += card("More", rows([
     row({ to: link("power", "soc"), icon: "batt", title: "Charge history", sub: "24 hours to months" }),
-    row({ to: link("power", "charge"), icon: "up", title: "Charged per day" }),
-    row({ to: link("power", "discharge"), icon: "down", title: "Discharged per day" }),
-    row({ to: link("power", "temp"), icon: "info", title: "Temperature" }),
-    row({ to: link("power", "battw"), icon: "bolt", title: "Power in and out" }),
-    row({ to: link("power", "runtime"), icon: "clock", title: "Runtime what-if" }),
+    row({ to: link("power", "charge"), icon: "up", tone: "batt", title: "Charged per day" }),
+    row({ to: link("power", "discharge"), icon: "down", tone: "batt", title: "Discharged per day" }),
+    row({ to: link("power", "temp"), icon: "info", tone: "batt", title: "Temperature" }),
+    row({ to: link("power", "battw"), icon: "bolt", tone: "batt", title: "Power in and out" }),
+    row({ to: link("power", "runtime"), icon: "clock", tone: "batt", title: "Runtime what-if" }),
   ]), { cls: "half" });
   body += kpis([
     [`Cycles, ${b.cycles.days} days`, num(b.cycles.value), "full-cycle equivalent", link("power", "discharge")],
@@ -173,6 +173,7 @@ export function costMonth() {
 
 export function day({ args }) {
   const date = parseYmd(args[0]) !== null ? args[0] : ymd(Date.now());
+  if (date > ymd(Date.now())) return { title: dayShort(parseYmd(date)), crumb: "One day", body: empty("That day has not happened yet.") };
   const path = `/api/day/${date}`; const e = use(path); const d = e.data;
   const t = parseYmd(date);
   if (!d) return { title: dayShort(t), crumb: "One day", body: pending(e, path) };
@@ -190,7 +191,7 @@ export function day({ args }) {
       ["Geyser", val(k.geyserKwh, "kWh"), money(k.geyserCost), link("power", "gkwh")],
       ["Lowest battery", val(k.batteryLowPct, "%"), k.batteryLowAt ? `at ${clock(k.batteryLowAt)}` : "", link("power", "soc")],
       ["Peak load", peak ? val(peak[1], "W") : "–", peak ? `at ${clock(peak[0])}` : "", link("power", "load")],
-      ["Without power", k.cutMinutes === null ? "–" : k.cutMinutes ? dur(k.cutMinutes) : "None", cut ? `from ${clock(cut.from)}` : "", link("power", "grid")],
+      ["Without power", k.cutMinutes === null || d.coveredPct === 0 ? "–" : k.cutMinutes ? dur(k.cutMinutes) : "None", cut ? `from ${clock(cut.from)}` : "", link("power", "grid")],
     ]);
   }
   if (d.coveredPct !== null && d.coveredPct < 95) body += note(`Data covers ${d.coveredPct}% of this day.`);

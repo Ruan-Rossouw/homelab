@@ -38,5 +38,7 @@ function node(a, b) {
     return;
   }
   if (a.hasAttribute("data-static")) return;
+  const slider = a.nodeName === "OUTPUT" && a.previousElementSibling;
+  if (slider && slider.type === "range") { a.textContent = `${slider.value}%`; return; }
   children(a, b);
 }

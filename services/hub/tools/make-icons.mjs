@@ -12,18 +12,22 @@ let chromium;
 try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require("@playwright/test")); }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "web");
-const NAVY = "#0b1f3a", TEAL = "#1b5a73";
+const TOP = "#1b2f50", BOTTOM = "#0b1628", INK = "#0f1f38";
 
-// The glyph is drawn on a 1024 grid, centred, inside the middle ~55%, so it
-// also fits the maskable safe zone (centre 80% circle) without rescaling.
+// A house that is also a battery gauge (white roof, three charge bands) with a
+// bolt cut through it, on a 1024 grid.
 const glyph = `
-  <path d="M236 524 512 276 788 524 M300 472 V756 H724 V472" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
-  <path transform="translate(0 -30)" d="M548 456 438 612H506L474 746 590 570H520Z" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>`;
-const defs = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${NAVY}"/><stop offset="1" stop-color="${TEAL}"/></linearGradient></defs>`;
+  <clipPath id="h"><path d="M512 176 850 452a40 40 0 0 1 14 31V792a56 56 0 0 1-56 56H216a56 56 0 0 1-56-56V483a40 40 0 0 1 14-31Z"/></clipPath>
+  <g clip-path="url(#h)"><path fill="#eef3fb" d="M160 170h704v270H160z"/><path fill="#4fd6a4" d="M160 456h704v120H160z"/><path fill="#34c08d" d="M160 592h704v120H160z"/><path fill="#1fa878" d="M160 728h704v124H160z"/></g>
+  <path d="M560 330 372 600h124l-40 190 196-282H524Z" fill="${INK}" stroke="${INK}" stroke-width="28" stroke-linejoin="round"/>`;
+const defs = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${TOP}"/><stop offset="1" stop-color="${BOTTOM}"/></linearGradient></defs>`;
+const svg = (body, rx = 0) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}<rect width="1024" height="1024"${rx ? ` rx="${rx}"` : ""} fill="url(#g)"/>${body}</svg>`;
 // iOS icons: full square, opaque, no rounding (iOS masks it).
-const squareSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}<rect width="1024" height="1024" fill="url(#g)"/>${glyph}</svg>`;
+const squareSvg = svg(glyph);
 // Standalone favicon: rounded corners are fine.
-const roundedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${defs}<rect width="1024" height="1024" rx="224" fill="url(#g)"/>${glyph}</svg>`;
+const roundedSvg = svg(glyph, 224);
+// Maskable: shrunk so the house stays inside the safe zone (centre 80% circle).
+const maskableSvg = svg(`<g transform="translate(512 512) scale(.8) translate(-512 -512)">${glyph}</g>`);
 
 const ICONS = { "apple-touch-icon": 180, "apple-touch-icon-152": 152, "apple-touch-icon-167": 167, "apple-touch-icon-120": 120, "icon-192": 192, "icon-512": 512, "icon-maskable-512": 512, "favicon-32": 32 };
 
@@ -55,7 +59,7 @@ mkdirSync(join(root, "splash"), { recursive: true });
 writeFileSync(join(root, "icon.svg"), roundedSvg + "\n");
 
 for (const [name, n] of Object.entries(ICONS)) {
-  await shot(n, n, name === "favicon-32" ? img(roundedSvg, n) : img(squareSvg, n), join(root, "icons", `${name}.png`));
+  await shot(n, n, name === "favicon-32" ? img(roundedSvg, n) : img(name === "icon-maskable-512" ? maskableSvg : squareSvg, n), join(root, "icons", `${name}.png`));
 }
 
 // Splash: flat background (a gradient makes the PNGs huge), the icon (rounded like on the home screen) at ~120 pt (= 120 * scale px, 3x for phones, 2x for iPads).

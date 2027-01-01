@@ -35,12 +35,12 @@ export function deck(d, { full = false, links = true } = {}) {
     const f = d.flows;
     const signed = f.batteryW === null ? "–" : `${f.batteryW < 0 ? "+" : f.batteryW > 0 ? "−" : ""}${num(Math.abs(f.batteryW), 0)}`;
     const tiles = [
-      [link("power", "gridw"), "Grid", cut ? "0" : num(f.gridW, 0), "W"],
-      [link("power", "load"), "House", num(f.loadW, 0), "W"],
-      [link("control", "geyser"), "Geyser", d.geyser?.hasPower === false ? "No power" : num(f.geyserW, 0), d.geyser?.hasPower === false ? "" : "W"],
-      [link("power", "soc"), "Battery", signed, "W"],
+      [link("power", "gridw"), "Grid", cut ? "0" : num(f.gridW, 0), "W", "grid"],
+      [link("power", "load"), "House", num(f.loadW, 0), "W", "load"],
+      [link("control", "geyser"), "Geyser", d.geyser?.hasPower === false ? "No power" : num(f.geyserW, 0), d.geyser?.hasPower === false ? "" : "W", "geyser"],
+      [link("power", "soc"), "Battery", signed, "W", "batt"],
     ];
-    out += `<div class="flow">${tiles.map(([to, n, v, u]) => `<a href="${to}"><small>${n} ›</small><b class="${u ? "" : "words"}">${esc(v)}<em>${u}</em></b></a>`).join("")}</div>`;
+    out += `<div class="flow">${tiles.map(([to, n, v, u, tone]) => `<a class="tone-${tone}" href="${to}"><small>${n} ›</small><b class="${u ? "" : "words"}">${esc(v)}<em>${u}</em></b></a>`).join("")}</div>`;
   }
   if (cut && links) out += `<a class="alert" href="${link("control", "geyser")}">${icon("flame")}<span>The geyser is on its own grid feed: it has <b>no power</b> during the cut and does not use the battery.</span></a>`;
   if (full && d.lastCut && !d.lastCut.ongoing && links) out += `<a class="lastcut" href="${link("power", "outage", d.lastCut.id)}">Last cut ${esc(dayShort(d.lastCut.start))}, ${esc(cutLength(d.lastCut))} ›</a>`;
@@ -52,7 +52,8 @@ export const tapeCard = (id, timeline, title, to) =>
 
 const SEV = { bad: ["bad", "warn", "Act"], warn: ["warn", "warn", "Check"], info: ["", "info", "Note"], good: ["good", "check", "Fine"] };
 export const severity = (s) => tag(...(SEV[s] || SEV.info));
-export const attentionRow = (a) => row({ key: a.id, to: itemLink(a.item), lead: severity(a.severity), title: a.title, sub: a.detail || (a.since ? `since ${when(a.since)}` : "") });
+// The VPS has no screen of its own, so its rows lead nowhere.
+export const attentionRow = (a) => row({ key: a.id, to: a.id.startsWith("vps-") ? null : itemLink(a.item), lead: severity(a.severity), title: a.title, sub: a.detail || (a.since ? `since ${when(a.since)}` : "") });
 
 export const eventLink = (e) => link("plan", "event", ymd(e.start), e.id);
 export function eventRow(e, calendars = []) {
