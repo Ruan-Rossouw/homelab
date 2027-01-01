@@ -51,8 +51,6 @@ body.has-detail .pane.master{display:none}
 body.has-detail .pane.detail{display:block}
 
 header.bar{position:sticky;top:0;z-index:10;background:var(--bg);display:flex;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
-/* iOS softly blurs a strip below the status bar: keep header text clear of it. */
-header.bar{padding-top:calc(6px + env(safe-area-inset-top) + min(env(safe-area-inset-top), 16px))}
 header.bar h1{font-size:28px;font-weight:800;letter-spacing:-.025em;flex:1;padding-left:6px;min-width:0}
 header.bar h1.small{font-size:18px}
 header.bar .crumb{display:block;font-size:12px;font-weight:600;color:var(--ink3);letter-spacing:0}
