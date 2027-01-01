@@ -1,133 +1,206 @@
-import { test, expect } from "@playwright/test";
-import { axeClean, isPhone, signIn, PUBLIC } from "./helpers.js";
+import { test, expect, authed, visit, go, ready, only, isPhone, isWide, title, heading, master, detail, axeClean, layoutProblems, PUBLIC, LOGIC } from "./helpers.js";
 
-// The app shell: navigation, edges, colour schemes, offline, glance-only mode.
+// Navigation, deep links, old addresses, search, themes, offline, glance-only.
+const TABS = ["today", "power", "control", "plan", "system"];
+const hash = (page) => page.evaluate(() => location.hash);
 
-test("navigation: tab bar on phones, sidebar on wide screens", async ({ page }) => {
-  await page.goto("/?scenario=on-grid");
-  await expect(page.locator("#tab-machines")).toBeVisible();
-  const nav = await page.locator("#tabbar").boundingBox();
-  const vp = page.viewportSize();
+test("five tabs: a bar at the bottom of a phone, a column on the left of anything wider", async ({ page }) => {
+  await authed(page, "today");
+  const nav = page.locator("nav.tabs");
+  expect(await nav.locator("a").evaluateAll((a) => a.map((x) => x.id))).toEqual(TABS.map((t) => `tab-${t}`));
+  const box = await nav.boundingBox(); const vp = page.viewportSize();
   if (isPhone(page)) {
-    // Along the bottom edge, full width, no sidebar.
-    expect(nav.y + nav.height).toBeGreaterThan(vp.height - 2);
-    expect(nav.width).toBeGreaterThan(vp.width - 2);
-    expect(nav.height).toBeLessThan(120);
+    expect(box.y + box.height).toBeGreaterThan(vp.height - 2);
+    expect(box.width).toBeGreaterThan(vp.width - 2);
   } else {
-    // A column on the left, no bottom bar.
-    expect(nav.x).toBeLessThan(2);
-    expect(nav.width).toBeLessThan(vp.width / 2);
-    expect(nav.height).toBeGreaterThan(vp.height - 2);
-    await expect(page.locator(".side-title")).toBeVisible();
+    expect(box.x).toBeLessThan(2);
+    expect(box.width).toBeLessThan(vp.width / 3);
+    expect(box.height).toBeGreaterThan(vp.height - 2);
   }
-  await expect(page.locator("#tab-home")).toHaveAttribute("aria-current", "page");
+  for (const t of TABS) {
+    await page.click(`#tab-${t}`);
+    await expect(page.locator(`#tab-${t}`)).toHaveAttribute("aria-current", "page");
+    await ready(page);
+  }
 });
 
-test("navigation: tabs switch the view", async ({ page }) => {
-  await signIn(page, "/#house");
-  await expect(page.locator(".house-hero h2")).toBeVisible();
-  await page.click("#tab-home");
-  await expect(page).toHaveURL(/#home$/);
-  await page.click("#tab-house");
-  await expect(page).toHaveURL(/#house$/);
-  await expect(page.locator("#tab-house")).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".house-hero h2")).toBeVisible();
-  await page.click("#tab-machines");
-  await expect(page.locator("#tab-machines")).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("button.crow").first()).toBeVisible();
-  await page.click("#tab-home");
-  await expect(page.locator("#title")).toHaveText(/On the grid|Checking/);
+test("list and detail: side by side when wide, one at a time when not", async ({ page }) => {
+  await authed(page, "power");
+  const row = page.locator('.pane.master a.row[href="#/power/battery"]');
+  if (isWide(page)) {
+    await expect(master(page)).toBeVisible();
+    await expect(heading(page)).toContainText("Grid and power cuts"); // picked for you
+    await row.click();
+    await expect(heading(page)).toContainText("Battery");
+    await expect(master(page)).toBeVisible();
+    await expect(row).toHaveAttribute("aria-current", "true");
+    await expect(page.locator("[data-act=back]")).toBeHidden();
+  } else {
+    await expect(detail(page)).toBeHidden();
+    await row.click();
+    await expect(heading(page)).toContainText("Battery");
+    await expect(master(page)).toBeHidden();
+    await page.click("[data-act=back]");
+    await expect(detail(page)).toBeHidden();
+    await expect(master(page)).toBeVisible();
+    expect(await hash(page)).toBe("#/power");
+  }
 });
 
-test("edges: no black strip under or above the content", async ({ page }, testInfo) => {
-  test.skip(!isPhone(page), "the strip is a phone thing");
-  await page.goto("/?scenario=on-grid");
-  await expect(page.locator("#title")).toHaveText(/On the grid/);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(300);
-  // The page paints its own background all the way (html and a fixed layer).
-  const bg = await page.evaluate(() => {
-    const alpha = (c) => (c.match(/rgba?\(([^)]+)\)/)?.[1].split(",")[3]?.trim() ?? "1");
-    const h = getComputedStyle(document.documentElement).backgroundColor;
-    const l = document.getElementById("bg"), s = getComputedStyle(l), r = l.getBoundingClientRect();
-    return { html: h, htmlAlpha: alpha(h), layer: s.backgroundColor, pos: s.position, top: r.top, bottom: r.bottom, h: innerHeight };
-  });
-  expect(bg.htmlAlpha, "html background is opaque").not.toBe("0");
-  expect(bg.layer).not.toBe("rgba(0, 0, 0, 0)");
-  expect(bg.pos).toBe("fixed");
-  expect(bg.top).toBeLessThanOrEqual(0);
-  expect(bg.bottom).toBeGreaterThanOrEqual(bg.h);
-  // Light scheme: the first and last pixel rows are light, not black.
-  const shot = await page.screenshot({ type: "png" });
-  const px = await page.evaluate(async (b64) => {
-    const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
-    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
-    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
-    const row = (y) => { const d = g.getImageData(0, y, img.width, 1).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; return s / (d.length / 4); };
-    return { top: row(0), bottom: row(img.height - 1) };
-  }, shot.toString("base64"));
-  expect(px.top, "top row is not black").toBeGreaterThan(120);
-  expect(px.bottom, "bottom row is not black").toBeGreaterThan(120);
-  // Safe-area emulation (--test-safe-bottom) is not supported by the CSS, which reads env(safe-area-inset-*) directly: not tested here.
+test("a number opens its detail, and back returns to where you were", async ({ page }, testInfo) => {
+  only(testInfo, ...LOGIC);
+  await authed(page, "today");
+  const link = page.locator('.pane.master .card a[href="#/today/attention"]').first();
+  await link.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
+  const y = await page.evaluate(() => window.scrollY);
+  await link.click();
+  await expect(heading(page)).toContainText("Needs attention");
+  await expect(heading(page)).toBeFocused();
+  await expect(page).toHaveTitle("Needs attention · Home");
+  await detail(page).locator("a.row").first().click();
+  await expect.poll(() => hash(page)).not.toContain("attention");
+  await page.goBack();
+  await expect(heading(page)).toContainText("Needs attention");
+  await page.goBack();
+  await expect(detail(page)).toBeHidden();
+  expect(await hash(page)).toBe("#/today");
+  if (!isWide(page)) await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  await page.goForward();
+  await expect(heading(page)).toContainText("Needs attention");
 });
 
-for (const scheme of ["light", "dark"]) {
-  test(`colour scheme: ${scheme} has no accessibility violations`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    await signIn(page, "/#house");
-    await expect(page.locator(".house-hero h2")).toBeVisible();
-    await axeClean(page);
-    await page.click("#tab-home");
-    await expect(page.locator("#title")).toHaveText(/On the grid/);
-    await page.addStyleTag({ content: "#updated,#since{visibility:hidden}" });
-    await axeClean(page);
-    await page.click("#tab-machines");
-    await expect(page.locator("button.crow").first()).toBeVisible();
-    await axeClean(page);
-    await page.locator("button.crow").first().click();
-    await expect(page.locator("#sheet")).toBeVisible();
-    await axeClean(page);
-  });
-}
+test("a deep link reloads to the same screen, and Back goes up to its tab", async ({ page }, testInfo) => {
+  only(testInfo, "iphone-15");
+  await authed(page, "power/soc?r=30d&t=1");
+  await expect(detail(page).locator("table")).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(detail(page).locator(".seg a[aria-current=true]")).toHaveText("30 days");
+  await page.click("[data-act=back]");
+  await expect(detail(page)).toBeHidden();
+  expect(await hash(page)).toBe("#/power");
+});
 
-test("colour scheme: dark paints a dark page", async ({ page }) => {
+test("old addresses still work", async ({ page }, testInfo) => {
+  only(testInfo, "desktop-chrome");
+  await authed(page);
+  for (const [old, tab] of [["#home", "today"], ["#home/weather", "today"], ["#house", "control"], ["#machines", "system"], ["#plan", "plan"], ["#nonsense", "today"]]) {
+    await page.goto(`/?scenario=on-grid${old}`);
+    await ready(page);
+    await expect(page.locator(`#tab-${tab}`)).toHaveAttribute("aria-current", "page");
+  }
+  await page.goto("/?scenario=on-grid#house/geyser");
+  await ready(page);
+  await expect(heading(page)).toContainText("Geyser");
+});
+
+test("an address that names nothing says so", async ({ page }, testInfo) => {
+  only(testInfo, ...LOGIC);
+  await authed(page, "today");
+  for (const [path, words] of [["power/nope", "There is no such screen"], ["system/disk/nope", "This is not there any more"], ["power/outage/nope", "This is not there any more"], ["control/player/nope", "That speaker is not here"], ["plan/item/todo.todo/nope", "not on the list any more"], ["plan/event/2026-12-24/nope", "not on the calendar any more"], ["today/weather/1", "no longer in the forecast"]]) {
+    await go(page, path);
+    await expect(detail(page), path).toContainText(words);
+  }
+});
+
+test("search finds screens and things, with the keyboard alone", async ({ page }, testInfo) => {
+  only(testInfo, ...LOGIC);
+  await authed(page, "today");
+  await page.locator(".pane.master [data-act=search]").focus();
+  await page.keyboard.press("Enter");
+  const q = page.locator("#q");
+  await expect(q).toBeFocused();
+  await expect(page.locator("#q-results li")).not.toHaveCount(0);
+  await q.fill("backrest");
+  await expect(page.locator("#q-results a").first()).toContainText("Backrest backup");
+  expect(await layoutProblems(page)).toEqual([]);
+  await axeClean(page);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(heading(page)).toContainText("Backrest backup");
+  await page.locator(".pane.detail [data-act=search]").click();
+  await q.fill("zzzz");
+  await expect(page.locator("#q-results")).toContainText("Nothing matches");
+  await q.fill(""); // Escape in a search box with text clears it first
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toHaveCount(0);
+});
+
+test("a left-edge swipe goes back", async ({ page }, testInfo) => {
+  only(testInfo, "pixel-7"); // WebKit has no constructable Touch
+  await authed(page, "power");
+  await page.click('.pane.master a.row[href="#/power/solar"]');
+  const swipe = (from, to) => page.evaluate(([from, to]) => {
+    for (const [type, x] of [["touchstart", from], ["touchend", to]]) {
+      const t = new Touch({ identifier: 1, target: document.body, clientX: x, clientY: 300 });
+      document.body.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true }));
+    }
+  }, [from, to]);
+  await swipe(150, 300);
+  await expect(detail(page)).toBeVisible();
+  await swipe(8, 140);
+  await expect(detail(page)).toBeHidden();
+});
+
+test("the theme choice is kept", async ({ page }, testInfo) => {
+  only(testInfo, ...LOGIC);
+  await page.emulateMedia({ colorScheme: "light" });
+  await authed(page, "system/settings");
+  await page.click("[data-act=theme][data-v=dark]");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await axeClean(page);
+  await page.reload();
+  await ready(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("[data-act=theme][data-v=dark]")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dark paints a dark page", async ({ page }, testInfo) => {
+  only(testInfo, ...LOGIC);
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/?scenario=off-grid");
-  await expect(page.locator("#title")).toHaveText(/Power cut/);
-  const lum = await page.evaluate(() => { const m = getComputedStyle(document.documentElement).backgroundColor.match(/\d+/g).map(Number); return (m[0] + m[1] + m[2]) / 3; });
+  await visit(page, "", "off-grid");
+  const lum = await page.evaluate(() => { const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return (m[0] + m[1] + m[2]) / 3; });
   expect(lum).toBeLessThan(60);
 });
 
 test.describe("offline", () => {
   test.use({ serviceWorkers: "allow" });
   test("the shell opens with no signal and shows the last glance", async ({ page, context }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-chrome", "service workers: once, in Chromium");
+    only(testInfo, "desktop-chrome");
     await page.goto("/?scenario=on-grid");
-    await expect(page.locator("#title")).toHaveText(/On the grid/);
+    await expect(title(page)).toHaveText("On the grid");
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await expect.poll(() => page.evaluate(async () => { const k = await caches.keys(); if (!k.length) return false; return !!(await (await caches.open(k[0])).match("/")) && !!(await (await caches.open(k[0])).match("/app.js")); })).toBe(true);
-    expect(await page.evaluate(() => localStorage.getItem("hub-last-glance"))).toContain("onGrid");
+    await expect.poll(() => page.evaluate(async () => { const k = await caches.keys(); if (!k.length) return false; const c = await caches.open(k[0]); return !!(await c.match("/")) && !!(await c.match("/app.js")); })).toBe(true);
     await context.setOffline(true);
     await page.reload();
-    await expect(page.locator("#title")).toHaveText(/On the grid/);
-    await expect(page.locator(".pct")).toBeVisible();
-    await expect(page.locator("#stale")).toBeVisible({ timeout: 25000 });
+    await expect(title(page)).toHaveText("On the grid");
+    await expect(page.locator("#stale")).toBeVisible();
   });
 });
 
 test.describe("glance-only (public listener)", () => {
-  test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== "desktop-chrome", "device does not matter here"); });
-  test("shows Home only, no tab bar, and /#house stays on Home", async ({ page }) => {
-    await page.goto(`${PUBLIC}/?scenario=on-grid`);
-    await expect(page.locator("#title")).toHaveText(/On the grid/);
-    await expect(page.locator("#tabbar")).toBeHidden();
-    await page.goto(`${PUBLIC}/?scenario=on-grid#house`);
-    await expect(page.locator("#title")).toHaveText(/On the grid/);
-    await expect(page.locator("#screen-house")).toBeHidden();
-    await expect(page.locator("#tabbar")).toBeHidden();
-    await expect(page.locator("#login-form")).toHaveCount(0);
+  test.beforeEach(({}, testInfo) => only(testInfo, ...LOGIC));
+  test("no tabs, no sign-in, and every admin address stays on the glance", async ({ page }) => {
+    const asked = [];
+    page.on("request", (r) => { const p = new URL(r.url()).pathname; if (p.startsWith("/api/")) asked.push(p); });
+    for (const h of ["", "#/power", "#/control/geyser", "#/plan/list/todo.todo", "#/system/settings", "#house"]) {
+      await page.goto(`${PUBLIC}/?scenario=on-grid${h}`);
+      await expect(title(page)).toHaveText("On the grid");
+      await expect(page.locator("nav.tabs")).toBeHidden();
+      await expect(page.locator("#login-form")).toHaveCount(0);
+      await expect(detail(page)).toBeEmpty();
+    }
+    await expect(master(page)).toContainText("25 °C");
+    expect([...new Set(asked)].sort()).toEqual(["/api/glance", "/api/health", "/api/weather"]);
+    expect(await layoutProblems(page)).toEqual([]);
+    await axeClean(page);
   });
-  test("/admin is a 404 there", async ({ request }) => {
-    expect((await request.get(PUBLIC + "/admin")).status()).toBe(404);
+  test("the weather opens", async ({ page }) => {
+    await page.goto(`${PUBLIC}/?scenario=on-grid`);
+    await page.click('a.row[href="#/today/weather"]');
+    await expect(heading(page)).toContainText("Weather");
+    await expect(detail(page)).toContainText("The week");
+    await expect(page.locator("#login-form")).toHaveCount(0);
   });
 });

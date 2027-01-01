@@ -1,0 +1,23 @@
+{
+ "todo.reminders": [
+  { "uid": "r1", "summary": "Pay the municipal account", "status": "needs_action", "dueDays": 0, "dueTime": "17:00" },
+  { "uid": "r2", "summary": "Renew the car licence", "status": "needs_action", "dueDays": 6, "dueTime": null },
+  { "uid": "r3", "summary": "Call the plumber", "status": "needs_action", "dueDays": null, "dueTime": null, "description": "About the outside tap" },
+  { "uid": "r4", "summary": "Service the generator", "status": "completed", "dueDays": -3, "dueTime": null }
+ ],
+ "todo.todo": [
+  { "uid": "t1", "summary": "Replace the hallway light bulb", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "t2", "summary": "Clean the pool filter", "status": "needs_action", "dueDays": 2, "dueTime": null },
+  { "uid": "t3", "summary": "Back up the photos", "status": "needs_action", "dueDays": 4, "dueTime": null },
+  { "uid": "t4", "summary": "Order the new router", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "t5", "summary": "Water the herbs", "status": "completed", "dueDays": null, "dueTime": null }
+ ],
+ "todo.shopping_list": [
+  { "uid": "s1", "summary": "Milk", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "s2", "summary": "Eggs", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "s3", "summary": "Sourdough bread", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "s4", "summary": "Coffee beans", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "s5", "summary": "Dishwasher tablets", "status": "needs_action", "dueDays": null, "dueTime": null },
+  { "uid": "s6", "summary": "Rooibos tea", "status": "completed", "dueDays": null, "dueTime": null }
+ ]
+}

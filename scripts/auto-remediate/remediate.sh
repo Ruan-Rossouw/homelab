@@ -54,6 +54,18 @@ if ! busy; then
       rm -f "$strikes_file"
     fi
   done
+
+  # Containers bound to the LAN address can lose the race with the network at
+  # boot and then stay down. Docker records why, so only that case is started:
+  # a container stopped by hand has no error and is left alone.
+  for c in ${REMEDIATE_BIND_RETRY:-docker-guard}; do
+    state=$(docker inspect -f '{{.State.Status}} {{.State.Error}}' "$c" 2>/dev/null) || continue
+    case $state in
+      exited*"cannot assign requested address"*)
+        echo "Starting $c: it could not bind its address at boot"
+        docker start "$c" >/dev/null && total=$((total + 1)) ;;
+    esac
+  done
 fi
 echo "$total" > "$STATE_DIR/total"
 

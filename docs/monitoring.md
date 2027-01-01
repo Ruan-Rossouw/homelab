@@ -141,6 +141,9 @@ Only what is safe to repeat, and always visible:
   row is restarted, at most 3 times an hour, never during a backup or deploy.
   Decypharr, Jellyfin and Backrest are not on the list. Every restart raises
   **Container Auto-Restarted**, so a quiet fix is never invisible.
+- **Lost boot race:** if `docker-guard` is down because the network was not up
+  when Docker started it ("cannot assign requested address"), it is started.
+  A container stopped by hand is left alone.
 - **Bans:** CrowdSec bans scanners and brute-forcers by itself, and the Newt
   allowlist keeps it from banning the house.
 - **Drift:** auto-deploy re-applies what is in Git within five minutes.

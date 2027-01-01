@@ -1,0 +1,21 @@
+[
+ { "cal": "calendar.lectures", "day": 0, "from": "09:00", "to": "10:30", "title": "Thermodynamics lecture", "location": "Engineering 2.14" },
+ { "cal": "calendar.personal", "day": 0, "from": "13:00", "to": "14:00", "title": "Lunch with Mieke", "location": "Cafe Roma" },
+ { "cal": "calendar.tutorials", "day": 0, "from": "15:30", "to": "16:30", "title": "Fluid mechanics tutorial", "location": "Room 4.02" },
+ { "cal": "calendar.personal", "day": 0, "allDay": true, "title": "Mieke's mom visits" },
+ { "cal": "calendar.mrl", "day": 1, "from": "08:00", "to": "09:00", "title": "MRL stand-up" },
+ { "cal": "calendar.practicals", "day": 1, "from": "10:00", "to": "13:00", "title": "Materials practical", "location": "Lab B" },
+ { "cal": "calendar.personal", "day": 1, "from": "18:30", "to": "20:00", "title": "Dinner at the Smiths", "location": "12 Oak Avenue" },
+ { "cal": "calendar.tests", "day": 2, "from": "08:30", "to": "10:00", "title": "Statics test 2", "location": "Hall A" },
+ { "cal": "calendar.other", "day": 2, "from": "17:00", "to": "18:00", "title": "Plumber coming" },
+ { "cal": "calendar.lectures", "day": 3, "from": "11:00", "to": "12:30", "title": "Control systems lecture", "location": "Engineering 1.03" },
+ { "cal": "calendar.personal", "day": 3, "allDay": true, "title": "Public holiday" },
+ { "cal": "calendar.mrl", "day": 4, "from": "09:30", "to": "11:00", "title": "MRL project review" },
+ { "cal": "calendar.spiesie_my_liefie", "day": 4, "from": "19:00", "to": "21:30", "title": "Movie night" },
+ { "cal": "calendar.exams", "day": 5, "from": "09:00", "to": "12:00", "title": "Mathematics exam", "location": "Sports hall" },
+ { "cal": "calendar.personal", "day": 5, "from": "15:00", "to": "17:00", "title": "Braai at the Joubert's" },
+ { "cal": "calendar.personal", "day": 6, "allDay": true, "title": "Pool party prep" },
+ { "cal": "calendar.tutorials", "day": 6, "from": "14:00", "to": "15:00", "title": "Dynamics tutorial", "location": "Room 2.11" },
+ { "cal": "calendar.exams", "day": 9, "from": "09:00", "to": "12:00", "title": "Thermodynamics exam", "location": "Sports hall" },
+ { "cal": "calendar.personal", "day": 12, "allDay": true, "endDay": 15, "title": "Beach trip" }
+]
