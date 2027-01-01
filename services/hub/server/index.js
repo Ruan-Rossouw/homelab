@@ -45,6 +45,12 @@ function clean(s) {
   return { entity_id: s.entity_id, state: s.state, attributes: a, last_changed: s.last_changed, last_updated: s.last_updated };
 }
 
+// ---- wall panel heartbeat --------------------------------------------------
+// Only the panel's Android WebView counts, so a laptop looking at /tablet can't
+// hide a dead panel. Counted from start-up until the first beat.
+let panelBeat = Date.now();
+const isPanel = (req) => /; wv\)/.test(req.headers["user-agent"] || "");
+
 // ---- admin token -----------------------------------------------------------
 const tokenHash = config.adminToken ? createHash("sha256").update(config.adminToken).digest() : null;
 const fails = new Map(); // ip -> {n, until}
@@ -200,6 +206,11 @@ async function handle(req, res, listener) {
     }
 
     if (path === "/api/health") return send(res, 200, { ok: true, ha: !!haUp(), admin: listenerServesAdmin(listener, config.publicAdmin) });
+    if (path === "/api/panel") return send(res, 200, { seconds: Math.round((Date.now() - panelBeat) / 1000) });
+    if (path === "/api/hass/beat") {
+      if (isPanel(req)) panelBeat = Date.now();
+      return send(res, 200, { ok: true });
+    }
     if (path === "/api/glance") {
       const g = buildGlance(statesFor(u), panel, clockNow());
       return send(res, 200, { ...g, stale: g.stale || !haUp() });

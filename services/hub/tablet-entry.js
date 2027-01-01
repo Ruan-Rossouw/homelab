@@ -14,6 +14,12 @@ function post(url, body) {
     .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || r.status); return j; }));
 }
 
+// Tells the hub this page is up and connected. Home Assistant restarts the
+// panel's app when these stop while the screen is on.
+function beat(es) {
+  if (es.readyState === 1) post("/api/hass/beat", {}).catch(() => {});
+}
+
 let card = null;
 function push() {
   if (!card) return;
@@ -30,6 +36,8 @@ function connect(panel) {
         card = document.createElement("wall-panel-card");
         card.setConfig(m.panel);
         document.body.appendChild(card);
+        beat(es);
+        setInterval(() => beat(es), 60000);
       }
     } else if (m.t === "state") hass.states[m.s.entity_id] = m.s;
     push();

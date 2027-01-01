@@ -108,6 +108,16 @@ script:
           command: input keyevent 224
         continue_on_error: true
 
+# How long ago the panel's page last told the Hub it was alive.
+rest:
+  - resource: http://192.168.68.114:8180/api/panel
+    scan_interval: 60
+    binary_sensor:
+      - name: Wall panel page
+        unique_id: wall_panel_page
+        device_class: connectivity
+        value_template: "{{ value_json.seconds < 300 }}"
+
 automation:
   - id: wall_panel_screen_off
     alias: Wall panel screen off
@@ -272,3 +282,43 @@ automation:
             am force-stop com.local.kiosk;
             am start -n com.local.kiosk/.KioskActivity
         continue_on_error: true
+
+  # The app can be running while its page is dead (frozen, an error screen, a
+  # certificate failure). With the screen on and no sign of life, restart it;
+  # say something only if three restarts did not help.
+  - id: wall_panel_page_watchdog
+    alias: Wall panel page watchdog
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.wall_panel_page', 'off')
+             and states('media_player.wall_panel_adb') in ['idle', 'on', 'playing', 'paused'] }}
+        for: "00:03:00"
+    actions:
+      - repeat:
+          count: 3
+          sequence:
+            - action: androidtv.adb_command
+              target:
+                entity_id: media_player.wall_panel_adb
+              data:
+                command: >-
+                  am force-stop com.local.kiosk;
+                  am start -n com.local.kiosk/.KioskActivity
+              continue_on_error: true
+            - wait_template: "{{ is_state('binary_sensor.wall_panel_page', 'on') }}"
+              timeout: "00:04:00"
+            - if:
+                - condition: state
+                  entity_id: binary_sensor.wall_panel_page
+                  state: "on"
+              then:
+                - stop: The page is back
+      - action: script.alert_notify
+        data:
+          title: "📟 Wall panel needs you"
+          message: "The tablet's screen is not loading and three app restarts did not help. Unplug it and plug it back in."
+          level: warning
+          tag: wall-panel
+          group: wall-panel
