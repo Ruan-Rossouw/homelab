@@ -6,6 +6,8 @@ for (const scenario of ["on-grid", "off-grid", "low-battery"]) {
   test(`tablet: ${scenario} renders and fits the screen`, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // Daytime: at night the card may sleep (black screen), so the real clock made this fail after dark.
+    await page.clock.setFixedTime(new Date("2026-12-24T10:00:00+02:00"));
     await page.goto(`/tablet?scenario=${scenario}`);
     await expect(page.locator("wall-panel-card")).toBeAttached();
     if (scenario !== "on-grid") await expect(page.getByText("Power cut")).toBeVisible({ timeout: 15000 });
