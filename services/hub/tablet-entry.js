@@ -16,18 +16,20 @@ function post(url, body) {
 
 // Tells the hub this page is up and connected. Home Assistant restarts the
 // panel's app when these stop while the screen is on.
-function beat(es) {
-  if (es.readyState === 1) post("/api/hass/beat", {}).catch(() => {});
+function beat() {
+  if (stream.readyState === 1) post("/api/hass/beat", {}).catch(() => {});
 }
 
 let card = null;
+let stream = null;
 function push() {
   if (!card) return;
   hass.states = Object.assign({}, hass.states); // a new object each time, as HA does
   card.hass = hass;
 }
-function connect(panel) {
+function connect() {
   const es = new EventSource("/api/hass/stream" + location.search);
+  stream = es;
   es.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.t === "reset") {
@@ -36,12 +38,15 @@ function connect(panel) {
         card = document.createElement("wall-panel-card");
         card.setConfig(m.panel);
         document.body.appendChild(card);
-        beat(es);
-        setInterval(() => beat(es), 60000);
+        beat();
+        setInterval(beat, 60000);
       }
     } else if (m.t === "state") hass.states[m.s.entity_id] = m.s;
     push();
   };
-  // EventSource reconnects by itself; the card keeps its last states meanwhile.
+  // EventSource reconnects by itself after a dropped connection, but gives up
+  // for good on an error answer, such as the proxy's while the hub restarts.
+  // The card keeps its last states meanwhile.
+  es.onerror = () => { if (es.readyState === 2) setTimeout(connect, 5000); };
 }
 connect();

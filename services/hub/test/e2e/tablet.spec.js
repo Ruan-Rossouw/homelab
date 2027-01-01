@@ -27,3 +27,11 @@ test("tablet: refuses a service call the card is not allowed to make", async ({ 
   const noHeader = await request.post("/api/hass/service", { data: { domain: "light", service: "turn_on" } });
   expect(noHeader.status()).toBe(403);
 });
+
+test("tablet: comes back after an error answer, as during a hub restart", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/hass/stream*", (r) => (++calls === 1 ? r.fulfill({ status: 502, body: "" }) : r.continue()));
+  await page.goto("/tablet?scenario=on-grid");
+  await expect(page.locator("wall-panel-card")).toBeAttached({ timeout: 15000 });
+  expect(calls).toBeGreaterThan(1);
+});
