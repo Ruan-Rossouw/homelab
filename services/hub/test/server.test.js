@@ -1,6 +1,7 @@
 // Starts the real server (fixture mode) on throwaway ports and checks routing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +22,7 @@ async function withServer(publicAdmin, fn) {
   try {
     await new Promise((resolve, reject) => { child.stdout.on("data", (d) => /public listener/.test(String(d)) && resolve()); child.on("exit", reject); setTimeout(() => reject(new Error("no start")), 8000); });
     const get = (l, p, h) => fetch(`http://127.0.0.1:${l === "lan" ? lan : pub}${p}`, { headers: h });
-    await fn(get);
+    await fn(get, { lan, pub });
   } finally { child.kill(); }
 }
 
@@ -70,5 +71,13 @@ test("admin data routes: 404 on public when off, 401 without token when on, neve
       assert.equal((await get("pub", p, { Authorization: "Bearer t0k" })).status, 200, p);
     }
     assert.equal((await get("pub", "/api/hass/stream")).status, 404);
+  });
+});
+
+test("a request target that is not a URL is refused and the server stays up", async () => {
+  await withServer(false, async (get, ports) => {
+    const status = await new Promise((resolve, reject) => http.get({ host: "127.0.0.1", port: ports.pub, path: "//[" }, (r) => { r.resume(); resolve(r.statusCode); }).on("error", reject));
+    assert.equal(status, 400);
+    assert.equal((await get("pub", "/api/health")).status, 200);
   });
 });
