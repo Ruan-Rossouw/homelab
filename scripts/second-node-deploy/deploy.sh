@@ -137,8 +137,9 @@ wait_healthy() {
 }
 
 image_changed() {
-  git diff "$2" "$3" -- "services/$1/compose.yml" "services/$1/Dockerfile" |
-    grep -qE '^[+-][[:space:]]*(image:|FROM )'
+  local diff
+  diff=$(git diff "$2" "$3" -- "services/$1/compose.yml" "services/$1/Dockerfile") || return 0
+  grep -qE '^[+-][[:space:]]*(image:|FROM )' <<< "$diff"
 }
 
 drop_rollback() {
