@@ -52,6 +52,9 @@ export const ROUTES = [
   { method: "GET",  path: /^\/api\/hass\/stream$/,                 on: ["lan"],           admin: false },
   { method: "POST", path: /^\/api\/hass\/(service|ws)$/,           on: ["lan"],           admin: false },
   { method: "GET",  path: /^\/api\/hass\/proxy\//,                 on: ["lan"],           admin: false },
+  // The tablet's page says it is alive; Home Assistant asks how long ago.
+  { method: "POST", path: /^\/api\/hass\/beat$/,                   on: ["lan"],           admin: false },
+  { method: "GET",  path: /^\/api\/panel$/,                        on: ["lan"],           admin: false },
   { method: "GET",  path: /^\/api\/house$/,                        on: ["lan"],           admin: true, pub: true },
   { method: "GET",  path: /^\/api\/machines$/,                     on: ["lan"],           admin: true, pub: true },
   { method: "POST", path: /^\/api\/containers\/[\w.-]+\/[\w.-]+\/(start|stop|restart)$/, on: ["lan"], admin: true, pub: true },

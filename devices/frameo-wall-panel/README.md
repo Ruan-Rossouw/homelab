@@ -118,6 +118,12 @@ page load can fail the certificate date check. The app only retries network
 errors, not certificate errors, and stays black. The `wall_panel_reload`
 automation restarts the app two minutes after the frame reconnects.
 
+### When the Page Stops
+
+The page on the panel reports to the Hub every minute. If the screen is on and
+nothing has arrived for five minutes, the `wall_panel_page_watchdog` automation
+restarts the app, up to three times, and only then sends an alert.
+
 ### When the Screen Stays On
 
 A black but lit screen at night is the card's sleep scene: the display itself
