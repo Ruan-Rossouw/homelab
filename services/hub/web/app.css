@@ -51,6 +51,10 @@ body.has-detail .pane.master{display:none}
 body.has-detail .pane.detail{display:block}
 
 header.bar{position:sticky;top:0;z-index:10;background:var(--bg);display:flex;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+/* Icons added before the status-bar tag was removed still draw under the status
+   bar (inset above 0), where iOS 26 blurs a strip: start the header below it.
+   A newly added icon has no inset, so gets no extra space. */
+header.bar{padding-top:calc(6px + env(safe-area-inset-top) + min(env(safe-area-inset-top), 24px))}
 header.bar h1{font-size:28px;font-weight:800;letter-spacing:-.025em;flex:1;padding-left:6px;min-width:0}
 header.bar h1.small{font-size:18px}
 header.bar .crumb{display:block;font-size:12px;font-weight:600;color:var(--ink3);letter-spacing:0}
