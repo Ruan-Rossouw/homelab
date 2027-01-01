@@ -79,7 +79,7 @@ function highlight(h) {
 export function attention() {
   const e = use("/api/attention"); const d = e.data;
   if (!d) return { title: "Needs attention", crumb: "Today", body: pending(e, "/api/attention") };
-  return { title: "Needs attention", crumb: "Today", body: missing(d.missing, "/api/attention") + (d.items.length ? `<section class="card wide">${rows(d.items.map(attentionRow))}</section>` : empty("Nothing needs attention.")) + note("Worked out from the grid, battery, disks, backups, containers and lists. An item leaves when its cause clears.") };
+  return { title: "Needs attention", crumb: "Today", body: missing(d.missing, "/api/attention") + (d.items.length ? `<section class="card wide">${rows(d.items.map(attentionRow))}</section>` : empty("Nothing needs attention.")) + note("Worked out from the grid, battery, disks, backups, containers and lists. An item leaves when its cause clears. The badge clears once you have looked.") };
 }
 
 // ---- weather ---------------------------------------------------------------

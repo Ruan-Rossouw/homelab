@@ -66,13 +66,32 @@ async function signIn(value) {
 // ---- drawing ---------------------------------------------------------------
 const header = (view, detail) => `<header class="bar">${detail ? `<button type="button" class="ib back" data-act="back" aria-label="Back">${icon("back")}</button>` : ""}<h1 class="${detail ? "small" : ""}" tabindex="-1">${view.crumb ? `<span class="crumb">${esc(view.crumb)}</span>` : ""}${esc(view.title)}</h1>${signedIn() ? `<button type="button" class="ib" data-act="search" aria-label="Search">${icon("search")}</button>${detail ? "" : bell()}` : ""}</header>`;
 const attentionData = () => (signedIn() ? use("/api/attention", 60000).data : null);
+
+// The badges count what has not been looked at yet on this device. The list
+// itself keeps every problem until its cause clears.
+const SEEN = "hub.seen";
+const mark = (x) => `${x.id}:${x.severity}`;
+const alarms = () => (attentionData()?.items || []).filter((x) => x.severity !== "info");
+let seen = [];
+try { seen = JSON.parse(localStorage.getItem(SEEN)) || []; } catch {}
+const unseen = () => alarms().filter((x) => !seen.includes(mark(x)));
+function noteSeen() {
+  const d = attentionData();
+  if (!d) return;
+  const now = alarms().map(mark);
+  // forget what has cleared, so it counts again if it comes back
+  const next = location.hash.startsWith("#/today/attention") ? now : d.missing?.length ? seen : seen.filter((m) => now.includes(m));
+  if (String(next) === String(seen)) return;
+  seen = next;
+  try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch {}
+}
 function bell() {
-  const n = attentionData()?.count || 0;
-  return `<a class="ib bell" href="${link("today", "attention")}" aria-label="Needs attention, ${n} item${n === 1 ? "" : "s"}">${icon("bell")}${n ? `<span class="badge">${n}</span>` : ""}</a>`;
+  const n = unseen().length;
+  return `<a class="ib bell" href="${link("today", "attention")}" aria-label="Needs attention, ${n} new item${n === 1 ? "" : "s"}">${icon("bell")}${n ? `<span class="badge">${n}</span>` : ""}</a>`;
 }
 function tabs(current) {
   const list = signedIn() ? TABS : ["today"];
-  const n = (attentionData()?.items || []).filter((x) => x.severity !== "info" && /^(machine|disk|job|container):/.test(x.item)).length;
+  const n = unseen().filter((x) => /^(machine|disk|job|container):/.test(x.item)).length;
   return `<nav class="tabs${list.length === 1 ? " solo" : ""}" aria-label="Main" data-key="tabs"><div class="brand" aria-hidden="true">Hub</div>${list.map((t) => `<a href="${link(t)}" id="tab-${t}"${t === current ? ' aria-current="page"' : ""}>${icon(NAMES[t][1])}<span>${NAMES[t][0]}</span>${t === "system" && n ? `<span class="badge"><span class="sr">, </span>${n}<span class="sr"> need attention</span></span>` : ""}</a>`).join("")}<div class="foot">${status.offline ? "Offline" : status.updated ? `Updated ${clock(status.updated)}` : ""}</div></nav>`;
 }
 
@@ -106,6 +125,7 @@ function views() {
 
 function render() {
   queued = false;
+  noteSeen();
   const v = views();
   document.body.classList.toggle("has-detail", !!v.detail);
   document.body.classList.toggle("signed-out", !signedIn());
