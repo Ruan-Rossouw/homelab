@@ -24,6 +24,9 @@ export const config = {
   // Fixture mode only: pin the clock (ISO time) so screenshots stay identical.
   fixtureNow: env.HUB_FIXTURE_NOW ? Date.parse(env.HUB_FIXTURE_NOW) : null,
   adminToken: env.HUB_ADMIN_TOKEN || "",
+  // The Notion page Claude Duet reads (see server/status-page.js). Off if unset.
+  notionToken: env.NOTION_TOKEN || "",
+  notionStatusPage: env.NOTION_STATUS_PAGE || "",
   // Extra names the tablet routes answer to (see hostAllowed in policy.js).
   allowedHosts: list(env.HUB_ALLOWED_HOSTS),
   fixtures: env.HUB_FIXTURES === "1", // tests only: serve canned data, no HA

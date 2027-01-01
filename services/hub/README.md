@@ -203,6 +203,14 @@ rule limiting it to the Mac). On the Mac, `.env` then has
 `DOCKER_HOSTS=mac=http://docker-proxy:2375,dell=http://192.168.68.110:2375`
 and `DOCKER_TOKENS=dell=<token>`.
 
+## Status page for Claude Duet
+
+With `NOTION_TOKEN` and `NOTION_STATUS_PAGE` set, the hub writes what needs a
+person, and what was restarted automatically, to one Notion page every half
+hour. It edits only lines that start with its own marks. Connect the integration
+to that page and nothing else. Job names and counts go to the page; no
+addresses, domains or log text.
+
 ## Reaching it on the LAN
 
 Right after deploy: `http://192.168.68.114:8180` (page `/`, `/tablet`,

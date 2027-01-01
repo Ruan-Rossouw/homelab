@@ -39,6 +39,8 @@ services:
       - PROMETHEUS_URL=${PROMETHEUS_URL:-http://192.168.68.114:9090}
       - DOCKER_HOSTS=${DOCKER_HOSTS:-mac=http://docker-proxy:2375}
       - DOCKER_TOKENS=${DOCKER_TOKENS:-}
+      - NOTION_TOKEN=${NOTION_TOKEN:-}
+      - NOTION_STATUS_PAGE=${NOTION_STATUS_PAGE:-}
     depends_on:
       - docker-proxy
 
