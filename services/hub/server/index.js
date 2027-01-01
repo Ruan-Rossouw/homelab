@@ -13,6 +13,7 @@ import { buildGlance, buildHouse } from "./glance.js";
 import * as fixtures from "./fixtures.js";
 import { realFeatures, parseDays, parseFrom } from "./features.js";
 import { clientIp } from "./validate.js";
+import { startStatusPage, autoRestarts } from "./status-page.js";
 
 const panel = JSON.parse(readFileSync(config.panelConfig, "utf8"));
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -275,7 +276,12 @@ async function handle(req, res, listener) {
 export function start() {
   const mk = (listener, port) => http.createServer((q, r) => handle(q, r, listener)).listen(port, () => log(`hub ${listener} listener on :${port}`));
   const servers = [mk("lan", config.lanPort), mk("public", config.publicPort)];
-  return { servers, close: () => { servers.forEach((s) => s.close()); if (ha) ha.stop(); } };
+  const stopStatus = config.fixtures ? null : startStatusPage({
+    token: config.notionToken, page: config.notionStatusPage, log,
+    attention: () => realApi.handle("/api/attention", new URLSearchParams()),
+    restarts: () => autoRestarts(config.prometheusUrl, config.machines),
+  });
+  return { servers, close: () => { servers.forEach((s) => s.close()); stopStatus?.(); if (ha) ha.stop(); } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
