@@ -5,19 +5,35 @@ name: Hub
 # gallery of screenshots, one per device, view and state.
 on:
   pull_request:
-    paths:
-      - "services/hub/**"
-      - "services/home-assistant/custom-cards/src/**"
-      - ".github/workflows/hub.yml"
   push:
     branches: [main]
-    paths:
-      - "services/hub/**"
-      - "services/home-assistant/custom-cards/src/**"
 
+# Every pull request gets the "Hub checks" result, so it can be required. The
+# jobs that do the work only run when the app changed.
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      hub: ${{ steps.diff.outputs.hub }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          hub=true
+          if files=$(git diff --name-only "$BASE...HEAD"); then
+            grep -qE '^(services/hub/|services/home-assistant/custom-cards/src/|\.github/workflows/hub\.yml)' <<< "$files" || hub=false
+          fi
+          echo "hub=$hub" >> "$GITHUB_OUTPUT"
+
   unit:
     name: Hub unit tests
+    needs: changes
+    if: needs.changes.outputs.hub == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,6 +47,8 @@ jobs:
 
   devices:
     name: Hub on ${{ matrix.group }}
+    needs: changes
+    if: needs.changes.outputs.hub == 'true'
     runs-on: ubuntu-latest
     # Same image the baselines are made in, so screenshots match.
     container:
@@ -74,6 +92,8 @@ jobs:
 
   image:
     name: Hub image builds
+    needs: changes
+    if: needs.changes.outputs.hub == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -83,3 +103,15 @@ jobs:
           docker run -d --name hub-ci -e HUB_FIXTURES=1 -p 8180:8180 hub-ci
           for i in $(seq 1 20); do curl -fs localhost:8180/api/health && exit 0; sleep 1; done
           docker logs hub-ci; exit 1
+
+  checks:
+    name: Hub checks
+    needs: [changes, unit, devices, image]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          ! grep -qE 'failure|cancelled' <<< "$RESULTS"

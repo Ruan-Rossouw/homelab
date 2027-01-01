@@ -16,6 +16,11 @@ DRY_RUN=${DRY_RUN:-0}
 
 log() { echo "$*"; }
 
+# Rolling back an image is only safe where an older version can't trip over data
+# a newer one has already migrated. A change that leaves the image alone can be
+# rolled back for any service.
+STATELESS=" node-exporter cadvisor hub docker-guard caddy byparr "
+
 # Only the listed services ever deploy on a machine. A change to any other
 # service is ignored.
 select_node() {
@@ -131,6 +136,44 @@ wait_healthy() {
   return 1
 }
 
+image_changed() {
+  git diff "$2" "$3" -- "services/$1/compose.yml" "services/$1/Dockerfile" |
+    grep -qE '^[+-][[:space:]]*(image:|FROM )'
+}
+
+drop_rollback() {
+  local dir="$STATE_DIR/rollback/$1"
+  if [ -e "$dir" ]; then git worktree remove --force "$dir" || return 1; fi
+  rm -f "$STATE_DIR/$1.bad"
+}
+
+# Puts the last good version back after a failed deploy. It runs from its own
+# worktree, which the container's bind mounts then point at, so the live
+# checkout stays clean. The next successful deploy removes it.
+rollback() {
+  local svc=$1 old=$2 new=$3 dir="$STATE_DIR/rollback/$1" f args=(up -d --force-recreate)
+  if [[ $STATELESS != *" $svc "* ]] && image_changed "$svc" "$old" "$new"; then
+    log "$svc: not rolled back, its new version may already have changed its data. Needs a person"
+    return 1
+  fi
+  log "$svc: rolling back to $old"
+  mkdir -p "$STATE_DIR/rollback" || return 1
+  if [ -e "$dir" ]; then git worktree remove --force "$dir" || return 1; fi
+  git worktree add --quiet --force --detach "$dir" "$old" || return 1
+  # Untracked settings the service can't start without.
+  for f in "services/$svc/".env "services/$svc/"*.env; do
+    if [ -f "$f" ] && [ ! -e "$dir/$f" ]; then cp -p "$f" "$dir/$f" || return 1; fi
+  done
+  (
+    cd "$dir/services/$svc" || exit 1
+    if grep -q '^    build:' compose.yml; then args+=(--build); fi
+    docker compose "${args[@]}"
+  ) || return 1
+  wait_healthy "$svc" || return 1
+  if [ -f "$dir/services/$svc/deploy-hook.sh" ]; then sh "$dir/services/$svc/deploy-hook.sh" || return 1; fi
+  log "$svc: rolled back, running $old until a newer change arrives"
+}
+
 # The caller tests the result, which turns "set -e" off in here, so every step
 # needs its own "|| return 1".
 deploy() {
@@ -138,8 +181,9 @@ deploy() {
   # A service built from source is rebuilt on every change to its paths.
   if grep -q '^    build:' "services/$svc/compose.yml"; then args+=(--build); fi
 
-  # Files that only the hook copies don't need the container touched.
-  if [ ! -f "$hook" ] || ! git diff --quiet "$old" "$new" -- "services/$svc/compose.yml" "services/$svc/config"; then
+  # Files that only the hook copies don't need the container touched, unless it
+  # is still running from a rollback.
+  if [ ! -f "$hook" ] || [ -e "$STATE_DIR/rollback/$svc" ] || ! git diff --quiet "$old" "$new" -- "services/$svc/compose.yml" "services/$svc/config"; then
     # A changed config file doesn't recreate the container by itself.
     git diff --quiet "$old" "$new" -- "services/$svc/config" || args+=(--force-recreate)
     if [ "$DRY_RUN" = 1 ]; then
@@ -150,7 +194,7 @@ deploy() {
         cd "services/$svc" || exit 1
         docker compose pull --quiet --ignore-buildable || exit 1
         check_config "$svc" || { log "$svc: config check failed, left the running container alone"; exit 1; }
-        touch "$STATE_DIR/$svc.deploying" || exit 1
+        touch "$STATE_DIR/$svc.deploying" "$STATE_DIR/$svc.touched" || exit 1
         docker compose "${args[@]}"
       ) || return 1
       wait_healthy "$svc" || return 1
@@ -202,6 +246,11 @@ main() {
     fi
     old=$(cat "$STATE_DIR/$svc.sha")
     [ "$old" = "$new" ] && continue
+    if [ "$(cat "$STATE_DIR/$svc.bad" 2>/dev/null)" = "$new" ]; then
+      log "Not retrying $svc at $new: it failed and was rolled back"
+      failed=1
+      continue
+    fi
 
     age=$(($(date +%s) - $(git log -1 --format=%ct "$new")))
     if [ "$age" -lt "$(delay_for "$svc")" ]; then
@@ -227,13 +276,22 @@ main() {
       continue
     fi
     log "Deploying $svc"
+    rm -f "$STATE_DIR/$svc.touched"
     if deploy "$svc" "$old" "$new"; then
       echo "$new" > "$STATE_DIR/$svc.sha"
-      rm -f "$STATE_DIR/$svc.deploying"
+      rm -f "$STATE_DIR/$svc.deploying" "$STATE_DIR/$svc.touched"
+      drop_rollback "$svc" || log "$svc: couldn't remove the old rollback copy"
       log "Deployed $svc at $new"
     else
-      log "FAILED to deploy $svc, will retry next run"
       failed=1
+      # A pull or config check that failed left the container alone: just retry.
+      if [ -e "$STATE_DIR/$svc.touched" ] && rollback "$svc" "$old" "$new"; then
+        echo "$new" > "$STATE_DIR/$svc.bad"
+        rm -f "$STATE_DIR/$svc.deploying" "$STATE_DIR/$svc.touched"
+        log "FAILED to deploy $svc at $new, rolled back"
+      else
+        log "FAILED to deploy $svc, will retry next run"
+      fi
     fi
   done
 

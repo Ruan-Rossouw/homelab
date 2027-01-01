@@ -254,8 +254,15 @@ How it behaves:
   back. Remove the `.off` file to turn it on again.
 - **It does nothing while the checkout is on another branch.**
 
-A failed service is retried on every run. Failures set `homelab_deploy_failed`
-to `1`, which triggers the existing Grafana alert.
+- **A deploy that leaves a container unhealthy is rolled back** to the last
+  good version, run from a worktree under `homelab-deploy/rollback/`. That
+  commit is not tried again; the next change is. It is not done when the image
+  of a service that keeps data changed, because the newer version may already
+  have migrated it.
+
+A failed pull or config check is retried on every run. Failures, including
+rolled-back ones, set `homelab_deploy_failed` to `1`, which triggers the
+existing Grafana alert.
 
 See what it would do, without changing anything:
 

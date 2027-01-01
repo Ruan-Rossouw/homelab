@@ -36,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ludeeus/action-shellcheck@2.0.0
+      - name: Auto-deploy rollback test
+        run: bash scripts/second-node-deploy/deploy.test.sh
 
   secret-scan:
     name: Secret Scan
