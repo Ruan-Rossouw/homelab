@@ -14,7 +14,7 @@ const pending = new Set(); // what is in flight, by control
 const later = new Map(); // the newest value waiting for its turn, by control
 let minutes = 45;
 
-async function run(key, change, path, body, done) {
+async function run(key, change, path, body, done, refused) {
   if (pending.has(key)) return;
   pending.add(key);
   const undo = change ? patch(CONTROLS, change) : () => {};
@@ -24,6 +24,7 @@ async function run(key, change, path, body, done) {
     if (done) toast(done);
   } catch (e) {
     undo();
+    refused?.();
     if (e.status !== 401) toast(e.message, true);
   } finally {
     pending.delete(key);
@@ -104,5 +105,9 @@ export const actions = {
 export function volume(player, v) {
   const key = `volume:${player}`;
   if (pending.has(key)) return later.set(key, () => volume(player, v));
-  return run(key, (d) => { d.music.find((p) => p.id === player).volume = v; }, "/api/controls/music", { player, action: "volume", volume: v });
+  const was = peek(CONTROLS)?.music?.find((p) => p.id === player)?.volume;
+  // Put the slider back by hand: a refusal that beats the next redraw leaves the
+  // markup unchanged, so the redraw alone would keep the refused value.
+  const refused = () => { if (was != null) for (const el of document.querySelectorAll("[data-volume]")) if (el.dataset.volume === player) { el.value = Math.round(was * 100); el.nextElementSibling.textContent = `${el.value}%`; } };
+  return run(key, (d) => { d.music.find((p) => p.id === player).volume = v; }, "/api/controls/music", { player, action: "volume", volume: v }, undefined, refused);
 }
