@@ -1,5 +1,4 @@
-import { test, expect } from "@playwright/test";
-import { PUBLIC } from "./helpers.js";
+import { test, expect, PUBLIC } from "./helpers.js";
 
 // Install bits: manifest, icons and splash screens, from both listeners.
 test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== "desktop-chrome", "device does not matter here"); });

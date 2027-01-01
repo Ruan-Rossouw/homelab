@@ -21,6 +21,11 @@ const matrix = {
   "wall-panel":       { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, hasTouch: true },
 };
 
+const fixtureEnv = {
+  NODE_OPTIONS: "--no-warnings", HUB_FIXTURES: "1", HUB_ADMIN_TOKEN: "test-token",
+  TZ: "Africa/Johannesburg", HUB_FIXTURE_NOW: "2026-12-24T10:00:00+02:00",
+};
+
 export default defineConfig({
   testDir: "test/e2e",
   snapshotPathTemplate: "test/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}",
@@ -31,10 +36,30 @@ export default defineConfig({
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
   use: { baseURL: "http://127.0.0.1:8180", serviceWorkers: "block", trace: "off", reducedMotion: "reduce", timezoneId: "Africa/Johannesburg", locale: "en-ZA" },
   projects: Object.entries(matrix).map(([name, use]) => ({ name, use })),
-  webServer: {
-    command: "node server/index.js",
-    url: "http://127.0.0.1:8180/api/health",
-    reuseExistingServer: !process.env.CI,
-    env: { NODE_OPTIONS: "--no-warnings", HUB_FIXTURES: "1", HUB_ADMIN_TOKEN: "test-token", HUB_LAN_PORT: "8180", HUB_PUBLIC_PORT: "8181" },
-  },
+  // Two hubs on canned data. The clock is pinned (and the timezone set) so
+  // the calendar, weather, history and timer screenshots are identical on every
+  // run; test/e2e/helpers.js pins the browser to the same moment.
+  webServer: [
+    {
+      command: "node server/index.js",
+      url: "http://127.0.0.1:8180/api/health",
+      reuseExistingServer: !process.env.CI,
+      env: { ...fixtureEnv, HUB_LAN_PORT: "8180", HUB_PUBLIC_PORT: "8181" },
+    },
+    // The same hub with the optional admin app on its public port (what a
+    // Pangolin-fronted install turns on). Only used by public-admin.spec.js.
+    {
+      command: "node server/index.js",
+      url: "http://127.0.0.1:8182/api/health",
+      reuseExistingServer: !process.env.CI,
+      env: { ...fixtureEnv, HUB_LAN_PORT: "8182", HUB_PUBLIC_PORT: "8183", HUB_PUBLIC_ADMIN: "1" },
+    },
+    // A third hub for the lockout test only (it locks the whole hub for five minutes).
+    {
+      command: "node server/index.js",
+      url: "http://127.0.0.1:8184/api/health",
+      reuseExistingServer: !process.env.CI,
+      env: { ...fixtureEnv, HUB_LAN_PORT: "8184", HUB_PUBLIC_PORT: "8185" },
+    },
+  ],
 });

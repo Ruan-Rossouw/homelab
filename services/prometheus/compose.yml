@@ -12,6 +12,13 @@ services:
         max-file: "3"
     security_opt:
       - no-new-privileges:true
+    # History for the Hub's machine and container graphs. About 120 MB a day,
+    # so 90 days is about 11 GB (the default is 15 days). The size cap wins.
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+      - --storage.tsdb.retention.size=20GB
     ports:
       - "${PROMETHEUS_PORT:-9090}:9090"
     volumes:

@@ -66,8 +66,5 @@ export function buildHouse(states, p, now = Date.now()) {
       geyserW: n("geyser"), geyserOn: states[p.geyser_switch]?.state === "on",
       tariffBlock: states[p.tariff_block]?.state ?? null,
     },
-    people: (p.people || []).map((id) => ({
-      id, name: states[id]?.attributes?.friendly_name || id, state: states[id]?.state || "unknown",
-    })),
   };
 }

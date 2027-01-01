@@ -4,7 +4,8 @@
 import { PROTECTED_CONTAINERS } from "./policy.js";
 
 export class Machines {
-  constructor({ prometheusUrl, dockerHosts, dockerTokens = [], machines, fetchImpl = fetch }) {
+  constructor({ prometheusUrl, dockerHosts, dockerTokens = [], machines, fetchImpl = fetch, now = Date.now }) {
+    this.now = now;
     this.prom = prometheusUrl.replace(/\/$/, "");
     this.docker = Object.fromEntries(dockerHosts.map((s) => s.split("=")).map(([n, u]) => [n, u.replace(/\/$/, "")]));
     this.tokens = Object.fromEntries(dockerTokens.map((s) => [s.slice(0, s.indexOf("=")), s.slice(s.indexOf("=") + 1)]));
@@ -31,7 +32,7 @@ export class Machines {
   }
 
   async stats() {
-    const [cpu, memTotal, memAvail, diskTotal, diskFree, load, boot, temp, up] = await Promise.all([
+    const [cpu, memTotal, memAvail, diskTotal, diskFree, load, boot, temp, up, battery, ac] = await Promise.all([
       this._byInstance('100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100'),
       this._byInstance("node_memory_MemTotal_bytes"),
       this._byInstance("node_memory_MemAvailable_bytes"),
@@ -39,10 +40,12 @@ export class Machines {
       this._byInstance('node_filesystem_avail_bytes{mountpoint="/"}'),
       this._byInstance("node_load1"),
       this._byInstance("node_boot_time_seconds"),
-      this._byInstance("max by (instance) (node_hwmon_temp_celsius)"),
+      this._byInstance('max by (instance) (node_hwmon_temp_celsius{chip=~".*coretemp.*"})'),
       this._byInstance('up{job="node-exporter"}'),
+      this._byInstance("max by (instance) (node_power_supply_capacity)"),
+      this._byInstance("max by (instance) (node_power_supply_online)"),
     ]);
-    const now = Date.now() / 1000;
+    const now = this.now() / 1000;
     return this.machines.map(({ name, ip }) => ({
       name, ip,
       up: up[ip] === 1,
@@ -53,6 +56,8 @@ export class Machines {
       diskFreeGb: diskFree[ip] ? round(diskFree[ip] / 1e9, 0) : null,
       tempC: round(temp[ip]),
       uptimeS: boot[ip] ? Math.round(now - boot[ip]) : null,
+      batteryPct: round(battery[ip], 0),
+      onAc: ac[ip] === undefined ? null : ac[ip] === 1,
     }));
   }
 
@@ -81,6 +86,9 @@ export class Machines {
             host, name, image: c.Image, state: c.State, status: c.Status,
             health: /\(unhealthy\)/.test(c.Status) ? "unhealthy" : /\(healthy\)/.test(c.Status) ? "healthy" : null,
             protected: PROTECTED_CONTAINERS.has(name),
+            created: c.Created ? c.Created * 1000 : null,
+            version: c.Labels?.["org.opencontainers.image.version"] || null,
+            ports: [...new Set((c.Ports || []).map((p) => p.PublicPort).filter(Boolean))].sort((a, b) => a - b),
             ...(usage[`${ipOf[host]}/${name}`] || {}),
           });
         }

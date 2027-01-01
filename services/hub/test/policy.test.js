@@ -81,6 +81,38 @@ test("health says whether this listener serves the admin routes", async () => {
   assert.equal(listenerServesAdmin("public", true), true);
 });
 
+test("the wall tablet may use the geyser script its buttons call", () => {
+  assert.ok(TABLET_SERVICES.has("script.toggle_geyser"));
+});
+
+test("geyser verify and switch-off automations are locked, start-on ones are not", async () => {
+  const { isLockedAutomation } = await import("../server/policy.js");
+  for (const id of ["geyser_schedule_ended_toggle_off", "geyser_schedule_ended_verify_off", "geyser_timer_started_verify_on", "geyser_timer_finished_toggle_off"]) {
+    assert.equal(isLockedAutomation(`automation.${id}`, id), true, id);
+  }
+  for (const id of ["geyser_schedule_started_toggle_on", "geyser_timer_started_toggle_on"]) {
+    assert.equal(isLockedAutomation(`automation.${id}`, id), false, id);
+  }
+});
+
+test("every local file the app page loads is served on the public listener", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isPublicFile } = await import("../server/policy.js");
+  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  const refs = [...html.matchAll(/(?:src|href)="(\/[^"#?]*)"/g)].map((m) => m[1]).filter((p) => p !== "/");
+  assert.ok(refs.length > 5, "found the page's own files");
+  for (const p of refs) assert.ok(isPublicFile(p, false), `public listener must serve ${p}`);
+});
+
+test("container series route: admin GET only, public only with the flag, nothing else matches", () => {
+  const p = "/api/series/container:mac:jellyfin:cpu";
+  assert.equal(matchRoute("GET", p, "lan").admin, true);
+  assert.equal(matchRoute("GET", p, "public", false), null);
+  assert.equal(matchRoute("GET", p, "public", true).admin, true);
+  assert.equal(matchRoute("POST", p, "lan"), null);
+  for (const bad of ["/api/series/a/b", "/api/containers/mac/jellyfin/history", "/api/containers/mac/a/stop"]) assert.equal(matchRoute("GET", bad, "lan"), null, bad);
+});
+
 test("tablet service calls cannot reach the inverter or a whole group", async () => {
   const { tabletTargetsAllowed: ok } = await import("../server/policy.js");
   assert.ok(ok({ entity_id: "media_player.kitchen" }, undefined));

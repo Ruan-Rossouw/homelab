@@ -81,3 +81,29 @@ test("a request target that is not a URL is refused and the server stays up", as
     assert.equal((await get("pub", "/api/health")).status, 200);
   });
 });
+
+test("compressed answers that are never stored, revalidated files, and a lockout that is not a 401", async () => {
+  await withServer(false, async (get, ports) => {
+    const auth = { Authorization: "Bearer t0k" };
+    const a = await get("lan", "/api/outages", auth);
+    assert.equal(a.status, 200);
+    assert.equal(a.headers.get("content-encoding"), "gzip");
+    assert.equal(a.headers.get("cache-control"), "no-store", "private data is never written to disk");
+    assert.equal(a.headers.get("etag"), null);
+    assert.ok((await a.json()).outages.length);
+    const b = await get("lan", "/api/outages", { ...auth, "If-None-Match": "*" });
+    assert.equal(b.status, 200);
+    const file = await get("lan", "/app.css");
+    const c = await get("lan", "/app.css", { "If-None-Match": file.headers.get("etag") });
+    assert.equal(c.status, 304, "files are still revalidated");
+    assert.equal((await get("lan", "/api/items/machine%3Amac", auth)).status, 200);
+    assert.equal((await get("lan", "/api/history?metric=battery", auth)).status, 404);
+    // a rebinding page's own domain is refused on the no-login tablet routes
+    const status = await new Promise((resolve, reject) => http.get({ host: "127.0.0.1", port: ports.lan, path: "/api/hass/stream", headers: { Host: "evil.example.com" } }, (r) => { r.resume(); resolve(r.statusCode); }).on("error", reject));
+    assert.equal(status, 403);
+    for (let i = 0; i < 5; i++) assert.equal((await get("lan", "/api/house", { Authorization: "Bearer wrong" })).status, 401);
+    const locked = await get("lan", "/api/house", auth);
+    assert.equal(locked.status, 429);
+    assert.ok(Number(locked.headers.get("retry-after")) > 0);
+  });
+});

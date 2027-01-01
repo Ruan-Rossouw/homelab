@@ -15,12 +15,17 @@ on the grid?" answer still works when the Dell is down.
 - `server/`: a Node service with **no npm dependencies** (Node's own `http`
   and `WebSocket`). It keeps one connection to Home Assistant, so no browser
   ever holds the Home Assistant token.
-- `web/`: the phone/tablet app is one shell (`index.html`, `app.js`,
-  `app.css`) with a glance view and an admin view, plus `sw.js`,
-  `manifest.webmanifest`, `icon.svg`, `icons/` and `splash/` (see "Icons and
-  splash images"). `/` and `/admin` both serve `index.html`; the app picks its
-  view from the path. `tablet-entry.js` bundles the existing wall-panel card with a small `hass`
-  stand-in (`states`, `callService`, `callWS`) that talks to the hub.
+- `web/`: the phone/tablet app. `web/src/` is plain ES modules (`main.js` is
+  the shell and routes; `core/`, `ui/`, `screens/`), bundled by esbuild into one
+  `app.js`, with no runtime dependencies. Next to it: `index.html`, `app.css`,
+  `sw.js`, `manifest.webmanifest`, `icon.svg`, `icons/` and `splash/` (see
+  "Icons and splash images"). `/` and `/admin` both serve `index.html`.
+  Five tabs (Today, Power, Control, Plan, System); every item opens a detail
+  screen, and graphs have range pickers, the previous period, a table and CSV.
+  On wide screens the list and the detail sit side by side. Signed out it shows
+  only the public glance and weather. `tablet-entry.js` bundles the existing
+  wall-panel card with a small `hass` stand-in (`states`, `callService`,
+  `callWS`) that talks to the hub.
 - `server/glance.js` reuses the card's own battery-runtime maths
   (`services/home-assistant/custom-cards/src/lib/panel-scene.js`), so the two
   can never disagree.
@@ -32,7 +37,7 @@ on the grid?" answer still works when the Dell is down.
 | Port | For | Answers |
 |---|---|---|
 | `8180` (LAN) | Caddy (`hub.home`), the tablet, Ruan | Everything; admin routes still need the token |
-| `8181` (public) | Pangolin, through Newt | `/`, `/api/glance`, `/api/health` and the static files `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `splash-sizes.json`, and `.png`/`.svg` files under `/icons/` and `/splash/` (`isPublicFile` in `server/policy.js`). With `HUB_PUBLIC_ADMIN=1` (off by default) also `/admin` and its three data routes, which still need the admin token. Everything else, including `/tablet`, `tablet.js` and every `/api/hass/*` route, is a 404. |
+| `8181` (public) | Pangolin, through Newt | `/`, `/api/glance`, `/api/weather`, `/api/health` and the static files `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `splash-sizes.json`, and `.png`/`.svg` files under `/icons/` and `/splash/` (`isPublicFile` in `server/policy.js`). With `HUB_PUBLIC_ADMIN=1` (off by default) also `/admin` and the admin data routes (the API table below, every row marked "admin"), which still need the admin token. Everything else, including `/tablet`, `tablet.js` and every `/api/hass/*` route, is a 404. |
 
 `/api/health` (no token) answers `{ ok, ha, admin }`. `admin` is true when
 the listener it was asked on serves the admin routes: always on the LAN port,
@@ -91,6 +96,94 @@ Exact locations (`latitude`, `longitude`) and access tokens are stripped
 from the data before it reaches any browser; artwork is fetched through the
 hub and only from the artwork paths.
 
+## API
+
+All answers are JSON; errors are `{ "error": "..." }` with the status code.
+"Admin" routes need `Authorization: Bearer <admin token>`. Every POST also
+needs the header `X-Hub: 1` and, when the browser sends an `Origin`, the same
+host as the page. Admin routes answer on the LAN listener always, and on the
+public listener only with `HUB_PUBLIC_ADMIN=1` (otherwise 404). Anything not in
+the route table in `server/policy.js` is a 404.
+
+| Route | Auth | Listener | Purpose |
+|---|---|---|---|
+| `GET /api/glance`, `/api/health` | none | LAN, public | The grid answer; which listener this is |
+| `GET /api/weather` | none | LAN, public | Current weather, 24 hourly and 7 daily forecast entries (forecast cached 10 minutes) |
+| `GET /api/house`, `/api/machines` | admin | LAN, public\* | House details; machine and container stats |
+| `POST /api/containers/<host>/<name>/start\|stop\|restart` | admin | LAN, public\* | Container actions (protected containers cannot be stopped) |
+| `GET /api/calendar?days=7&from=YYYY-MM-DD` | admin | LAN, public\* | Events of every `calendar.*` entity for 1 to 62 days from midnight today or from `from` (read-only, cached 60 s) |
+| `GET /api/lists` | admin | LAN, public\* | The three to-do lists with their items |
+| `POST /api/lists/<entity>/add\|update\|remove` | admin | LAN, public\* | Edit one list (summary 1 to 200 characters, `uid` up to 100) |
+| `GET /api/today`, `/api/attention`, `/api/highlights`, `/api/activity` | admin | LAN, public\* | The home screen, the "needs attention" list, this-against-previous sentences, the event feed |
+| `GET /api/timeline?hours=1..168`, `/api/day/YYYY-MM-DD` | admin | LAN, public\* | Grid, battery, geyser and load on one time axis |
+| `GET /api/series`, `/api/series/<id>?range=&offset=` | admin | LAN, public\* | Every chart: house metrics for `24h`, `7d`, `30d`, `12m` from Home Assistant's long-term statistics; `machine:`, `container:` and `disk:` ids for `24h`, `7d`, `30d`, `90d` from Prometheus. Each answer says how far the data goes and where the gaps are |
+| `GET /api/outages`, `/api/outages/<id>`, `/api/battery`, `/api/geyser`, `/api/runtime`, `/api/cost` | admin | LAN, public\* | Power cut log, battery, geyser, runtime estimate, cost and tariff (both grid feeds) |
+| `GET /api/system`, `/api/items?kind=`, `/api/items/<id>`, `/api/items/<id>/events` | admin | LAN, public\* | Machines, disks, jobs, containers and downtime; and one shape for everything that can be opened |
+| `GET /api/controls` | admin | LAN, public\* | Geyser and its timer, music players, scripts, automations (with `locked`) |
+| `POST /api/controls/geyser`, `geyser-timer`, `music`, `script`, `automation` | admin | LAN, public\* | The changes listed below |
+
+\* Only with `HUB_PUBLIC_ADMIN=1`.
+
+Every control and list POST is validated field by field (types, lengths,
+ranges; extra fields are ignored) and logged with the listener and the caller's
+address, plus the entity id and action, never a token or the text of a list
+item. A body larger than 64 KB is refused with 413. In fixture mode
+(`HUB_FIXTURES=1`) the writes are validated and then answer
+`{ "ok": true, "fixture": true }` without changing anything;
+`HUB_FIXTURE_NOW=<ISO time>` pins the fixtures' clock so screenshots are
+identical from run to run.
+
+### Where the numbers come from
+
+- **House history:** Home Assistant's statistics (`recorder/statistics_during_period`),
+  which are kept for good. Raw history (about 10 days) is only used for exact
+  power cut times and "recently played". Power cuts older than that are
+  estimated from hourly grid voltage and marked `precision: "hour"`.
+- **Machines, containers, disks, jobs:** Prometheus, which keeps 90 days (uptime and restarts look back 15).
+- Nothing is stored by the hub, and no new credential is needed.
+- Hours with no grid voltage statistic are data gaps: answers carry `null`
+  there and list the gaps. Nothing is interpolated.
+- The activity feed is built from an allowlist. It has no people or places:
+  automations about someone arriving or leaving are left out, and logbook text
+  is never passed on.
+
+API answers are gzipped and sent with `Cache-Control: no-store`, so nothing
+private is written to a device's disk or survives signing out; only the static
+files carry an ETag.
+After five wrong tokens an address gets `429` with `Retry-After`, not `401`, so
+a signed-in browser keeps its token. The tablet's `/api/hass/*` routes only
+answer to an IP address, a single-label name or a `.home`, `.local`, `.lan` or
+`.ts.net` name (add others in `HUB_ALLOWED_HOSTS`), which stops DNS rebinding.
+
+## What the app can change
+
+Everything is allowlisted by exact entity id in `server/policy.js`, never by
+domain, and each Home Assistant call is built by the hub from the validated
+values (the request never chooses a service or an entity). The hub's Home
+Assistant token belongs to a dedicated non-admin user, and the hub only ever
+calls the services in `ADMIN_SERVICES`.
+
+| What | Allowed | Notes |
+|---|---|---|
+| Geyser | `script.toggle_geyser` on or off (the wall panel's own script, which verifies the switch `switch.geyser_switch_1`); the timer `timer.geyser_timer` start for 1 to 240 minutes, or cancel | Turning it off or cancelling also cancels a running timer, as the wall panel does. The timer's own automations switch the geyser |
+| Lists | `todo.reminders`, `todo.todo`, `todo.shopping_list`: add, rename, complete or reopen, set or clear the due time, remove | `todo/item/list` to read |
+| Music | `media_player.kitchen_homepod`, `media_player.kitchen_kitchen`, `media_player.entertainment_room_living_room_4`: play, pause, next, previous, volume 0 to 1 | Not the TV or the wall panel's own player; no power, source or grouping changes |
+| Scripts | `script.music_play_where_it_was` | The only script the wall panel calls besides the geyser script |
+| Automations | Switch on or off any automation that is not locked | Never triggered, reloaded, edited or deleted |
+
+Locked automations are listed with `locked: true` and refuse changes with 403.
+An automation is locked when its id or name matches
+`inverter|luxpower|battery|grid|backup|alert|watchdog|heartbeat|monitor|security|firewall|panel_power|wall_panel`:
+today that is the nine `alert_*` automations and the six `wall_panel_*` ones.
+
+Deliberately excluded: every inverter entity (`switch.luxpower_*`, anything
+named `inverter` or `luxpower`). A wrong inverter setting can discharge the
+battery or drop the house's backup power, which is not something to risk from
+a phone over the internet, so the app only reads the inverter's numbers
+(history graphs and the glance) and never writes to it. Also excluded:
+arbitrary service calls, `automation.trigger` and `automation.reload`, every
+other switch, and every list or player not named above.
+
 ## Set up on the Mac
 
 ```bash
@@ -132,7 +225,7 @@ cannot be stopped) and are logged with the listener they came through.
 
 Things to know:
 
-- The admin UI is part of `app.js`, which the public port always serves (it
+- The admin UI is part of the bundled `app.js`, which the public port always serves (it
   is static code, with no data in it). `HUB_PUBLIC_ADMIN` controls the
   `/admin` path and the data routes: with it off, `/admin`, `/api/house`,
   `/api/machines` and the container routes are 404 on the public port; with
@@ -207,6 +300,16 @@ docker run --rm --ipc=host -v "$PWD/../..":/repo -w /repo/services/hub \
   mcr.microsoft.com/playwright:v1.66.1-noble \
   sh -c "npm run build && npx playwright test --update-snapshots"
 ```
+
+The app features have their own specs: the screens and their detail views,
+controls and list writes, graphs (including by keyboard), back and deep links,
+and that text from outside is shown literally.
+The public listener checks cover
+the glance-only mode, the shell loading whole, the
+optional public admin port (a second hub on 8182/8183) and the lockout and
+cross-site guards (a third hub on 8184, because it locks itself out). The fixture
+clock (`HUB_FIXTURE_NOW`) and the browser clock are pinned to 24 Dec 2026 10:00
+(Johannesburg) so these screenshots do not move.
 
 In CI, every pull request uploads a `gallery` artifact with one screenshot
 per device, view and state, so a change can be looked at on every device

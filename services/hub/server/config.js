@@ -21,7 +21,11 @@ export const config = {
   dockerTokens: list(env.DOCKER_TOKENS),
   // "name=ip" pairs: how Prometheus labels each machine's exporters.
   machines: list(env.HUB_MACHINES || "mac=192.168.68.114,dell=192.168.68.110"),
+  // Fixture mode only: pin the clock (ISO time) so screenshots stay identical.
+  fixtureNow: env.HUB_FIXTURE_NOW ? Date.parse(env.HUB_FIXTURE_NOW) : null,
   adminToken: env.HUB_ADMIN_TOKEN || "",
+  // Extra names the tablet routes answer to (see hostAllowed in policy.js).
+  allowedHosts: list(env.HUB_ALLOWED_HOSTS),
   fixtures: env.HUB_FIXTURES === "1", // tests only: serve canned data, no HA
   webDir: env.HUB_WEB_DIR || new URL("../dist/", import.meta.url).pathname,
   // The wall-panel card's settings: same entity ids the HA dashboard uses.
