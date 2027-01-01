@@ -132,6 +132,14 @@ fix. The report goes to `/DATA/AppData/security-audit/scans/`. The weekly
 GitHub workflow still scans the public images from outside. Needs
 `PUBLIC_DOMAIN=` in `~/.config/homelab/security-scan.env` (not in Git).
 
+A scan that cannot look does not report a result. With no internet it waits up
+to an hour, then gives up. If the exposure check or any image cannot be checked,
+the report says INCOMPLETE, the affected numbers keep their previous values and
+`homelab-scan.service` fails, which raises the failed-unit alert. After fixing
+the cause, run `bash scripts/security-scan/scan.sh`; the unit stays marked
+failed until its next successful run or `sudo systemctl reset-failed
+homelab-scan`.
+
 ## Automatic Repair
 
 Only what is safe to repeat, and always visible:
