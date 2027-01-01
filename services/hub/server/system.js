@@ -67,15 +67,14 @@ export class System {
         // no samples at all: Prometheus itself was not recording
         if (prev && t - prev[0] > 2 * DOWNTIME_STEP * 1000) periods.push({ from: prev[0] + DOWNTIME_STEP * 1000, to: t, state: "nodata" });
         if (v === 0) {
-          if (last && last.state === "down" && prev && last.to === prev[0] + DOWNTIME_STEP * 1000) last.to = t + DOWNTIME_STEP * 1000;
-          else periods.push({ from: t, to: t + DOWNTIME_STEP * 1000, state: "down" });
+          if (last && last.state === "down" && prev && last.to === prev[0] + DOWNTIME_STEP * 1000) { last.to = t + DOWNTIME_STEP * 1000; last.samples++; } else periods.push({ from: t, to: t + DOWNTIME_STEP * 1000, state: "down", samples: 1 });
         }
       }
       const boots = [...new Set((boot.find((s) => this.host(s.metric) === name)?.values || []).map((v) => Math.round(v[1] / 60) * 60000))].sort((a, b) => b - a);
       periods.forEach((p) => { p.to = Math.min(p.to, n); });
       out[name] = {
         coverageFrom: values[0]?.[0] ?? null,
-        upPct: values.length ? round((100 * upCount) / values.length, 2) : null,
+        upCount,
         periods: periods.map((p) => ({ ...p, ongoing: p.to >= n })).reverse(),
         // start-up times inside the window (from the boot time metric)
         startups: boots.filter((t) => t > n - HISTORY_DAYS * DAY),
@@ -88,6 +87,14 @@ export class System {
         const overlap = blind.reduce((a, b) => a + Math.max(0, Math.min(p.to, b.to) - Math.max(p.from, b.from)), 0);
         if (p.state === "down" && overlap > 0.5 * (p.to - p.from)) p.state = "nodata";
       }
+    }
+    // Up as a share of the samples that say something: time nobody could see is
+    // not time down.
+    for (const d of Object.values(out)) {
+      const downCount = d.periods.reduce((a, p) => a + (p.state === "down" ? p.samples : 0), 0);
+      d.upPct = d.upCount + downCount ? round((100 * d.upCount) / (d.upCount + downCount), 2) : null;
+      delete d.upCount;
+      for (const p of d.periods) delete p.samples;
     }
     return out;
   }
@@ -186,15 +193,17 @@ export class System {
       const days = [];
       for (let k = JOB_DAYS - 1; k >= 0; k--) {
         const a = dayStart(n, -k); const b = dayStart(a, 1);
-        const f = flags.filter(([t]) => t >= a && t < b);
+        // A success that day clears what was left over from the run before it.
+        const ran = j.success ? runs.findLast((t) => t >= a && t < b) : undefined; // newest first: the day's earliest
+        const f = flags.filter(([t]) => t >= a && t < b && (ran === undefined || t >= ran + 2 * MIN));
         const seen = f.length || stamps.some(([t]) => t >= a && t < b);
         let status = "nodata";
-        if (seen) status = f.some(([, v]) => (j.ok ? v === 0 : v > 0)) ? "failed" : flag || runs.some((t) => t >= a && t < b) ? "ok" : "none";
+        if (seen) status = f.some(([, v]) => (j.ok ? v === 0 : v > 0)) ? "failed" : flag || ran !== undefined || runs.some((t) => t >= a && t < b) ? "ok" : "none";
         days.push({ t: a, status });
       }
       return {
         id: j.id, title: j.title, host: j.on, state, lastRun, lastRunLabel: j.success ? "Last success" : "Last run",
-        staleAfterHours: j.staleH || null,
+        staleAfterHours: j.staleH || null, timed: !!stampName,
         counts: Object.entries(j.counts || {}).map(([label, m]) => ({ label, value: value(m) })).filter((c) => c.value !== null),
         days, runs: runs.slice(0, 30),
       };

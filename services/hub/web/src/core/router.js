@@ -4,8 +4,9 @@ import { enc } from "./dom.js";
 export const TABS = ["today", "power", "control", "plan", "system"];
 const OLD = { home: "today", house: "control", machines: "system" };
 
-export function route() {
-  const raw = location.hash.replace(/^#\/?/, "");
+export const route = () => parse(location.hash);
+export function parse(hash) {
+  const raw = hash.replace(/^#\/?/, "");
   const [path, query] = raw.split("?");
   const parts = path.split("/").filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   const first = OLD[parts[0]] || parts[0];

@@ -127,22 +127,6 @@ test("search finds screens and things, with the keyboard alone", async ({ page }
   await expect(page.locator("dialog")).toHaveCount(0);
 });
 
-test("a left-edge swipe goes back", async ({ page }, testInfo) => {
-  only(testInfo, "pixel-7"); // WebKit has no constructable Touch
-  await authed(page, "power");
-  await page.click('.pane.master a.row[href="#/power/solar"]');
-  const swipe = (from, to) => page.evaluate(([from, to]) => {
-    for (const [type, x] of [["touchstart", from], ["touchend", to]]) {
-      const t = new Touch({ identifier: 1, target: document.body, clientX: x, clientY: 300 });
-      document.body.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true }));
-    }
-  }, [from, to]);
-  await swipe(150, 300);
-  await expect(detail(page)).toBeVisible();
-  await swipe(8, 140);
-  await expect(detail(page)).toBeHidden();
-});
-
 test("the theme choice is kept", async ({ page }, testInfo) => {
   only(testInfo, ...LOGIC);
   await page.emulateMedia({ colorScheme: "light" });

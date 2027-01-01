@@ -15,7 +15,7 @@ export function control({ filter }) {
   const g = peek("/api/geyser") || use("/api/geyser", 120000).data;
   let body = e.error ? `<div class="wide banner">${esc(e.error.message)}</div>` : "";
   const next = g?.now.nextScheduled ? midWhen(g.now.nextScheduled) : "";
-  body += card("Geyser", `${rows([geyserRow(c, { next })])}<div class="body">${timerPanel(c, g?.boost)}</div>`, { to: link("control", "geyser"), more: "History" });
+  body += card("Geyser", `${rows([geyserRow(c, { next })])}<div class="body">${timerPanel(c, g?.boost)}</div>`, { to: link("control", "geyser"), more: "History", cls: "tone-geyser" });
   body += musicCard(c);
   if (c.scripts?.length) body += card("Scripts", rows(c.scripts.map((s) => splitRow({ key: s.id, to: link("control", "script", s.id.split(".")[1]), icon: "play", title: s.name, sub: "Script" }, btn("script", "Run", { data: { id: s.id, name: s.name }, aria: `Run ${s.name}` })))));
   if (c.automations?.length) {
@@ -37,7 +37,7 @@ export function geyser() {
   const n = g.now; const noPower = n.hasPower === false;
   const on = c ? c.geyser.on : n.on;
   const power = noPower || !on ? 0 : n.powerW;
-  let body = value(noPower ? "No power" : on ? "Heating" : "Off", num((power || 0) / 1000, 1), { unit: "kW", lead: noPower ? "The geyser is on its own grid feed: it has no power in a power cut." : n.nextScheduled ? `Next scheduled: ${midWhen(n.nextScheduled)}.` : "", tags: noPower ? tag("warn", "warn", "Power cut") : "" });
+  let body = value(noPower ? "No power" : !on ? "Off" : power > 100 ? "Heating" : "On, not heating", num((power || 0) / 1000, 1), { unit: "kW", lead: noPower ? "The geyser is on its own grid feed: it has no power in a power cut." : n.nextScheduled ? `Next scheduled: ${midWhen(n.nextScheduled)}.` : "", tags: noPower ? tag("warn", "warn", "Power cut") : "" });
   body += card("Switch and timer", `${rows([geyserRow(c, { to: null })])}<div class="body">${c ? timerPanel(c, g.boost) : ""}</div>`, { cls: "wide" });
   const tl = use("/api/timeline?hours=24").data;
   if (tl) body += tapeCard("geyser-tape", tl, "Last 24 hours", link("power", "day", ymd(tl.to)));

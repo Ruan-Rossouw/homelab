@@ -204,7 +204,9 @@ export class Series {
 
     if (d.day && (bucket === "day" || bucket === "month")) {
       const first = bucket === "month" ? from : starts[0];
-      const days = await this.energy.days(Math.max(1, Math.round((dayStart(n) - first) / DAY) + 1));
+      // from the first day with any data, so `since` is not just this window's start
+      const oldest = Math.min(first, cov.since ?? first);
+      const days = await this.energy.days(Math.max(1, Math.round((dayStart(n) - oldest) / DAY) + 1));
       since = days.find((x) => x[d.day] !== null)?.t ?? null;
       collect(days).forEach((list, i) => { const v = list.map((x) => x[d.day]).filter((x) => x !== null); if (v.length) values[i] = round(sum(v)); });
     } else if (d.kind === "bar") {

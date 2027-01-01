@@ -30,6 +30,7 @@ export function openSearch() {
   show(); input.focus();
   const add = (list) => { if (!d.isConnected) return; entries = entries.concat(list.filter((x) => x.to)); show(); };
   request("/api/items").then((r) => add(r.items.filter((i) => !/^(grid|battery|geyser|runtime|tariff|cost|inverter|solar|weather)$/.test(i.id)).map((i) => ({ title: i.title, words: i.id, to: itemLink(i.id), sub: i.host ? `${KIND[i.kind] || i.kind} · ${i.host}` : KIND[i.kind] || i.kind })))).catch(() => {});
+  request("/api/system").then((s) => add((s.machines || []).flatMap((m) => [["cpu", "CPU"], ["memory", "memory"], ["disk", "system disk"], ["load", "load"], ["temp", "temperature temp"], ["netin", "network in"], ["netout", "network out"]].map(([k, l]) => ({ title: `${m.name === "dell" ? "Dell" : "Mac"} ${l.replace(/ temp$/, "")}`, words: l, to: link("system", "metric", `machine:${m.name}:${k}`), sub: "Graph" }))))).catch(() => {});
   request("/api/outages").then((r) => add(r.outages.map((o) => ({ title: `Power cut, ${dayShort(o.start)}`, words: "outage", to: link("power", "outage", o.id), sub: clock(o.start) })))).catch(() => {});
   request(`/api/calendar?from=${ymd(startOfDay(Date.now()))}&days=62`).then((r) => add(r.events.map((e) => ({ title: e.title, words: `event calendar ${e.location || ""}`, to: link("plan", "event", ymd(e.start), e.id), sub: `Event · ${dayShort(e.start)}` })))).catch(() => {});
 }

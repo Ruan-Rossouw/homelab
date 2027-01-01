@@ -63,6 +63,7 @@ test("signed out, nothing links into the house", async ({ page }, testInfo) => {
 test("the audit itself catches a plain number", async ({ page }, testInfo) => {
   only(testInfo, "desktop-chrome");
   await authed(page, "today");
+  await page.waitForLoadState("networkidle"); // a late answer would redraw the planted number away
   await page.evaluate(() => { const p = document.createElement("p"); p.textContent = "Plain 42 W"; document.querySelector(".pane.master .wrap").appendChild(p); });
   expect(await leftovers(page, ".pane.master", ALWAYS)).toEqual(["p.: Plain 42 W"]);
 });

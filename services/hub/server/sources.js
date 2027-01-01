@@ -95,4 +95,5 @@ export class Sources {
   }
 }
 
-const toMs = (v) => (typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : Date.parse(v));
+// whole milliseconds: times go back to the server as a page cursor
+const toMs = (v) => Math.floor(typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : Date.parse(v));

@@ -73,7 +73,8 @@ export class Calendars {
     if (hit && Date.now() - hit.at < this.ttlMs) return hit.v;
     const p = this._build(from, to);
     this.cache.set(key, { at: Date.now(), v: p });
-    p.catch(() => this.cache.delete(key));
+    // nothing read at all is asked again, not kept
+    p.then((v) => { if (v.failed?.length === this.ids().length) this.cache.delete(key); }, () => this.cache.delete(key));
     if (this.cache.size > 20) this.cache.delete(this.cache.keys().next().value);
     return p;
   }
@@ -81,7 +82,9 @@ export class Calendars {
   async _build(from, to) {
     const ids = this.ids();
     const names = Object.fromEntries(ids.map((id) => [id, cleanCalendarName(this.ha.states[id].attributes && this.ha.states[id].attributes.friendly_name, id)]));
-    const results = await Promise.all(ids.map((id) => this._events(id, from, to).then((v) => [id, v]).catch(() => [id, []])));
-    return buildCalendar(Object.fromEntries(results), names, from, to);
+    const failed = [];
+    const results = await Promise.all(ids.map((id) => this._events(id, from, to).then((v) => [id, v]).catch(() => { failed.push(names[id]); return [id, []]; })));
+    const out = buildCalendar(Object.fromEntries(results), names, from, to);
+    return failed.length ? { ...out, failed } : out;
   }
 }

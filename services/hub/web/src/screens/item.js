@@ -77,17 +77,19 @@ export function item(id) {
   if (!d) return { title: id.split(":").at(-1), crumb, body: pending(e, path) };
   const n = d.now;
   let head = ""; let big = ""; let unit = "";
-  if (kind === "machine") { head = "Processor now"; big = num(n.value); unit = "% CPU"; } else if (kind === "disk") { head = "Used"; big = num(n.value); unit = "%"; } else if (kind === "container") { head = "Memory in use"; big = n.value === null ? "–" : num(n.value, 0); unit = n.value === null ? "" : "MB"; } else if (kind === "job") { head = d.data.lastRunLabel; big = n.value ? when(n.value) : "Never"; } else { head = kind === "script" ? "Last run" : "Last ran"; big = n?.value ? when(n.value) : "–"; }
+  if (kind === "machine") { head = "Processor now"; big = num(n.value); unit = "% CPU"; } else if (kind === "disk") { head = "Used"; big = num(n.value); unit = "%"; } else if (kind === "container") { head = "Memory in use"; big = n.value === null ? "–" : num(n.value, 0); unit = n.value === null ? "" : "MB"; } else if (kind === "job" && d.data.timed === false) { head = "Status"; big = d.data.state === "failed" ? "Failing" : "No failures"; } else if (kind === "job") { head = d.data.lastRunLabel; big = n.value ? when(n.value) : "Never"; } else { head = kind === "script" ? "Last run" : "Last ran"; big = n?.value ? when(n.value) : "–"; }
   let body = value(head, big, { unit, lead: d.summary, tags: stateTag(n?.state), cls: unit ? "wide" : "wide words" });
+  if (kind === "job" && d.data.timed === false) body += note("This job only reports whether it failed, not when it ran.");
   if (d.actions.length) body += pad(actionButtons(d) + (kind === "container" && d.data.protected === true || (kind === "container" && d.data.state === "running" && !d.actions.some((a) => a.id === "stop")) ? '<p class="note">Protected: the app can restart this but not stop it.</p>' : ""), "wide", "actions");
 
   if (kind === "job" && d.data.days) {
-    const words = { ok: "Succeeded", failed: "Failed", none: "No run", nodata: "No data" };
-    body += card("Last 14 days", `<div class="body"><ul class="days14">${d.data.days.map((x) => `<li><a href="${link("power", "day", ymd(x.t))}" class="d-${esc(x.status)}" aria-label="${dayShort(x.t)}: ${esc(words[x.status] || x.status)}"><i aria-hidden="true">${x.status === "failed" ? "✕" : x.status === "ok" ? "✓" : ""}</i><span>${new Date(x.t).getDate()}</span></a></li>`).join("")}</ul><div class="legend"><span><i style="background:var(--good)"></i>Succeeded ✓</span><span><i style="background:var(--bad)"></i>Failed ✕</span><span><i style="background:var(--sunk)"></i>No run or no data</span></div></div>`, { cls: "wide" });
+    const words = { ok: d.data.timed === false ? "No failure" : "Succeeded", failed: "Failed", none: "No run", nodata: "No data" };
+    body += card("Last 14 days", `<div class="body"><ul class="days14">${d.data.days.map((x) => `<li><a href="${link("power", "day", ymd(x.t))}" class="d-${esc(x.status)}" aria-label="${dayShort(x.t)}: ${esc(words[x.status] || x.status)}"><i aria-hidden="true">${x.status === "failed" ? "✕" : x.status === "ok" ? "✓" : ""}</i><span>${new Date(x.t).getDate()}</span></a></li>`).join("")}</ul><div class="legend"><span><i style="background:var(--good)"></i>${words.ok} ✓</span><span><i style="background:var(--bad)"></i>Failed ✕</span><span><i style="background:var(--sunk)"></i>No run or no data</span></div></div>`, { cls: "wide" });
     if (d.data.runs?.length) body += card("Recent runs", rows(d.data.runs.slice(0, 10).map((t) => row({ key: t, to: link("power", "day", ymd(t)), icon: "clock", title: when(t) }))), { cls: "half" });
   }
   for (const s of d.series) body += trend(d.id, s);
-  if (d.facts.length) body += card("Details", factRows(d.facts), { cls: d.series.length ? "half" : "wide" });
+  const facts = d.data?.timed === false ? d.facts.filter((f) => f.unit !== "time") : d.facts;
+  if (facts.length) body += card("Details", factRows(facts), { cls: d.series.length ? "half" : "wide" });
 
   if (kind === "machine" && d.data.downtime) {
     const down = d.data.downtime;
