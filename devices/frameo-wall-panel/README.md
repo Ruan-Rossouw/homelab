@@ -111,6 +111,13 @@ frame answered on port 5555 at every check, once a minute, for 35 minutes
 with the screen off, and then woke on command. Re-check the value after a
 factory reset.
 
+### After a Power Cut
+
+The frame boots with its clock at 1 January until it has synced, so the first
+page load can fail the certificate date check. The app only retries network
+errors, not certificate errors, and stays black. The `wall_panel_reload`
+automation restarts the app two minutes after the frame reconnects.
+
 ### When the Screen Stays On
 
 A black but lit screen at night is the card's sleep scene: the display itself
