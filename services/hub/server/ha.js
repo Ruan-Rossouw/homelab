@@ -1,6 +1,6 @@
 // One server-side connection to Home Assistant. Browsers never see the token:
 // they ask the hub, and the hub asks HA, after the policy allows it.
-import { TABLET_SERVICES, TABLET_WS_TYPES, TABLET_EVENTS } from "./policy.js";
+import { TABLET_SERVICES, TABLET_WS_TYPES, TABLET_EVENTS, tabletTargetsAllowed } from "./policy.js";
 
 export class HomeAssistant {
   constructor({ url, token, log = console }) {
@@ -75,6 +75,7 @@ export class HomeAssistant {
 
   callService(domain, service, data = {}, target) {
     if (!TABLET_SERVICES.has(`${domain}.${service}`)) throw Object.assign(new Error("service not allowed"), { status: 403 });
+    if (!tabletTargetsAllowed(data, target)) throw Object.assign(new Error("target not allowed"), { status: 403 });
     return this.request({ type: "call_service", domain, service, service_data: data, ...(target ? { target } : {}) });
   }
 
@@ -83,6 +84,7 @@ export class HomeAssistant {
     if (msg.type === "call_service") {
       if (!TABLET_SERVICES.has(`${msg.domain}.${msg.service}`)) throw Object.assign(new Error("service not allowed"), { status: 403 });
       const { type, domain, service, service_data, target, return_response } = msg;
+      if (!tabletTargetsAllowed(service_data, target)) throw Object.assign(new Error("target not allowed"), { status: 403 });
       return this.request({ type, domain, service, service_data, target, return_response });
     }
     if (msg.type === "fire_event" && !TABLET_EVENTS.has(msg.event_type)) throw Object.assign(new Error("event not allowed"), { status: 403 });

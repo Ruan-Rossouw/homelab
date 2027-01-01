@@ -87,7 +87,10 @@ if (ha) ha.listeners.add((s, id) => {
 });
 
 async function handle(req, res, listener) {
-  const u = new URL(req.url, "http://hub");
+  // A request target such as "//[" is not a URL. Outside a try this would be an
+  // unhandled rejection, which ends the process.
+  let u;
+  try { u = new URL(req.url, "http://hub"); } catch { return send(res, 400, { error: "bad request" }); }
   const path = u.pathname;
   try {
     if (!path.startsWith("/api/")) {

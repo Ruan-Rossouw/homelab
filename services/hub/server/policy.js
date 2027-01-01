@@ -17,6 +17,16 @@ export const TABLET_SERVICES = new Set([
   "logbook.log",
 ]);
 
+// The tablet has no login, so its service calls may name single entities only:
+// never the inverter, "all", or a whole area, device, floor or label.
+export function tabletTargetsAllowed(...parts) {
+  return parts.every((p) => Object.entries(p || {}).every(([k, v]) => {
+    if (["area_id", "device_id", "floor_id", "label_id"].includes(k)) return false;
+    if (k !== "entity_id") return true;
+    return [v].flat().every((id) => typeof id === "string" && id.split(",").every((one) => /^[a-z_]+\.[a-z0-9_]+$/.test(one.trim()) && !/luxpower|inverter/i.test(one)));
+  }));
+}
+
 // Raw websocket message types the card sends through callWS.
 export const TABLET_WS_TYPES = new Set([
   "call_service", "recorder/statistics_during_period", "fire_event", "todo/item/list",

@@ -80,3 +80,15 @@ test("health says whether this listener serves the admin routes", async () => {
   assert.equal(listenerServesAdmin("public", false), false);
   assert.equal(listenerServesAdmin("public", true), true);
 });
+
+test("tablet service calls cannot reach the inverter or a whole group", async () => {
+  const { tabletTargetsAllowed: ok } = await import("../server/policy.js");
+  assert.ok(ok({ entity_id: "media_player.kitchen" }, undefined));
+  assert.ok(ok({ item: "ring the inverter man" }, { entity_id: ["todo.todo"] }));
+  assert.ok(ok({ name: "Wall panel", message: "loaded" }));
+  assert.ok(!ok({}, { entity_id: "switch.luxpower_inverter_charge" }));
+  assert.ok(!ok({ entity_id: "switch.a, switch.inverter_b" }));
+  assert.ok(!ok({ entity_id: "all" }));
+  assert.ok(!ok({}, { area_id: "kitchen" }));
+  assert.ok(!ok({ device_id: "abc" }));
+});
